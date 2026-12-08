@@ -110,6 +110,46 @@ describe('learning: hỏi đáp và kinh nghiệm môn học', () => {
     await expect(learning.answer(sv1.id, q.id, 'x')).rejects.toMatchObject({ status: 403, code: 'RESTRICTED' });
   });
 
+  it('bị hạn chế đăng bài thì không viết được kinh nghiệm', async () => {
+    const { sv1, section, courseId } = await setup();
+    await ctx.prisma.classSection.update({ where: { id: section.id }, data: { status: 'ARCHIVED', archivedAt: new Date() } });
+    await learning.writeCourseReview(sv1.id, { courseId, body: 'Hay', difficulty: 3 });
+    await ctx.prisma.restriction.create({ data: { userId: sv1.id, feature: 'POST', until: new Date(ctx.clock.now().getTime() + 86_400_000) } });
+    await expect(learning.writeCourseReview(sv1.id, { courseId, body: 'Sửa', difficulty: 4 })).rejects.toMatchObject({ status: 403, code: 'RESTRICTED' });
+    expect((await ctx.prisma.courseReview.findFirstOrThrow()).body).toBe('Hay');
+  });
+
+  it('tự chọn câu trả lời của mình hoặc chọn lại cùng câu → không phát answer.accepted, không notify; đổi câu khác thì có', async () => {
+    const { sv1, sv2, courseId } = await setup();
+    const q = await learning.askQuestion(sv1.id, { courseId, title: 'T', body: 'B' });
+    const own = await learning.answer(sv1.id, q.id, 'tự trả lời');
+    const other = await learning.answer(sv2.id, q.id, 'bạn trả lời');
+    const accepted: AnswerAcceptedEvent[] = [];
+    const on = (e: AnswerAcceptedEvent) => accepted.push(e);
+    ctx.app.get(EventEmitter2).on(LEARNING_EVENTS.answerAccepted, on);
+    try {
+      await learning.acceptAnswer(sv1.id, own.id);
+      expect((await ctx.prisma.question.findUniqueOrThrow({ where: { id: q.id } })).acceptedAnswerId).toBe(own.id);
+      expect(accepted).toHaveLength(0);
+      await learning.acceptAnswer(sv1.id, other.id);
+      expect(accepted).toEqual([{ answerId: other.id, authorId: sv2.id }]);
+      await learning.acceptAnswer(sv1.id, other.id);
+      expect(accepted).toHaveLength(1);
+      expect(await ctx.prisma.notification.count({ where: { type: 'answer.accepted' } })).toBe(1);
+    } finally {
+      ctx.app.get(EventEmitter2).off(LEARNING_EVENTS.answerAccepted, on);
+    }
+  });
+
+  it('createQuestionFromMessage gọi lại → trả về câu hỏi cũ, không tạo trùng', async () => {
+    const { sv1, conv } = await setup();
+    const msg = await chat.sendMessage(sv1.id, { conversationId: conv.id, clientId: 'dup', body: 'Hỏi một lần' });
+    const a = await learning.createQuestionFromMessage(sv1.id, msg.id);
+    const b = await learning.createQuestionFromMessage(sv1.id, msg.id);
+    expect(b.id).toBe(a.id);
+    expect(await ctx.prisma.question.count()).toBe(1);
+  });
+
   it('đưa tin của người khác thành câu hỏi → 403; tin của mình → Question có sourceMessageId', async () => {
     const { sv1, sv2, conv, courseId } = await setup();
     const msg = await chat.sendMessage(sv1.id, { conversationId: conv.id, clientId: 'm1', body: 'Làm sao tính tích phân này?\nChi tiết dòng hai' });

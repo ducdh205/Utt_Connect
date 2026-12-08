@@ -167,6 +167,8 @@ export class LearningService {
     }
     if (a.question.acceptedAnswerId === a.id) return;
     await this.prisma.question.update({ where: { id: a.questionId }, data: { acceptedAnswerId: a.id } });
+    // Tự chọn câu trả lời của chính mình: không phát sự kiện (điểm uy tín) và không thông báo.
+    if (a.authorId === a.question.authorId) return;
     this.events.emit(LEARNING_EVENTS.answerAccepted, { answerId: a.id, authorId: a.authorId } satisfies AnswerAcceptedEvent);
     if (a.authorId !== actorId) {
       await this.notifications.notify([a.authorId], 'answer.accepted', {
@@ -188,6 +190,11 @@ export class LearningService {
     if (!m.sectionId) throw new AppError(422, 'VALIDATION', 'Tin nhắn này không thuộc lớp học phần nào nên không thể lưu thành câu hỏi của môn.');
     const courseId = await this.classes.courseIdOfSection(m.sectionId);
     if (!courseId) throw new AppError(422, 'VALIDATION', 'Tin nhắn này không thuộc môn học nào.');
+    const existing = await this.prisma.question.findFirst({
+      where: { sourceMessageId: m.id, authorId: userId },
+      include: { author: AUTHOR, _count: { select: { answers: true } } },
+    });
+    if (existing) return this.toQuestionDto(existing);
     const body = m.body.trim();
     if (!body) throw new AppError(422, 'VALIDATION', 'Tin nhắn không có nội dung chữ để lưu thành câu hỏi.');
     return this.askQuestion(userId, { courseId, title: titleOf(body), body: body.slice(0, QUESTION_BODY_MAX) }, m.id);
@@ -221,6 +228,7 @@ export class LearningService {
   /** Mỗi người một bài cho mỗi môn; viết lại thì ghi đè. */
   async writeCourseReview(userId: string, input: { courseId: string; body: unknown; difficulty: unknown }): Promise<CourseReviewDto> {
     await this.classes.getCourse(input.courseId);
+    await this.safety.assertNotRestricted(userId, 'POST');
     if (!(await this.hasCompletedCourse(userId, input.courseId))) {
       throw new AppError(403, 'FORBIDDEN', 'Bạn cần học xong môn này (lớp đã lưu trữ) mới viết được kinh nghiệm.');
     }
