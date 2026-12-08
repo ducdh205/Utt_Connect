@@ -1,5 +1,6 @@
 import { Controller, Get, Res } from '@nestjs/common';
 import type { Response } from 'express';
+import { Public } from './decorators/public';
 import { PrismaService } from './prisma.service';
 import { RedisService } from './redis.service';
 
@@ -35,6 +36,7 @@ export class HealthController {
     private readonly redis: RedisService,
   ) {}
 
+  @Public()
   @Get()
   async check(@Res({ passthrough: true }) res: Response) {
     const [db, redis] = await Promise.all([

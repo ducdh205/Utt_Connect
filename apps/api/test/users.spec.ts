@@ -1,0 +1,107 @@
+import { SECTION_RELATIONS, type SectionRelations } from '../src/users/section-relations';
+import { UsersService } from '../src/users/users.service';
+import { makeFactories } from './factories';
+import { bootApp, loginAs, resetDb, type Ctx } from './helpers';
+
+describe('users', () => {
+  let ctx: Ctx;
+  let f: ReturnType<typeof makeFactories>;
+  let users: UsersService;
+
+  beforeAll(async () => {
+    ctx = await bootApp();
+    f = makeFactories(ctx.prisma);
+    users = ctx.app.get(UsersService);
+  });
+  afterAll(() => ctx.close());
+  beforeEach(() => resetDb(ctx.prisma));
+
+  it('messagePolicy NOBODY → canMessage false', async () => {
+    const a = await f.user();
+    const b = await f.user();
+    await users.updateSettings(b.id, { messagePolicy: 'NOBODY' });
+    expect(await users.canMessage(a.id, b.id)).toBe(false);
+  });
+
+  it('EVERYONE → true', async () => {
+    const a = await f.user();
+    const b = await f.user();
+    expect(await users.canMessage(a.id, b.id)).toBe(true);
+  });
+
+  it('CLASSMATES chỉ true khi chung lớp (qua cổng SECTION_RELATIONS), giảng viên dạy luôn nhắn được kể cả NOBODY', async () => {
+    const a = await f.user();
+    const b = await f.user();
+    const lecturer = await f.user({ role: 'LECTURER' });
+    await users.updateSettings(b.id, { messagePolicy: 'CLASSMATES' });
+    expect(await users.canMessage(a.id, b.id)).toBe(false);
+
+    const relations = ctx.app.get<SectionRelations>(SECTION_RELATIONS);
+    const shares = jest.spyOn(relations, 'sharesSection').mockImplementation(async (x, y) => x === a.id && y === b.id);
+    expect(await users.canMessage(a.id, b.id)).toBe(true);
+    shares.mockRestore();
+
+    await users.updateSettings(b.id, { messagePolicy: 'NOBODY' });
+    jest.spyOn(relations, 'teachesStudent').mockImplementation(async (l, s) => l === lecturer.id && s === b.id);
+    expect(await users.canMessage(lecturer.id, b.id)).toBe(true);
+    expect(await users.canMessage(a.id, b.id)).toBe(false);
+    jest.restoreAllMocks();
+  });
+
+  it('cập nhật quietFrom "25:00" → 422', async () => {
+    const a = await f.user();
+    await expect(users.updateSettings(a.id, { quietFrom: '25:00' })).rejects.toMatchObject({ status: 422 });
+    await expect(users.updateSettings(a.id, { quietTo: '7:5' })).rejects.toMatchObject({ status: 422 });
+  });
+
+  it('lưu giờ yên lặng hợp lệ và cho phép xóa bằng null', async () => {
+    const a = await f.user();
+    expect(await users.updateSettings(a.id, { quietFrom: '22:00', quietTo: '06:30' })).toMatchObject({
+      quietFrom: '22:00',
+      quietTo: '06:30',
+    });
+    expect(await users.updateSettings(a.id, { quietFrom: null, quietTo: null })).toMatchObject({ quietFrom: null, quietTo: null });
+  });
+
+  it('PATCH /api/me/settings: đổi chính sách, và 422 có message tiếng Việt với giờ sai', async () => {
+    await f.user({ email: 'sv1@demo.test' });
+    const agent = await loginAs(ctx, 'sv1@demo.test');
+    const ok = await agent.patch('/api/me/settings').send({ messagePolicy: 'NOBODY', quietFrom: '22:00', quietTo: '06:00' });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ messagePolicy: 'NOBODY', quietFrom: '22:00', quietTo: '06:00' });
+    const bad = await agent.patch('/api/me/settings').send({ quietFrom: '25:00' });
+    expect(bad.status).toBe(422);
+    expect(bad.body).toEqual({ code: 'VALIDATION', message: expect.stringContaining('HH:mm') });
+    const badPolicy = await agent.patch('/api/me/settings').send({ messagePolicy: 'ALL' });
+    expect(badPolicy.status).toBe(422);
+  });
+
+  it('GET /api/users/:id trả tên, vai trò, khoa; 404 khi không có', async () => {
+    const dept = await ctx.prisma.department.create({ data: { code: 'CNTT', name: 'Khoa Công nghệ thông tin' } });
+    const target = await f.user({ name: 'Nguyễn Văn A' });
+    await ctx.prisma.user.update({ where: { id: target.id }, data: { departmentId: dept.id } });
+    await f.user({ email: 'sv1@demo.test' });
+    const agent = await loginAs(ctx, 'sv1@demo.test');
+    const res = await agent.get(`/api/users/${target.id}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      id: target.id,
+      name: 'Nguyễn Văn A',
+      role: 'STUDENT',
+      department: { id: dept.id, name: 'Khoa Công nghệ thông tin' },
+    });
+    const missing = await agent.get('/api/users/khong-co');
+    expect(missing.status).toBe(404);
+    expect(missing.body).toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('profilePolicy NOBODY → người khác 403, chính chủ vẫn xem được', async () => {
+    const target = await f.user({ email: 'an@demo.test' });
+    await users.updateSettings(target.id, { profilePolicy: 'NOBODY' });
+    await f.user({ email: 'sv1@demo.test' });
+    const other = await loginAs(ctx, 'sv1@demo.test');
+    expect((await other.get(`/api/users/${target.id}`)).status).toBe(403);
+    const self = await loginAs(ctx, 'an@demo.test');
+    expect((await self.get(`/api/users/${target.id}`)).status).toBe(200);
+  });
+});

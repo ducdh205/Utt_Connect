@@ -7,6 +7,9 @@ import { CLOCK, type Clock } from '../src/common/clock';
 import { PrismaService } from '../src/common/prisma.service';
 import { loadEnv } from '../src/config/env';
 import { configureApp } from '../src/main';
+import { IDENTITY_KEYS } from '../src/auth/identity-keys';
+import { RedisService } from '../src/common/redis.service';
+import { testIdentityKeys } from './fixtures/keys';
 
 export class FakeClock implements Clock {
   constructor(private current = new Date('2026-12-08T03:00:00Z')) {}
@@ -36,10 +39,14 @@ export async function bootApp(overrides: Record<string, string> = {}): Promise<C
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(env)] })
     .overrideProvider(CLOCK)
     .useValue(clock)
+    .overrideProvider(IDENTITY_KEYS)
+    .useValue(await testIdentityKeys())
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>();
   configureApp(app);
   await app.init();
+  // Redis kiểm thử (DB 1) bắt đầu sạch cho mỗi lần khởi động: không còn phiên hay bộ đếm cũ.
+  if (env.REDIS_URL.endsWith('/1')) await app.get(RedisService).client.flushdb();
   return {
     app,
     prisma: app.get(PrismaService),
@@ -56,4 +63,18 @@ export async function resetDb(prisma: PrismaClient): Promise<void> {
   if (rows.length === 0) return;
   const list = rows.map((r) => `"public"."${r.tablename}"`).join(', ');
   await prisma.$executeRawUnsafe(`TRUNCATE ${list} RESTART IDENTITY CASCADE`);
+}
+
+/** Đăng nhập demo bằng mã truy cập kiểm thử, trả agent đã giữ cookie phiên. Mỗi lần dùng một IP giả riêng để không chạm giới hạn thử. */
+let ipSeq = 0;
+export async function loginAs(ctx: Ctx, email: string) {
+  const agent = ctx.http();
+  const staff = email.startsWith('admin@') || email.startsWith('mod@');
+  const passcode = staff ? process.env.DEMO_STAFF_PASSCODE : process.env.DEMO_PASSCODE;
+  const res = await agent
+    .post('/api/auth/demo')
+    .set('X-Forwarded-For', `10.9.${Math.floor(++ipSeq / 250)}.${ipSeq % 250}`)
+    .send({ email, passcode });
+  if (res.status !== 200 && res.status !== 201) throw new Error(`loginAs(${email}) thất bại: ${res.status} ${res.text}`);
+  return agent;
 }

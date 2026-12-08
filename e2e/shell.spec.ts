@@ -1,8 +1,13 @@
 import { expect, test } from '@playwright/test';
+import { loginDemo } from './helpers';
 
 const LABELS = ['Bảng tin', 'Tin nhắn', 'Lớp học', 'Chợ', 'Cá nhân'];
 
 test.describe('khung giao diện', () => {
+  test.beforeEach(async ({ page }) => {
+    await loginDemo(page);
+  });
+
   test('375px: thấy thanh dưới 5 mục, không thấy SideNav, TopBar nền brand', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/');
