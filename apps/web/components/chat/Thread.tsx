@@ -136,7 +136,7 @@ export function Thread({ id }: { id: string }) {
         {data?.olderCursor && <p className="text-center text-sm text-muted">Kéo lên để xem tin cũ hơn</p>}
         {data && messages.length === 0 && pending.length === 0 && <p className="text-muted">Chưa có tin nhắn. Hãy gửi lời chào.</p>}
         {messages.map((m) => (
-          <MessageBubble key={m.id} message={m} mine={m.sender.id === me?.id} showSender={isGroup} replyTo={m.replyToId ? byId.get(m.replyToId) : undefined} onReply={setReplyTo} canPin={conv?.canPin} onTogglePin={togglePin} />
+          <MessageBubble key={m.id} message={m} mine={m.sender.id === me?.id} showSender={isGroup} replyTo={m.replyToId ? byId.get(m.replyToId) : undefined} onReply={setReplyTo} canPin={conv?.canPin} onTogglePin={togglePin} inClass={!!conv?.sectionId} />
         ))}
         {pending.map((e) => (
           <div key={e.clientId} data-testid="pending-message" className="flex flex-col items-end">

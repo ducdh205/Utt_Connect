@@ -60,6 +60,17 @@ export class ClassesService implements SectionRelations {
     return (await this.prisma.classSection.count({ where: { courseId, lecturerId: userId } })) > 0;
   }
 
+  /** Đã học xong môn: có Enrollment ACTIVE ở một lớp ARCHIVED của môn. */
+  async hasCompletedCourse(userId: string, courseId: string): Promise<boolean> {
+    return (await this.prisma.enrollment.count({ where: { userId, status: ACTIVE, section: { courseId, status: 'ARCHIVED' } } })) > 0;
+  }
+
+  /** Mã người dùng của sinh viên ACTIVE (không gồm giảng viên). */
+  async listActiveStudentIds(sectionId: string): Promise<string[]> {
+    const rows = await this.prisma.enrollment.findMany({ where: { sectionId, status: ACTIVE }, select: { userId: true } });
+    return rows.map((r) => r.userId);
+  }
+
   /** Mã môn của lớp; null nếu không có lớp. */
   async courseIdOfSection(sectionId: string): Promise<string | null> {
     return (await this.prisma.classSection.findUnique({ where: { id: sectionId }, select: { courseId: true } }))?.courseId ?? null;

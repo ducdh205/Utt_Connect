@@ -48,6 +48,12 @@ export class AttachmentsService {
     return { id: row.id, name: row.name, mime: row.mime, size: row.size };
   }
 
+  /** Thông tin tệp (kể cả khóa kho) cho việc sao chép sang tài liệu; không kiểm quyền. null nếu không có. */
+  async getForCopy(id: string) {
+    const a = await this.prisma.attachment.findUnique({ where: { id } });
+    return a ? { id: a.id, name: a.name, mime: a.mime, size: a.size, storageKey: a.storageKey, messageId: a.messageId } : null;
+  }
+
   /** Ảnh cho bài đăng: của chính người đăng, chưa dùng ở đâu, đúng png/jpeg (theo nội dung). Sai → 422. */
   async assertPostImages(userId: string, ids: string[]): Promise<void> {
     if (ids.length === 0) return;

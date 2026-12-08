@@ -4,6 +4,7 @@ import type { MessageDto } from '@utt/shared';
 import { Paperclip, Pin, Reply } from 'lucide-react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { formatTime } from '@/lib/time';
+import { MessageMenu } from './MessageMenu';
 import { PollCard } from './PollCard';
 
 export interface BubbleProps {
@@ -15,12 +16,14 @@ export interface BubbleProps {
   /** Giảng viên hoặc lớp trưởng của lớp: hiện nút ghim. */
   canPin?: boolean;
   onTogglePin?: (m: MessageDto) => void;
+  /** Hội thoại thuộc một lớp: tin của mình có menu lưu thành câu hỏi / lưu tệp. */
+  inClass?: boolean;
 }
 
 const isImage = (mime: string) => mime.startsWith('image/');
 const url = (id: string) => `/api/attachments/${id}/content`;
 
-export function MessageBubble({ message, mine, showSender, replyTo, onReply, canPin, onTogglePin }: BubbleProps) {
+export function MessageBubble({ message, mine, showSender, replyTo, onReply, canPin, onTogglePin, inClass }: BubbleProps) {
   const pinButton = canPin && onTogglePin && <PinButton pinned={!!message.pinnedAt} onClick={() => onTogglePin(message)} />;
   if (message.pollId) {
     return (
@@ -39,6 +42,7 @@ export function MessageBubble({ message, mine, showSender, replyTo, onReply, can
       {showSender && !mine && <span className="px-1 text-sm text-muted">{message.sender.name}</span>}
       <div className="flex max-w-[85%] items-end gap-1">
         {pinButton}
+        {mine && inClass && (message.body.trim() || message.attachments.length > 0) && <MessageMenu message={message} />}
         {mine && <ReplyButton onClick={() => onReply(message)} />}
         <div className={`rounded-2xl border px-3 py-2 break-words whitespace-pre-wrap ${mine ? 'border-brand bg-brand text-surface' : 'border-line bg-surface text-ink'}`}>
           {replyTo && (

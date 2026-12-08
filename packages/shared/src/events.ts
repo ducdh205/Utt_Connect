@@ -33,3 +33,13 @@ export const DOCUMENT_EVENTS = {
 export interface DocumentEvent {
   documentId: string;
 }
+
+/** Sự kiện nội bộ của hỏi đáp môn học (Việc 12 điểm uy tín). `authorId` là tác giả câu trả lời được chọn. */
+export const LEARNING_EVENTS = {
+  answerAccepted: 'answer.accepted',
+} as const;
+
+export interface AnswerAcceptedEvent {
+  answerId: string;
+  authorId: string;
+}

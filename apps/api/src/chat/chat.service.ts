@@ -390,6 +390,33 @@ export class ChatService {
     };
   }
 
+  /** Tin nhắn kèm hội thoại/lớp của nó và tệp đính kèm; null nếu không có. Không kiểm quyền; người gọi tự xử lý tin bị ẩn (`hidden`). */
+  async getMessage(messageId: string) {
+    const m = await this.prisma.message.findUnique({
+      where: { id: messageId },
+      select: {
+        id: true,
+        conversationId: true,
+        senderId: true,
+        body: true,
+        hiddenAt: true,
+        conversation: { select: { type: true, sectionId: true } },
+        attachments: { select: { id: true, name: true, mime: true, size: true } },
+      },
+    });
+    if (!m) return null;
+    return {
+      id: m.id,
+      conversationId: m.conversationId,
+      senderId: m.senderId,
+      body: m.body,
+      hidden: m.hiddenAt !== null,
+      conversationType: m.conversation.type,
+      sectionId: m.conversation.sectionId,
+      attachments: m.attachments,
+    };
+  }
+
   /** true nếu người dùng đọc được hội thoại (cùng quy tắc assertCanRead). */
   async canReadConversation(userId: string, conversationId: string): Promise<boolean> {
     try {

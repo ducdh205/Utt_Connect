@@ -5,6 +5,8 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import type { CourseBriefDto } from '@utt/shared';
 import { DocumentsPanel } from '@/components/documents/DocumentsPanel';
+import { ExperiencePanel } from '@/components/learning/ExperiencePanel';
+import { QaPanel } from '@/components/learning/QaPanel';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { ApiError, apiFetch } from '@/lib/api';
 
@@ -64,6 +66,10 @@ function CourseView() {
       <div role="tabpanel" id="tabpanel" aria-labelledby={`tab-${tab}`} className="flex flex-col gap-4">
         {tab === 'documents' ? (
           <DocumentsPanel courseId={id} />
+        ) : tab === 'qa' ? (
+          <QaPanel courseId={id} openQuestionId={search.get('q') ?? undefined} />
+        ) : tab === 'experience' ? (
+          <ExperiencePanel courseId={id} />
         ) : (
           <>
             <h2 className="text-lg font-bold text-brand">{TABS.find((t) => t.key === tab)?.label}</h2>

@@ -7,6 +7,7 @@ import { ClassesModule } from './classes/classes.module';
 import { DocumentsModule } from './documents/documents.module';
 import { FeedModule } from './feed/feed.module';
 import { DevModule } from './dev/dev.module';
+import { LearningModule } from './learning/learning.module';
 import { JobsModule } from './jobs/jobs.module';
 import { ModerationModule } from './moderation/moderation.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -20,7 +21,7 @@ export class AppModule {
     return {
       module: AppModule,
       global: true,
-      imports: [EventEmitterModule.forRoot(), CommonModule, JobsModule, UsersModule, ClassesModule, ChatModule, DocumentsModule, FeedModule, NotificationsModule, ModerationModule, AuthModule, AdminModule, DevModule.register(env.DEMO_MODE)],
+      imports: [EventEmitterModule.forRoot(), CommonModule, JobsModule, UsersModule, ClassesModule, ChatModule, DocumentsModule, LearningModule, FeedModule, NotificationsModule, ModerationModule, AuthModule, AdminModule, DevModule.register(env.DEMO_MODE)],
       providers: [{ provide: ENV, useValue: env }],
       exports: [ENV],
     };

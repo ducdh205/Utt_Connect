@@ -9,3 +9,4 @@ export * from './dto/documents';
 export * from './dto/feed';
 export * from './dto/moderation';
 export * from './dto/class-tools';
+export * from './dto/learning';
