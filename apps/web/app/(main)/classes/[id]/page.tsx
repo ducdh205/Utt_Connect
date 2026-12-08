@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { toSearch, vnSortKey } from '@utt/shared';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { ApiError, apiFetch } from '@/lib/api';
 
@@ -24,13 +25,17 @@ interface Me {
   role: string;
 }
 
+const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
 export default function SectionPage() {
   const { id } = useParams<{ id: string }>();
   const [section, setSection] = useState<SectionDetail | null>(null);
   const [members, setMembers] = useState<Member[] | null>(null);
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<Member | null>(null);
 
   const fail = (e: unknown) => setError(e instanceof ApiError ? e.message : 'Không tải được thông tin lớp.');
 
@@ -47,8 +52,22 @@ export default function SectionPage() {
 
   const canManage = !!me && !!section && (me.role === 'ADMIN' || me.id === section.lecturer.id);
 
+  // Lớp trưởng lên đầu, còn lại theo thứ tự Việt Nam (tên trước, rồi họ đệm).
+  const sorted = useMemo(
+    () =>
+      [...(members ?? [])].sort(
+        (a, b) => Number(b.isLeader) - Number(a.isLeader) || cmp(vnSortKey(a.name), vnSortKey(b.name)),
+      ),
+    [members],
+  );
+  const visible = useMemo(() => {
+    const q = toSearch(query);
+    if (!q) return sorted;
+    return sorted.filter((m) => toSearch(m.name).includes(q) || toSearch(m.studentCode ?? '').includes(q));
+  }, [sorted, query]);
+
   async function toggle(m: Member) {
-    setBusyId(m.id);
+    setBusy(true);
     setError(null);
     try {
       await apiFetch(`/sections/${id}/leader`, {
@@ -56,12 +75,24 @@ export default function SectionPage() {
         body: JSON.stringify({ userId: m.id, isLeader: !m.isLeader }),
       });
       await loadMembers();
+      setSelected(null);
     } catch (e) {
       fail(e);
     } finally {
-      setBusyId(null);
+      setBusy(false);
     }
   }
+
+  const rowContent = (m: Member) => (
+    <>
+      <span className="min-w-0 flex-1 truncate font-semibold text-ink">{m.name}</span>
+      {m.studentCode && <span className="shrink-0 text-sm text-muted">{m.studentCode}</span>}
+      {m.isLeader && (
+        <span className="shrink-0 rounded-lg bg-accent px-2 py-0.5 text-sm font-semibold text-brand">Lớp trưởng</span>
+      )}
+    </>
+  );
+  const rowClass = 'flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left';
 
   return (
     <section className="flex flex-col gap-4">
@@ -79,35 +110,69 @@ export default function SectionPage() {
       )}
       <h2 className="text-lg font-bold text-brand">Thành viên</h2>
       {members === null && !error && <p className="text-muted">Đang tải...</p>}
-      <ul className="flex flex-col gap-2">
-        {members?.map((m) => (
-          <li
-            key={m.id}
-            data-testid="member-row"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface p-3"
+      {members && (
+        <>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Tìm theo tên hoặc mã SV"
+            aria-label="Tìm thành viên"
+            className="min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-ink"
+          />
+          <p className="text-sm text-muted" data-testid="member-count">
+            {query.trim() ? `${visible.length} / ${members.length} kết quả` : `${members.length} thành viên`}
+          </p>
+          <ul className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface">
+            {visible.map((m) => (
+              <li key={m.id} data-testid="member-row" className="border-b border-line last:border-b-0">
+                {canManage ? (
+                  <button type="button" onClick={() => setSelected(m)} className={rowClass}>
+                    {rowContent(m)}
+                  </button>
+                ) : (
+                  <div className={rowClass}>{rowContent(m)}</div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {selected && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 lg:items-center"
+          onClick={() => setSelected(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={selected.name}
+            onClick={(e) => e.stopPropagation()}
+            className="flex w-full flex-col gap-3 rounded-t-2xl bg-surface p-4 lg:max-w-md lg:rounded-2xl"
           >
-            <div className="min-w-0">
-              <p className="font-semibold text-ink">{m.name}</p>
-              {m.studentCode && <p className="text-sm text-muted">{m.studentCode}</p>}
-              {m.isLeader && (
-                <span className="mt-1 inline-block rounded-lg bg-accent px-2 py-0.5 text-sm font-semibold text-brand">
-                  Lớp trưởng
-                </span>
-              )}
+            <div>
+              <p className="text-lg font-bold text-ink">{selected.name}</p>
+              {selected.studentCode && <p className="text-sm text-muted">{selected.studentCode}</p>}
             </div>
-            {canManage && (
-              <button
-                type="button"
-                disabled={busyId === m.id}
-                onClick={() => void toggle(m)}
-                className="min-h-11 rounded-lg border border-brand px-3 font-semibold text-brand disabled:opacity-60"
-              >
-                {m.isLeader ? 'Bỏ lớp trưởng' : 'Gán lớp trưởng'}
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void toggle(selected)}
+              className="min-h-11 rounded-lg bg-accent px-3 font-semibold text-brand disabled:opacity-60"
+            >
+              {selected.isLeader ? 'Bỏ lớp trưởng' : 'Gán lớp trưởng'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelected(null)}
+              className="min-h-11 rounded-lg border border-brand px-3 font-semibold text-brand"
+            >
+              Đóng
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

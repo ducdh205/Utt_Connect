@@ -1,27 +1,59 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { loginDemo } from './helpers';
 
-test('giảng viên mở lớp, gán rồi bỏ lớp trưởng cho một sinh viên', async ({ page }) => {
-  await loginDemo(page, 'gv1@demo.test');
+async function openFirstSection(page: Page) {
   const { items } = (await (await page.request.get('/api/sections')).json()) as { items: { id: string }[] };
   await page.goto(`/classes/${items[0].id}`);
   await expect(page.getByRole('heading', { name: 'Thành viên' })).toBeVisible();
+  await expect(page.getByTestId('member-row').first()).toBeVisible();
+}
+
+test('giảng viên tìm không dấu, mở sheet, gán lớp trưởng thì người đó lên đầu', async ({ page }) => {
+  await loginDemo(page, 'gv1@demo.test');
+  await openFirstSection(page);
+  const total = await page.getByTestId('member-row').count();
+  // Lấy một người cuối danh sách, tìm bằng một phần tên không dấu.
+  const lastName = (await page.getByTestId('member-row').last().locator('span').first().innerText()).trim();
+  const folded = lastName.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+  await page.getByLabel('Tìm thành viên').fill(folded);
+  await expect(page.getByTestId('member-count')).toContainText(`/ ${total} kết quả`);
   const row = page.getByTestId('member-row').first();
-  await expect(row).toBeVisible();
-  await expect(row.getByText('Lớp trưởng', { exact: true })).toHaveCount(0);
+  await expect(row).toContainText(lastName);
 
-  await row.getByRole('button', { name: 'Gán lớp trưởng' }).click();
-  await expect(row.getByText('Lớp trưởng', { exact: true })).toBeVisible();
-  await expect(row.getByRole('button', { name: 'Bỏ lớp trưởng' })).toBeVisible();
+  await row.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Gán lớp trưởng' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId('member-row').first().getByText('Lớp trưởng', { exact: true })).toBeVisible();
 
-  await row.getByRole('button', { name: 'Bỏ lớp trưởng' }).click();
-  await expect(row.getByText('Lớp trưởng', { exact: true })).toHaveCount(0);
+  await page.getByLabel('Tìm thành viên').fill('');
+  await expect(page.getByTestId('member-count')).toHaveText(`${total} thành viên`);
+  const first = page.getByTestId('member-row').first();
+  await expect(first).toContainText(lastName);
+  await expect(first.getByText('Lớp trưởng', { exact: true })).toBeVisible();
+
+  // Bỏ lại để không ảnh hưởng lần chạy sau.
+  await first.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Bỏ lớp trưởng' }).click();
+  await expect(page.getByText('Lớp trưởng', { exact: true })).toHaveCount(0);
 });
 
-test('sinh viên mở lớp thấy thành viên nhưng không có nút gán', async ({ page }) => {
+test('sinh viên mở lớp: bấm dòng không mở sheet, không có nút gán', async ({ page }) => {
   await loginDemo(page, 'sv1@demo.test');
-  const { items } = (await (await page.request.get('/api/sections')).json()) as { items: { id: string }[] };
-  await page.goto(`/classes/${items[0].id}`);
-  await expect(page.getByTestId('member-row').first()).toBeVisible();
+  await openFirstSection(page);
+  await page.getByTestId('member-row').first().click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /lớp trưởng/i })).toHaveCount(0);
+});
+
+test('375px: mỗi dòng thành viên không cao quá 64px', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await loginDemo(page, 'gv1@demo.test');
+  await openFirstSection(page);
+  for (let i = 0; i < 5; i++) {
+    const box = await page.getByTestId('member-row').nth(i).boundingBox();
+    expect(box!.height).toBeLessThanOrEqual(64);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
 });

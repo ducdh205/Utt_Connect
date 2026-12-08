@@ -1,4 +1,4 @@
-import { toSearch } from '../src/search';
+import { toSearch, vnSortKey } from '../src/search';
 
 describe('toSearch', () => {
   it('bỏ dấu và đ→d', () => {
@@ -9,5 +9,18 @@ describe('toSearch', () => {
   });
   it('gộp khoảng trắng và chữ thường', () => {
     expect(toSearch('  NGUYỄN   Văn  A ')).toBe('nguyen van a');
+  });
+});
+
+describe('vnSortKey', () => {
+  it('tên trước, rồi họ đệm', () => {
+    expect(vnSortKey('Phạm Đào Anh')).toBe('anh pham dao');
+  });
+  it('một từ: tên và dấu cách cuối ("anh ")', () => {
+    expect(vnSortKey('Anh')).toBe('anh ');
+  });
+  it('sắp An < Bình < Chi', () => {
+    const names = ['Lê Chi', 'Trần Thị Bình', 'Nguyễn Văn An'];
+    expect(names.sort((a, b) => (vnSortKey(a) < vnSortKey(b) ? -1 : 1))).toEqual(['Nguyễn Văn An', 'Trần Thị Bình', 'Lê Chi']);
   });
 });

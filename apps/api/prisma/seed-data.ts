@@ -32,3 +32,11 @@ export const SECTIONS = [
 
 export const LECTURER_COUNT = 5;
 export const STUDENT_COUNT = 120;
+
+/** Họ, đệm, tên tiếng Việt để ghép tên giả theo thứ tự Họ Đệm Tên. */
+export const HO = ['Nguyễn', 'Trần', 'Lê', 'Phạm', 'Hoàng', 'Huỳnh', 'Phan', 'Vũ', 'Võ', 'Đặng', 'Bùi', 'Đỗ', 'Hồ', 'Ngô', 'Dương', 'Lý'];
+export const DEM = ['Văn', 'Thị', 'Hữu', 'Minh', 'Quốc', 'Ngọc', 'Thanh', 'Đức', 'Xuân', 'Hoài', 'Gia', 'Anh', 'Bảo', 'Khánh', 'Thu', 'Kim'];
+export const TEN = [
+  'An', 'Bình', 'Chi', 'Dũng', 'Đạt', 'Giang', 'Hà', 'Hải', 'Hiếu', 'Hùng', 'Khoa', 'Lan', 'Linh', 'Long', 'Mai', 'Nam',
+  'Ngân', 'Nhung', 'Phong', 'Phúc', 'Quân', 'Quỳnh', 'Sơn', 'Tâm', 'Thảo', 'Trang', 'Tuấn', 'Vy', 'Yến', 'Đào', 'Hương', 'Lộc',
+];

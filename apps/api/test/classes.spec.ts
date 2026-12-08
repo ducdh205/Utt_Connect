@@ -59,4 +59,13 @@ describe('classes: thành viên và lớp trưởng', () => {
     const out = await (await loginAs(ctx, 'la@demo.test')).get(`/api/sections/${section.id}/members`);
     expect(out.status).toBe(403);
   });
+
+  it('members: sắp theo tên trước họ đệm, dù thứ tự chèn khác; không lộ email', async () => {
+    const lecturer = await f.user({ role: 'LECTURER', email: 'gv@demo.test' });
+    const section = await f.section({ lecturerId: lecturer.id });
+    for (const name of ['Lê Chi', 'Trần Thị Bình', 'Nguyễn Văn An']) await f.enroll((await f.user({ name })).id, section.id);
+    const res = await (await loginAs(ctx, 'gv@demo.test')).get(`/api/sections/${section.id}/members`);
+    expect(res.body.items.map((m: { name: string }) => m.name)).toEqual(['Nguyễn Văn An', 'Trần Thị Bình', 'Lê Chi']);
+    expect(Object.keys(res.body.items[0]).sort()).toEqual(['id', 'isLeader', 'name', 'studentCode']);
+  });
 });

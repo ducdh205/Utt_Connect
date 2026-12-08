@@ -1,7 +1,7 @@
 import { fakerVI as faker } from '@faker-js/faker';
 import type { PrismaClient } from '../src/generated/prisma/client';
 import { toSearch } from '@utt/shared';
-import { COURSES, DEPARTMENTS, LECTURER_COUNT, SECTIONS, SEMESTER, STUDENT_COUNT } from './seed-data';
+import { COURSES, DEM, DEPARTMENTS, HO, LECTURER_COUNT, SECTIONS, SEMESTER, STUDENT_COUNT, TEN } from './seed-data';
 
 /**
  * Seed idempotent: upsert theo khóa tự nhiên (email, mã khoa, mã môn, mã lớp).
@@ -9,6 +9,8 @@ import { COURSES, DEPARTMENTS, LECTURER_COUNT, SECTIONS, SEMESTER, STUDENT_COUNT
  */
 export async function runSeed(prisma: PrismaClient): Promise<void> {
   faker.seed(2026);
+  const fakeName = () =>
+    [faker.helpers.arrayElement(HO), faker.helpers.arrayElement(DEM), faker.helpers.arrayElement(TEN)].join(' ');
 
   const dept: Record<string, string> = {};
   for (const d of DEPARTMENTS) {
@@ -32,6 +34,7 @@ export async function runSeed(prisma: PrismaClient): Promise<void> {
   semester ??= await prisma.semester.create({ data: SEMESTER });
 
   const upsertUser = async (email: string, name: string, role: 'STUDENT' | 'LECTURER' | 'MODERATOR' | 'ADMIN', extra: object = {}) => {
+    name = name.normalize('NFC');
     const data = { name, nameSearch: toSearch(name), role, status: 'ACTIVE' as const, ...extra };
     return prisma.user.upsert({ where: { email }, update: data, create: { email, ...data } });
   };
@@ -41,7 +44,7 @@ export async function runSeed(prisma: PrismaClient): Promise<void> {
 
   const lecturers: string[] = [];
   for (let i = 1; i <= LECTURER_COUNT; i++) {
-    const u = await upsertUser(`gv${i}@demo.test`, `${faker.person.fullName()} (GV)`, 'LECTURER', {
+    const u = await upsertUser(`gv${i}@demo.test`, `${fakeName()} (GV)`, 'LECTURER', {
       departmentId: dept[i <= 4 ? 'CNTT' : 'KT'],
     });
     lecturers.push(u.id);
@@ -49,7 +52,7 @@ export async function runSeed(prisma: PrismaClient): Promise<void> {
 
   const students: string[] = [];
   for (let i = 1; i <= STUDENT_COUNT; i++) {
-    const u = await upsertUser(`sv${i}@demo.test`, faker.person.fullName(), 'STUDENT', {
+    const u = await upsertUser(`sv${i}@demo.test`, fakeName(), 'STUDENT', {
       studentCode: `22${String(i).padStart(5, '0')}`,
       departmentId: dept[i % 4 === 0 ? 'KT' : 'CNTT'],
     });

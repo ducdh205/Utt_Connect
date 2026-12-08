@@ -1,5 +1,7 @@
 import { createPrisma } from '../src/common/prisma.service';
 import { runSeed } from '../prisma/seed';
+import { toSearch } from '@utt/shared';
+import { HO } from '../prisma/seed-data';
 import { resetDb } from './helpers';
 
 describe('seed', () => {
@@ -46,5 +48,19 @@ describe('seed', () => {
     }
     const users = await prisma.user.findMany({ select: { nameSearch: true } });
     expect(users.every((u) => u.nameSearch === u.nameSearch.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase())).toBe(true);
+  });
+
+  it('tên giả theo thứ tự Việt: sv1 có từ đầu là họ; chạy lại seed cập nhật tên cũ', async () => {
+    await runSeed(prisma);
+    const sv1 = await prisma.user.findUniqueOrThrow({ where: { email: 'sv1@demo.test' } });
+    const words = sv1.name.split(' ');
+    expect(words.length).toBeGreaterThanOrEqual(2);
+    expect(HO).toContain(words[0]);
+    const before = sv1.name;
+    await prisma.user.update({ where: { email: 'sv1@demo.test' }, data: { name: 'Anh Đào Phạm', nameSearch: 'x' } });
+    await runSeed(prisma);
+    const after = await prisma.user.findUniqueOrThrow({ where: { email: 'sv1@demo.test' } });
+    expect(after.name).toBe(before);
+    expect(after.nameSearch).toBe(toSearch(before));
   });
 });

@@ -9,3 +9,13 @@ export function toSearch(s: string): string {
     .replace(/\s+/g, ' ')
     .trim();
 }
+
+/**
+ * Khóa sắp xếp theo thứ tự Việt Nam: tên (từ cuối) trước, rồi họ và đệm.
+ * Tên một từ cho 'anh ' (có dấu cách cuối).
+ */
+export function vnSortKey(name: string): string {
+  const words = toSearch(name).split(' ');
+  const given = words.pop() ?? '';
+  return `${given} ${words.join(' ')}`;
+}
