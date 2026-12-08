@@ -81,17 +81,25 @@ export async function loginAs(ctx: Ctx, email: string) {
 }
 
 /** Nối socket tới app (tự listen cổng ngẫu nhiên lần đầu) bằng cookie phiên của agent. Không có agent → không gửi cookie. */
-export async function socketAs(ctx: Ctx, agent?: ReturnType<typeof request.agent>): Promise<ClientSocket> {
+export async function socketAs(ctx: Ctx, agent?: ReturnType<typeof request.agent>, headers: { origin?: string } = {}): Promise<ClientSocket> {
   const server = ctx.app.getHttpServer();
   if (!server.listening) await ctx.app.listen(0, '127.0.0.1');
   const { port } = server.address() as { port: number };
   const jar = (agent as unknown as { jar?: { getCookies(a: object): { name: string; value: string }[] } } | undefined)?.jar;
   const cookies = jar?.getCookies({ domain: '127.0.0.1', path: '/', secure: false, script: false }) ?? [];
   const socket = ioClient(`http://127.0.0.1:${port}`, {
-    extraHeaders: cookies.length ? { cookie: cookies.map((c) => `${c.name}=${c.value}`).join('; ') } : {},
+    extraHeaders: { ...(cookies.length ? { cookie: cookies.map((c) => `${c.name}=${c.value}`).join('; ') } : {}), ...(headers.origin ? { origin: headers.origin } : {}) },
     transports: ['websocket'],
     reconnection: false,
     forceNew: true,
   });
   return socket;
+}
+
+/** Giá trị cookie `sid` của agent đã đăng nhập. */
+export function sidOf(agent: ReturnType<typeof request.agent>): string {
+  const jar = (agent as unknown as { jar: { getCookies(a: object): { name: string; value: string }[] } }).jar;
+  const c = jar.getCookies({ domain: '127.0.0.1', path: '/', secure: false, script: false }).find((x) => x.name === 'sid');
+  if (!c) throw new Error('agent chưa có cookie sid');
+  return decodeURIComponent(c.value);
 }

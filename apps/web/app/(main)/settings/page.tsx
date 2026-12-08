@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError, apiFetch } from '@/lib/api';
+import { logout as endSession } from '@/lib/session';
 
 type Policy = 'EVERYONE' | 'CLASSMATES' | 'NOBODY';
 
@@ -70,7 +71,7 @@ export default function SettingsPage() {
   }
 
   async function logout() {
-    await apiFetch('/auth/logout', { method: 'POST' }).catch(() => undefined);
+    await endSession();
     router.replace('/login');
   }
 

@@ -17,6 +17,7 @@ const schema = z.object({
   S3_REGION: z.string().default('us-east-1'),
   APP_ORIGIN: z.string().default('http://localhost:8080'),
   DEMO_MODE: bool,
+  CHAT_SYNC_ON_BOOT: bool,
   DEMO_PASSCODE: z.string().optional(),
   DEMO_STAFF_PASSCODE: z.string().optional(),
   LECTURER_GOOGLE_DOMAIN: z.string().optional(),

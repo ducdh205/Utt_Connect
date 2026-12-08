@@ -54,6 +54,12 @@ export class SessionService {
     return { id: user.id, role: user.role, status: user.status, sid };
   }
 
+  /** Số giây còn lại của phiên (để socket tự ngắt đúng lúc hết hạn); null nếu không còn phiên. */
+  async ttlSeconds(sid: string): Promise<number | null> {
+    const ttl = await this.redis.client.ttl(sessKey(sid));
+    return ttl > 0 ? ttl : null;
+  }
+
   async destroy(sid: string): Promise<void> {
     const r = this.redis.client;
     const userId = await r.get(sessKey(sid));

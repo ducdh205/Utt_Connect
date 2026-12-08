@@ -1,10 +1,11 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
-import { CHAT_EVENTS, type ChatMemberRemovedEvent } from '@utt/shared';
+import { CHAT_EVENTS, type ChatMemberAddedEvent, type ChatMemberRemovedEvent } from '@utt/shared';
 import { ClassesService } from '../classes/classes.service';
 import { ROSTER_APPLIED, type RosterAppliedEvent } from '../classes/roster.service';
 import { CLOCK, type Clock } from '../common/clock';
 import { PrismaService } from '../common/prisma.service';
+import { ENV, type Env } from '../config/env';
 
 const SECTION_TYPES = ['SECTION', 'ANNOUNCEMENT'] as const;
 
@@ -17,18 +18,17 @@ export class MembershipService implements OnApplicationBootstrap {
     private readonly classes: ClassesService,
     private readonly events: EventEmitter2,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
-  /** Dữ liệu seed chưa có hội thoại lớp: tự đồng bộ khi khởi động (bỏ qua khi chạy kiểm thử để không đua với resetDb). */
-  onApplicationBootstrap(): void {
-    if (process.env.NODE_ENV === 'test') return;
-    void (async () => {
-      try {
-        for (const id of await this.classes.listAllSectionIds()) await this.syncSectionMembers(id);
-      } catch (e) {
-        this.logger.error(`Đồng bộ hội thoại lớp lúc khởi động lỗi: ${e instanceof Error ? e.message : String(e)}`);
-      }
-    })();
+  /** Dữ liệu seed chưa có hội thoại lớp: bật CHAT_SYNC_ON_BOOT=true để đồng bộ khi khởi động (mặc định tắt). Lỗi được ghi log. */
+  async onApplicationBootstrap(): Promise<void> {
+    if (!this.env.CHAT_SYNC_ON_BOOT) return;
+    try {
+      for (const id of await this.classes.listAllSectionIds()) await this.syncSectionMembers(id);
+    } catch (e) {
+      this.logger.error(`Đồng bộ hội thoại lớp lúc khởi động lỗi: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
+    }
   }
 
   @OnEvent(ROSTER_APPLIED)
@@ -50,7 +50,7 @@ export class MembershipService implements OnApplicationBootstrap {
   async syncSectionMembers(sectionId: string): Promise<{ added: string[]; removed: string[] }> {
     const now = this.clock.now();
 
-    const { added, removed } = await this.prisma.$transaction(async (tx) => {
+    const { added, addedEvents, removed } = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`section:${sectionId}`}))`;
       // Đọc danh sách lớp SAU khi giữ khóa (read committed thấy mọi commit mới nhất), để lần đồng bộ chậm
       // không ghi đè bằng danh sách cũ, ví dụ đặt lại leftAt cho sinh viên vừa rút.
@@ -58,6 +58,7 @@ export class MembershipService implements OnApplicationBootstrap {
       const desired = new Set(await this.classes.listParticipantIds(sectionId));
       const titles = { SECTION: `${brief.courseName} (${brief.code})`, ANNOUNCEMENT: `Thông báo: ${brief.courseName} (${brief.code})` };
       const added = new Set<string>();
+      const addedEvents: ChatMemberAddedEvent[] = [];
       const removed: ChatMemberRemovedEvent[] = [];
       for (const type of SECTION_TYPES) {
         const conv =
@@ -71,9 +72,11 @@ export class MembershipService implements OnApplicationBootstrap {
           if (!row) {
             await tx.conversationMember.create({ data: { conversationId: conv.id, userId } });
             added.add(userId);
+            addedEvents.push({ conversationId: conv.id, userId });
           } else if (row.leftAt) {
             await tx.conversationMember.update({ where: { id: row.id }, data: { leftAt: null } });
             added.add(userId);
+            addedEvents.push({ conversationId: conv.id, userId });
           }
         }
         for (const row of rows) {
@@ -83,9 +86,10 @@ export class MembershipService implements OnApplicationBootstrap {
           }
         }
       }
-      return { added: [...added], removed };
+      return { added: [...added], addedEvents, removed };
     });
 
+    for (const e of addedEvents) this.events.emit(CHAT_EVENTS.memberAdded, e satisfies ChatMemberAddedEvent);
     for (const e of removed) this.events.emit(CHAT_EVENTS.memberRemoved, e satisfies ChatMemberRemovedEvent);
     return { added, removed: [...new Set(removed.map((r) => r.userId))] };
   }

@@ -1,12 +1,12 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { apiFetch } from '@/lib/api';
+import { logout as endSession } from '@/lib/session';
 
 export default function PendingPage() {
   const router = useRouter();
   async function logout() {
-    await apiFetch('/auth/logout', { method: 'POST' }).catch(() => undefined);
+    await endSession();
     router.replace('/login');
   }
   return (

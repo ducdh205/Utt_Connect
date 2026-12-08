@@ -451,4 +451,33 @@ describe('chat: hội thoại, gửi tin, thành viên', () => {
       expect((await left.get(`/api/attachments/${file.id}/content`)).status).toBe(403);
     });
   });
+
+  it('chat.member.added: openDirect (tạo mới cho cả hai, mở lại cho người đã rời) và syncSectionMembers (người mới) phát sau commit', async () => {
+    const { sv1, sv2, section, conv } = await setup();
+    const added: { conversationId: string; userId: string }[] = [];
+    const on = (e: { conversationId: string; userId: string }) => added.push(e);
+    events.on(CHAT_EVENTS.memberAdded, on);
+    try {
+      const d = await chat.openDirect(sv1.id, sv2.id);
+      expect(added.map((e) => e.userId).sort()).toEqual([sv1.id, sv2.id].sort());
+      expect(added.every((e) => e.conversationId === d.id)).toBe(true);
+
+      added.length = 0;
+      await chat.openDirect(sv1.id, sv2.id);
+      expect(added).toHaveLength(0);
+
+      await ctx.prisma.conversationMember.updateMany({ where: { conversationId: d.id, userId: sv1.id }, data: { leftAt: new Date() } });
+      await chat.openDirect(sv1.id, sv2.id);
+      expect(added).toEqual([{ conversationId: d.id, userId: sv1.id }]);
+
+      added.length = 0;
+      const sv3 = await f.user({ email: 'sv3@demo.test' });
+      await f.enroll(sv3.id, section.id);
+      await membership.syncSectionMembers(section.id);
+      expect(added.filter((e) => e.userId === sv3.id).map((e) => e.conversationId)).toContain(conv.id);
+      expect(added.every((e) => e.userId === sv3.id)).toBe(true);
+    } finally {
+      events.off(CHAT_EVENTS.memberAdded, on);
+    }
+  });
 });

@@ -1,9 +1,11 @@
-import { createStore, del, entries as idbEntries, set, type UseStore } from 'idb-keyval';
+import { clear, createStore, del, entries as idbEntries, set, type UseStore } from 'idb-keyval';
 import { SOCKET_EVENTS, type MessageDto } from '@utt/shared';
 import { getSocket, isOnline } from './socket';
 
 export interface OutboxEntry {
   clientId: string;
+  /** Chủ của tin: chỉ gửi khi đang đăng nhập đúng người này (máy dùng chung). */
+  userId: string;
   conversationId: string;
   body: string;
   replyToId: string | null;
@@ -17,8 +19,8 @@ export interface OutboxEntry {
 
 type Ack = { ok: true; message: MessageDto } | { ok: false; code: string; message: string };
 
-/** Lỗi 4xx: gửi lại cũng vô ích, dừng và hỏi người dùng. Lỗi khác (INTERNAL, mạng, quá hạn ack) thì tự gửi lại. */
-const PERMANENT = new Set(['UNAUTHENTICATED', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT', 'VALIDATION']);
+/** Lỗi tạm thời thì tự gửi lại; mọi mã lỗi khác (4xx) là vĩnh viễn: dừng và hỏi người dùng. */
+const TRANSIENT = new Set(['INTERNAL', 'SERVICE_UNAVAILABLE', 'RATE_LIMITED']);
 const ACK_TIMEOUT_MS = 5000;
 const backoff = (attempts: number) => Math.min(30_000, 1000 * 2 ** Math.min(attempts, 5));
 
@@ -26,12 +28,15 @@ let store: UseStore | null = null;
 const getStore = () => (store ??= createStore('utt-connect', 'outbox'));
 
 const items = new Map<string, OutboxEntry>();
-const inflight = new Set<string>();
 const listeners = new Set<() => void>();
 const deliveredListeners = new Set<(m: MessageDto) => void>();
 let snapshot: OutboxEntry[] = [];
-let started = false;
+let currentUserId: string | null = null;
+let onConnect: (() => void) | null = null;
+let boundSocket: ReturnType<typeof getSocket> | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
+let flushing: Promise<void> | null = null;
+let flushAgain = false;
 
 function emit() {
   snapshot = [...items.values()].sort((a, b) => a.createdAt - b.createdAt);
@@ -44,7 +49,9 @@ export function subscribe(l: () => void): () => void {
   return () => listeners.delete(l);
 }
 export const getSnapshot = () => snapshot;
-export const getServerSnapshot = (): OutboxEntry[] => [];
+const EMPTY: OutboxEntry[] = [];
+/** Phải trả về cùng một mảng mỗi lần, nếu không React báo vòng lặp vô hạn (đó là "1 Issue" của Next dev overlay). */
+export const getServerSnapshot = (): OutboxEntry[] => EMPTY;
 export function onDelivered(l: (m: MessageDto) => void): () => void {
   deliveredListeners.add(l);
   return () => deliveredListeners.delete(l);
@@ -59,43 +66,40 @@ function schedule() {
 }
 
 async function sendOne(e: OutboxEntry): Promise<boolean> {
-  inflight.add(e.clientId);
+  let ack: Ack;
   try {
-    let ack: Ack;
-    try {
-      ack = (await getSocket()
-        .timeout(ACK_TIMEOUT_MS)
-        .emitWithAck(SOCKET_EVENTS.clientToServer.messageSend, {
-          conversationId: e.conversationId,
-          clientId: e.clientId,
-          body: e.body,
-          replyToId: e.replyToId,
-          attachmentIds: e.attachmentIds,
-        })) as Ack;
-    } catch {
-      return retryLater(e);
-    }
-    if (ack.ok) {
-      items.delete(e.clientId);
-      void del(e.clientId, getStore()).catch(() => undefined);
-      emit();
-      deliveredListeners.forEach((l) => l(ack.message));
-      return true;
-    }
-    if (PERMANENT.has(ack.code)) {
-      const failed: OutboxEntry = { ...e, status: 'failed', error: ack.message };
-      items.set(e.clientId, failed);
-      persist(failed);
-      emit();
-      return true;
-    }
+    ack = (await getSocket()
+      .timeout(ACK_TIMEOUT_MS)
+      .emitWithAck(SOCKET_EVENTS.clientToServer.messageSend, {
+        conversationId: e.conversationId,
+        clientId: e.clientId,
+        body: e.body,
+        replyToId: e.replyToId,
+        attachmentIds: e.attachmentIds,
+      })) as Ack;
+  } catch {
     return retryLater(e);
-  } finally {
-    inflight.delete(e.clientId);
   }
+  if (!items.has(e.clientId)) return true; // đã bị xóa (đăng xuất) trong lúc chờ ack
+  if (ack.ok) {
+    items.delete(e.clientId);
+    void del(e.clientId, getStore()).catch(() => undefined);
+    emit();
+    deliveredListeners.forEach((l) => l(ack.message));
+    return true;
+  }
+  if (!TRANSIENT.has(ack.code)) {
+    const failed: OutboxEntry = { ...e, status: 'failed', error: ack.message };
+    items.set(e.clientId, failed);
+    persist(failed);
+    emit();
+    return true;
+  }
+  return retryLater(e);
 }
 
 function retryLater(e: OutboxEntry): boolean {
+  if (!items.has(e.clientId)) return true;
   const next: OutboxEntry = { ...e, attempts: e.attempts + 1, nextAttemptAt: Date.now() + backoff(e.attempts) };
   items.set(e.clientId, next);
   persist(next);
@@ -103,40 +107,82 @@ function retryLater(e: OutboxEntry): boolean {
   return false;
 }
 
-/** Gửi tuần tự theo thứ tự tạo; gặp lỗi tạm thời thì dừng và hẹn lại, để tin đi đúng thứ tự. */
-export async function flush(): Promise<void> {
+async function run(): Promise<void> {
   const socket = getSocket();
-  if (!socket.connected || !isOnline()) return;
+  if (!socket.connected || !isOnline() || !currentUserId) return;
   for (const e of snapshot) {
-    if (e.status !== 'pending' || e.nextAttemptAt > Date.now() || inflight.has(e.clientId)) continue;
-    if (!(await sendOne(e))) break;
+    if (e.userId !== currentUserId || e.status !== 'pending' || e.nextAttemptAt > Date.now()) continue;
+    if (!(await sendOne(e))) break; // lỗi tạm thời: dừng để tin đi đúng thứ tự
   }
   schedule();
 }
 
-/** Nạp hàng đợi từ IndexedDB và gửi lại mỗi khi nối. Gọi một lần khi ứng dụng khởi động. */
-export async function startOutbox(): Promise<void> {
-  if (started) return;
-  started = true;
+/** Một lượt gửi tại một thời điểm (single-flight), tin đi theo thứ tự tạo. Gọi chồng thì chạy lại một lượt sau khi xong. */
+export function flush(): Promise<void> {
+  if (flushing) {
+    flushAgain = true;
+    return flushing;
+  }
+  flushing = run().finally(() => {
+    flushing = null;
+    if (flushAgain) {
+      flushAgain = false;
+      void flush();
+    }
+  });
+  return flushing;
+}
+
+/** Nạp hàng đợi của người dùng này từ IndexedDB (tin của người khác trên máy dùng chung không đụng tới) và gửi lại mỗi khi nối. */
+export async function startOutbox(userId: string): Promise<void> {
+  if (currentUserId === userId) return;
+  stopOutbox();
+  currentUserId = userId;
   try {
     for (const [, v] of await idbEntries<string, OutboxEntry>(getStore())) {
-      if (!items.has(v.clientId)) items.set(v.clientId, { ...v, nextAttemptAt: 0 });
+      if (v.userId === userId && !items.has(v.clientId)) items.set(v.clientId, { ...v, nextAttemptAt: 0 });
     }
   } catch {
     // IndexedDB không dùng được (chế độ riêng tư): chỉ giữ trong bộ nhớ.
   }
+  if (currentUserId !== userId) return; // đã đăng xuất trong lúc nạp
   emit();
   const socket = getSocket();
-  socket.on('connect', () => {
+  boundSocket = socket;
+  onConnect = () => {
     for (const e of items.values()) if (e.status === 'pending') items.set(e.clientId, { ...e, nextAttemptAt: 0 });
     void flush();
-  });
+  };
+  socket.on('connect', onConnect);
   void flush();
 }
 
-export function enqueue(input: { conversationId: string; body: string; replyToId?: string | null; attachmentIds?: string[] }): OutboxEntry {
+/** Dừng và bỏ hàng đợi trong bộ nhớ (không xóa IndexedDB). */
+export function stopOutbox() {
+  if (onConnect) boundSocket?.off('connect', onConnect);
+  onConnect = null;
+  boundSocket = null;
+  if (timer) clearTimeout(timer);
+  timer = null;
+  currentUserId = null;
+  items.clear();
+  emit();
+}
+
+/** Đăng xuất: bỏ cả bộ nhớ lẫn IndexedDB để người dùng sau trên máy không gửi nhầm tin cũ. */
+export async function clearOutbox(): Promise<void> {
+  stopOutbox();
+  try {
+    await clear(getStore());
+  } catch {
+    // bỏ qua
+  }
+}
+
+export function enqueue(input: { userId: string; conversationId: string; body: string; replyToId?: string | null; attachmentIds?: string[] }): OutboxEntry {
   const e: OutboxEntry = {
     clientId: crypto.randomUUID(),
+    userId: input.userId,
     conversationId: input.conversationId,
     body: input.body,
     replyToId: input.replyToId ?? null,

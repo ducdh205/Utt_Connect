@@ -4,10 +4,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SOCKET_EVENTS, type MessageDto } from '@utt/shared';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { addToThread, conversationsKey, threadKey } from '@/lib/chat';
-import { onDelivered, startOutbox } from '@/lib/outbox';
-import { getSocket } from '@/lib/socket';
-
+import { apiFetch } from '@/lib/api';
+import { addToThread, conversationsKey, meKey, syncAllThreads, threadKey } from '@/lib/chat';
+import { onDelivered, startOutbox, stopOutbox } from '@/lib/outbox';
+import { ensureConnected } from '@/lib/socket';
 
 /** QueryClient + socket + hàng đợi gửi lại cho toàn bộ khu vực đã đăng nhập. */
 export function ChatProvider({ children }: { children: React.ReactNode }) {
@@ -15,7 +15,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
-    const socket = getSocket();
+    const socket = ensureConnected();
     const onNew = (m: MessageDto) => {
       addToThread(qc, m);
       void qc.invalidateQueries({ queryKey: conversationsKey });
@@ -25,24 +25,35 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       void qc.invalidateQueries({ queryKey: conversationsKey });
       if (window.location.pathname === `/chat/${conversationId}`) router.replace('/chat');
     };
+    const onConversationNew = () => void qc.invalidateQueries({ queryKey: conversationsKey });
+    const onConnect = () => {
+      void qc.invalidateQueries({ queryKey: conversationsKey });
+      void syncAllThreads(qc);
+    };
     socket.on(SOCKET_EVENTS.serverToClient.messageNew, onNew);
     socket.on(SOCKET_EVENTS.serverToClient.conversationRemoved, onRemoved);
-    socket.on('connect', () => void qc.invalidateQueries({ queryKey: conversationsKey }));
+    socket.on(SOCKET_EVENTS.serverToClient.conversationNew, onConversationNew);
+    socket.on('connect', onConnect);
     const offDelivered = onDelivered((m) => {
       addToThread(qc, m);
       void qc.invalidateQueries({ queryKey: conversationsKey });
     });
-    void startOutbox();
+    let alive = true;
+    // Hàng đợi gửi lại gắn với người dùng hiện tại; biết "tôi là ai" rồi mới nạp.
+    void qc
+      .fetchQuery({ queryKey: meKey, queryFn: () => apiFetch<{ id: string; role: string }>('/me'), staleTime: Infinity })
+      .then((me) => alive && startOutbox(me.id))
+      .catch(() => undefined);
     return () => {
+      alive = false;
       socket.off(SOCKET_EVENTS.serverToClient.messageNew, onNew);
       socket.off(SOCKET_EVENTS.serverToClient.conversationRemoved, onRemoved);
+      socket.off(SOCKET_EVENTS.serverToClient.conversationNew, onConversationNew);
+      socket.off('connect', onConnect);
       offDelivered();
+      stopOutbox();
     };
   }, [qc, router]);
 
-  return (
-    <QueryClientProvider client={qc}>
-      {children}
-    </QueryClientProvider>
-  );
+  return <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
 }

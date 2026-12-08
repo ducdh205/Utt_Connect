@@ -5,6 +5,7 @@ import { Paperclip, Send, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { ApiError, apiFetch } from '@/lib/api';
+import { useMe } from '@/lib/chat';
 import { enqueue } from '@/lib/outbox';
 
 export function Composer({ conversationId, replyTo, onClearReply }: { conversationId: string; replyTo: MessageDto | null; onClearReply: () => void }) {
@@ -14,11 +15,13 @@ export function Composer({ conversationId, replyTo, onClearReply }: { conversati
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const canSend = !busy && (text.trim().length > 0 || files.length > 0);
+  const { data: me } = useMe();
+  const canSend = !!me && !busy && (text.trim().length > 0 || files.length > 0);
 
   function submit() {
     if (!canSend) return;
-    enqueue({ conversationId, body: text, replyToId: replyTo?.id ?? null, attachmentIds: files.map((f) => f.id) });
+    if (!me) return;
+    enqueue({ userId: me.id, conversationId, body: text, replyToId: replyTo?.id ?? null, attachmentIds: files.map((f) => f.id) });
     setText('');
     setFiles([]);
     setError(null);

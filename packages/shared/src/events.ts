@@ -4,6 +4,7 @@ export const SOCKET_EVENTS = {
     messageNew: 'message:new',
     messageUpdated: 'message:updated',
     conversationRemoved: 'conversation:removed',
+    conversationNew: 'conversation:new',
     notificationNew: 'notification:new',
   },
 } as const;
@@ -11,5 +12,6 @@ export const SOCKET_EVENTS = {
 /** Tên sự kiện nội bộ phía API (EventEmitter2). */
 export const CHAT_EVENTS = {
   memberRemoved: 'chat.member.removed',
+  memberAdded: 'chat.member.added',
   messageCreated: 'chat.message.created',
 } as const;

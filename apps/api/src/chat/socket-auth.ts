@@ -27,3 +27,11 @@ export async function authenticateHandshake(sessions: SessionService, cookieHead
   if (!user || user.status === 'PENDING') return null;
   return user;
 }
+
+/** Origin (nếu có) phải là APP_ORIGIN; khi DEMO_MODE thì cho thêm localhost:8080 và :3000. Không có Origin (client không phải trình duyệt) thì cho qua. */
+export function isAllowedOrigin(origin: string | undefined, env: { APP_ORIGIN: string; DEMO_MODE?: boolean }): boolean {
+  if (!origin) return true;
+  const allowed = new Set([env.APP_ORIGIN.replace(/\/$/, '')]);
+  if (env.DEMO_MODE) ['http://localhost:8080', 'http://localhost:3000'].forEach((o) => allowed.add(o));
+  return allowed.has(origin.replace(/\/$/, ''));
+}

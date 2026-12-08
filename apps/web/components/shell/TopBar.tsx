@@ -1,6 +1,14 @@
+'use client';
+
+import { usePathname } from 'next/navigation';
 import { Bell, Search } from 'lucide-react';
 
+/** Trong khung tin (<1024px) tiêu đề hội thoại thay cho thanh trên cùng. */
+const IN_THREAD = /^\/chat\/[^/]+/;
+
 export function TopBar() {
+  const pathname = usePathname();
+  if (IN_THREAD.test(pathname)) return null;
   return (
     <header
       data-testid="topbar"

@@ -2,7 +2,8 @@ import { SOCKET_EVENTS, type MessageDto } from '@utt/shared';
 import type { Socket } from 'socket.io-client';
 import { MembershipService } from '../src/chat/membership.service';
 import { makeFactories } from './factories';
-import { bootApp, loginAs, resetDb, socketAs, type Ctx } from './helpers';
+import { RedisService } from '../src/common/redis.service';
+import { bootApp, loginAs, resetDb, sidOf, socketAs, type Ctx } from './helpers';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 type Ack = { ok: true; message: MessageDto } | { ok: false; code: string; message: string };
@@ -146,5 +147,77 @@ describe('chat socket', () => {
     expect(r.ok).toBe(true);
     const m = await ctx.prisma.conversationMember.findUniqueOrThrow({ where: { conversationId_userId: { conversationId: conv.id, userId: sv2.id } } });
     expect(m.lastReadMessageId).toBe(ack.message.id);
+  });
+
+  it('A mở hội thoại riêng bằng REST sau khi đã nối → B nhận conversation:new rồi message:new', async () => {
+    const { sv2 } = await setup();
+    const a = await open('sv1@demo.test');
+    const b = await open('sv2@demo.test');
+    const created = once<{ conversationId: string }>(b.s, SOCKET_EVENTS.serverToClient.conversationNew);
+    const res = await a.agent.post('/api/conversations/direct').send({ userId: sv2.id });
+    expect(res.status).toBe(200);
+    expect((await created).conversationId).toBe(res.body.id);
+    const got = once<MessageDto>(b.s, SOCKET_EVENTS.serverToClient.messageNew);
+    expect((await send(a.s, { conversationId: res.body.id, clientId: 'd-1', body: 'chào bạn' })).ok).toBe(true);
+    expect((await got).body).toBe('chào bạn');
+    // B trả lời, A (người mở) cũng nhận được.
+    const back = once<MessageDto>(a.s, SOCKET_EVENTS.serverToClient.messageNew);
+    expect((await send(b.s, { conversationId: res.body.id, clientId: 'd-2', body: 'chào lại' })).ok).toBe(true);
+    expect((await back).body).toBe('chào lại');
+  });
+
+  it('SV được thêm vào lớp sau khi đã nối (roster) → nhận conversation:new và tin mới', async () => {
+    const { sv1, section, conv } = await setup();
+    const sv3 = await f.user({ email: 'sv3@demo.test', name: 'Sinh Viên Ba' });
+    const c = await open('sv3@demo.test');
+    const a = await open('sv1@demo.test');
+    const created = once<{ conversationId: string }>(c.s, SOCKET_EVENTS.serverToClient.conversationNew);
+    await f.enroll(sv3.id, section.id);
+    await ctx.app.get(MembershipService).syncSectionMembers(section.id);
+    await created;
+    const got = once<MessageDto>(c.s, SOCKET_EVENTS.serverToClient.messageNew);
+    expect((await send(a.s, { conversationId: conv.id, clientId: 'r-1', body: 'chào bạn mới' })).ok).toBe(true);
+    expect((await got).body).toBe('chào bạn mới');
+    expect(sv1.id).toBeTruthy();
+  });
+
+  it('phiên bị xóa trong Redis khi đang nối → message:send ack UNAUTHENTICATED và socket bị ngắt', async () => {
+    const { conv } = await setup();
+    const a = await open('sv1@demo.test');
+    await ctx.app.get(RedisService).client.del('sess:' + sidOf(a.agent));
+    const ack = await send(a.s, { conversationId: conv.id, clientId: 'x-1', body: 'không được gửi' });
+    expect(ack).toMatchObject({ ok: false, code: 'UNAUTHENTICATED' });
+    expect(await disconnected(a.s)).toBe(true);
+    expect(await ctx.prisma.message.count()).toBe(0);
+  });
+
+  it('tài khoản bị chuyển PENDING khi đang nối → message:send ack UNAUTHENTICATED và socket bị ngắt', async () => {
+    const { conv, sv1 } = await setup();
+    const a = await open('sv1@demo.test');
+    await ctx.prisma.user.update({ where: { id: sv1.id }, data: { status: 'PENDING' } });
+    expect(await send(a.s, { conversationId: conv.id, clientId: 'p-1', body: 'không được gửi' })).toMatchObject({ ok: false, code: 'UNAUTHENTICATED' });
+    expect(await disconnected(a.s)).toBe(true);
+  });
+
+  it('phiên sắp hết hạn → socket tự ngắt đúng lúc, không cần gửi gì', async () => {
+    await setup();
+    const agent = await loginAs(ctx, 'sv1@demo.test');
+    await ctx.app.get(RedisService).client.expire('sess:' + sidOf(agent), 2);
+    const s = await socketAs(ctx, agent);
+    sockets.push(s);
+    await connected(s);
+    expect(await disconnected(s, 6000)).toBe(true);
+  });
+
+  it('Origin lạ bị từ chối, Origin của ứng dụng được nhận', async () => {
+    await setup();
+    const agent = await loginAs(ctx, 'sv1@demo.test');
+    const bad = await socketAs(ctx, agent, { origin: 'https://evil.example' });
+    sockets.push(bad);
+    expect(await disconnected(bad)).toBe(true);
+    expect(bad.connected).toBe(false);
+    const good = await socketAs(ctx, agent, { origin: process.env.APP_ORIGIN });
+    sockets.push(good);
+    await connected(good);
   });
 });

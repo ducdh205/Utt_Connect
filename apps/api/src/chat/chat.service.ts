@@ -3,6 +3,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   CHAT_EVENTS,
   SYNC_OVERLAP_MS,
+  type ChatMemberAddedEvent,
   type ChatMessageCreatedEvent,
   type ConversationDto,
   type MessageDto,
@@ -266,19 +267,27 @@ export class ChatService {
       throw new AppError(403, 'FORBIDDEN', 'Người này không nhận tin nhắn từ bạn.');
     }
     const lockKey = `direct:${[fromId, toId].sort().join(':')}`;
-    const conv = await this.prisma.$transaction(async (tx) => {
+    const { conv, joined } = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
       const found = await tx.conversation.findFirst({
         where: { type: 'DIRECT', AND: [{ members: { some: { userId: fromId } } }, { members: { some: { userId: toId } } }] },
       });
       if (!found) {
-        return tx.conversation.create({
+        const created = await tx.conversation.create({
           data: { type: 'DIRECT', members: { create: [{ userId: fromId }, { userId: toId }] } },
         });
+        return { conv: created, joined: [fromId, toId] };
       }
-      await tx.conversationMember.updateMany({ where: { conversationId: found.id, userId: fromId }, data: { leftAt: null } });
-      return found;
+      const reactivated = await tx.conversationMember.updateMany({
+        where: { conversationId: found.id, userId: fromId, leftAt: { not: null } },
+        data: { leftAt: null },
+      });
+      return { conv: found, joined: reactivated.count > 0 ? [fromId] : [] };
     });
+    // Sau khi commit: socket đang nối của người mới vào phải được thêm vào phòng.
+    for (const userId of joined) {
+      this.events.emit(CHAT_EVENTS.memberAdded, { conversationId: conv.id, userId } satisfies ChatMemberAddedEvent);
+    }
     return (await this.toConversationDtos(fromId, [conv]))[0];
   }
 

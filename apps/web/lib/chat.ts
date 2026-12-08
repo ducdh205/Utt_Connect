@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { SOCKET_EVENTS, type ConversationDto, type MessageDto } from '@utt/shared';
-import { useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
 import { apiFetch } from './api';
 import { getSocket } from './socket';
 
@@ -16,6 +16,7 @@ export interface ThreadData {
 const PAGE = 30;
 export const threadKey = (id: string) => ['thread', id] as const;
 export const conversationsKey = ['conversations'] as const;
+export const meKey = ['me'] as const;
 
 export const compareMessages = (a: MessageDto, b: MessageDto) =>
   a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
@@ -63,13 +64,6 @@ export function useConversation(id: string) {
     refetchOnWindowFocus: false,
   });
 
-  useEffect(() => {
-    const socket = getSocket();
-    const onConnect = () => void syncThread(qc, id).catch(() => undefined);
-    socket.on('connect', onConnect);
-    return () => void socket.off('connect', onConnect);
-  }, [qc, id]);
-
   const loadOlder = useCallback(async () => {
     const data = qc.getQueryData<ThreadData>(threadKey(id));
     if (!data?.olderCursor) return;
@@ -94,4 +88,15 @@ export function useConversations() {
 
 export function markReadOnServer(conversationId: string, messageId: string) {
   getSocket().emit(SOCKET_EVENTS.clientToServer.messageRead, { conversationId, messageId });
+}
+
+/** Tài khoản hiện tại (dùng chung một cache cho mọi nơi cần biết "tôi là ai"). */
+export function useMe() {
+  return useQuery({ queryKey: meKey, queryFn: () => apiFetch<{ id: string; role: string }>('/me'), staleTime: Infinity });
+}
+
+/** Sau khi nối lại: lấy tin bị lỡ cho mọi hội thoại đã có trong cache, không chỉ hội thoại đang mở. */
+export async function syncAllThreads(qc: QueryClient): Promise<void> {
+  const ids = qc.getQueryCache().findAll({ queryKey: ['thread'] }).map((q) => q.queryKey[1] as string);
+  await Promise.all(ids.map((id) => syncThread(qc, id).catch(() => undefined)));
 }

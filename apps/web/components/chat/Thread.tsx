@@ -1,24 +1,24 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import type { ConversationDto, MessageDto } from '@utt/shared';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Info, X } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
-import { conversationsKey, markReadOnServer, useConversation, useConversations } from '@/lib/chat';
+import { ApiError } from '@/lib/api';
+import { conversationsKey, markReadOnServer, useConversation, useConversations, useMe } from '@/lib/chat';
 import { discard, getServerSnapshot, getSnapshot, retry, subscribe } from '@/lib/outbox';
 import { formatTime } from '@/lib/time';
 import { Composer } from './Composer';
 import { MessageBubble } from './MessageBubble';
-import { useQueryClient } from '@tanstack/react-query';
 
 export function Thread({ id }: { id: string }) {
   const qc = useQueryClient();
   const { data, error, isLoading, loadOlder } = useConversation(id);
   const { data: conversations } = useConversations();
-  const { data: me } = useQuery({ queryKey: ['me'], queryFn: () => apiFetch<{ id: string }>('/me'), staleTime: Infinity });
+  const { data: me } = useMe();
+  const [info, setInfo] = useState(false);
   const outbox = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const [replyTo, setReplyTo] = useState<MessageDto | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -66,14 +66,37 @@ export function Thread({ id }: { id: string }) {
   }, [lastOther, me, id, qc]);
 
   return (
-    <section className="flex h-[calc(100dvh-12rem)] flex-col overflow-hidden rounded-lg border border-line bg-canvas lg:h-[calc(100dvh-4rem)]" aria-label="Khung tin nhắn">
-      <header className="flex min-h-14 items-center gap-1 bg-brand px-2 text-surface">
+    <section
+      className="fixed inset-x-0 top-0 bottom-[calc(3.5rem+1px+env(safe-area-inset-bottom))] z-10 flex flex-col overflow-hidden bg-canvas lg:relative lg:inset-auto lg:z-auto lg:h-[calc(100dvh-4rem)] lg:rounded-lg lg:border lg:border-line"
+      aria-label="Khung tin nhắn"
+    >
+      <header className="relative flex min-h-14 shrink-0 items-center gap-1 bg-brand px-2 text-surface">
         <Link href="/chat" aria-label="Quay lại danh sách" className="flex h-11 w-11 items-center justify-center lg:hidden">
           <ArrowLeft size={22} aria-hidden />
         </Link>
-        <h1 className="truncate px-2 text-lg font-bold" data-testid="thread-title">{conv?.title ?? 'Hội thoại'}</h1>
+        <h1 className="min-w-0 flex-1 truncate px-2 text-lg font-bold" data-testid="thread-title">{conv?.title ?? 'Hội thoại'}</h1>
+        <button type="button" aria-label="Thông tin hội thoại" aria-expanded={info} onClick={() => setInfo((v) => !v)} className="flex h-11 w-11 items-center justify-center">
+          {info ? <X size={22} aria-hidden /> : <Info size={22} aria-hidden />}
+        </button>
+        {info && conv && (
+          <div data-testid="thread-info" className="absolute inset-x-0 top-full z-10 flex flex-col gap-2 border-b border-line bg-surface p-4 text-ink">
+            <p className="font-bold text-brand">{conv.title}</p>
+            {conv.peer ? (
+              <p>Trò chuyện riêng với {conv.peer.name}.</p>
+            ) : (
+              <>
+                <p>{conv.type === 'ANNOUNCEMENT' ? 'Kênh thông báo của lớp.' : 'Nhóm chat của lớp học phần.'}</p>
+                {conv.sectionId && (
+                  <Link href={`/classes/${conv.sectionId}`} className="flex min-h-11 items-center text-lg text-info underline">
+                    Xem thành viên và thông tin lớp
+                  </Link>
+                )}
+              </>
+            )}
+          </div>
+        )}
       </header>
-      <div ref={scroller} onScroll={onScroll} data-testid="message-list" className="flex flex-1 flex-col gap-2 overflow-y-auto p-3">
+      <div ref={scroller} onScroll={onScroll} data-testid="message-list" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3">
         {isLoading && <p className="text-muted">Đang tải...</p>}
         {error && <ErrorNote>{error instanceof ApiError ? error.message : 'Không tải được tin nhắn.'}</ErrorNote>}
         {data?.olderCursor && <p className="text-center text-sm text-muted">Kéo lên để xem tin cũ hơn</p>}

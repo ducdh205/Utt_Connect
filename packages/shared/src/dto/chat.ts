@@ -46,6 +46,11 @@ export interface ChatMemberRemovedEvent {
   userId: string;
 }
 
+export interface ChatMemberAddedEvent {
+  conversationId: string;
+  userId: string;
+}
+
 export interface ChatMessageCreatedEvent {
   message: MessageDto;
 }
