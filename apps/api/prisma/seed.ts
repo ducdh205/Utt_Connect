@@ -44,7 +44,7 @@ export async function runSeed(prisma: PrismaClient): Promise<void> {
 
   const lecturers: string[] = [];
   for (let i = 1; i <= LECTURER_COUNT; i++) {
-    const u = await upsertUser(`gv${i}@demo.test`, `${fakeName()} (GV)`, 'LECTURER', {
+    const u = await upsertUser(`gv${i}@demo.test`, fakeName(), 'LECTURER', {
       departmentId: dept[i <= 4 ? 'CNTT' : 'KT'],
     });
     lecturers.push(u.id);

@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { vnSortKey } from '@utt/shared';
+import { compareVnName } from '@utt/shared';
 import { AUDIT, type AuditPort } from '../common/audit';
 import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
@@ -143,13 +143,8 @@ export class RosterService {
 
     const diff: StoredDiff = { semesterId: semester.id, rows: accepted, added, removed, errors, sections, removedDetails };
     const row = await this.prisma.rosterImport.create({ data: { uploaderId, diff: diff as unknown as Prisma.InputJsonValue } });
-    const byName = (a: { name: string }, b: { name: string }) => {
-      const ka = vnSortKey(a.name);
-      const kb = vnSortKey(b.name);
-      return ka < kb ? -1 : ka > kb ? 1 : 0;
-    };
-    added.sort(byName);
-    removedDetails.sort(byName);
+    added.sort((a, b) => compareVnName(a.name, b.name));
+    removedDetails.sort((a, b) => compareVnName(a.name, b.name));
     return { importId: row.id, added, removed, errors, sections, removedDetails };
   }
 

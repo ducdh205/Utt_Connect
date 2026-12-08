@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { toSearch, vnSortKey } from '@utt/shared';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { compareVnName, toSearch } from '@utt/shared';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { ApiError, apiFetch } from '@/lib/api';
 
@@ -25,8 +25,6 @@ interface Me {
   role: string;
 }
 
-const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-
 export default function SectionPage() {
   const { id } = useParams<{ id: string }>();
   const [section, setSection] = useState<SectionDetail | null>(null);
@@ -36,6 +34,8 @@ export default function SectionPage() {
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Member | null>(null);
+  const [sheetError, setSheetError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   const fail = (e: unknown) => setError(e instanceof ApiError ? e.message : 'Không tải được thông tin lớp.');
 
@@ -56,7 +56,7 @@ export default function SectionPage() {
   const sorted = useMemo(
     () =>
       [...(members ?? [])].sort(
-        (a, b) => Number(b.isLeader) - Number(a.isLeader) || cmp(vnSortKey(a.name), vnSortKey(b.name)),
+        (a, b) => Number(b.isLeader) - Number(a.isLeader) || compareVnName(a.name, b.name),
       ),
     [members],
   );
@@ -66,18 +66,30 @@ export default function SectionPage() {
     return sorted.filter((m) => toSearch(m.name).includes(q) || toSearch(m.studentCode ?? '').includes(q));
   }, [sorted, query]);
 
+  // Dialog gốc: showModal() lo focus ban đầu, bẫy focus, Escape và trả focus về dòng đã bấm.
+  useEffect(() => {
+    const d = dialogRef.current;
+    if (!d) return;
+    if (selected && !d.open) d.showModal();
+    if (!selected && d.open) d.close();
+  }, [selected]);
+
+  const closeSheet = () => {
+    if (!busy) dialogRef.current?.close();
+  };
+
   async function toggle(m: Member) {
     setBusy(true);
-    setError(null);
+    setSheetError(null);
     try {
       await apiFetch(`/sections/${id}/leader`, {
         method: 'PATCH',
         body: JSON.stringify({ userId: m.id, isLeader: !m.isLeader }),
       });
       await loadMembers();
-      setSelected(null);
+      dialogRef.current?.close();
     } catch (e) {
-      fail(e);
+      setSheetError(e instanceof ApiError ? e.message : 'Không cập nhật được lớp trưởng.');
     } finally {
       setBusy(false);
     }
@@ -139,22 +151,28 @@ export default function SectionPage() {
         </>
       )}
 
-      {selected && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 lg:items-center"
-          onClick={() => setSelected(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={selected.name}
-            onClick={(e) => e.stopPropagation()}
-            className="flex w-full flex-col gap-3 rounded-t-2xl bg-surface p-4 lg:max-w-md lg:rounded-2xl"
-          >
+      <dialog
+        ref={dialogRef}
+        aria-label={selected?.name}
+        onClose={() => {
+          setSelected(null);
+          setSheetError(null);
+        }}
+        onCancel={(e) => {
+          if (busy) e.preventDefault();
+        }}
+        onClick={(e) => {
+          if (e.target === dialogRef.current) closeSheet();
+        }}
+        className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-ink/50 lg:m-auto lg:max-w-md lg:rounded-2xl"
+      >
+        {selected && (
+          <div className="flex flex-col gap-3 p-4">
             <div>
               <p className="text-lg font-bold text-ink">{selected.name}</p>
               {selected.studentCode && <p className="text-sm text-muted">{selected.studentCode}</p>}
             </div>
+            {sheetError && <ErrorNote>{sheetError}</ErrorNote>}
             <button
               type="button"
               disabled={busy}
@@ -165,14 +183,15 @@ export default function SectionPage() {
             </button>
             <button
               type="button"
-              onClick={() => setSelected(null)}
-              className="min-h-11 rounded-lg border border-brand px-3 font-semibold text-brand"
+              disabled={busy}
+              onClick={closeSheet}
+              className="min-h-11 rounded-lg border border-brand px-3 font-semibold text-brand disabled:opacity-60"
             >
               Đóng
             </button>
           </div>
-        </div>
-      )}
+        )}
+      </dialog>
     </section>
   );
 }

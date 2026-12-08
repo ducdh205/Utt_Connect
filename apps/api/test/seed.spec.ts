@@ -63,4 +63,15 @@ describe('seed', () => {
     expect(after.name).toBe(before);
     expect(after.nameSearch).toBe(toSearch(before));
   });
+
+  it('tên giảng viên là tên thuần (không hậu tố GV); chạy lại seed sửa tên cũ có hậu tố', async () => {
+    await runSeed(prisma);
+    const gv1 = await prisma.user.findUniqueOrThrow({ where: { email: 'gv1@demo.test' } });
+    expect(HO).toContain(gv1.name.split(' ')[0]);
+    await prisma.user.update({ where: { id: gv1.id }, data: { name: `${gv1.name} (GV)`, nameSearch: toSearch(`${gv1.name} (GV)`) } });
+    await runSeed(prisma);
+    const fixed = await prisma.user.findUniqueOrThrow({ where: { id: gv1.id } });
+    expect(fixed.name).toBe(gv1.name);
+    expect(await prisma.user.count({ where: { OR: [{ name: { contains: 'GV' } }, { nameSearch: { contains: 'gv' } }] } })).toBe(0);
+  });
 });

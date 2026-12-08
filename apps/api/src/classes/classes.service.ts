@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { vnSortKey } from '@utt/shared';
+import { compareVnName } from '@utt/shared';
 import { AUDIT, type AuditPort } from '../common/audit';
 import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
@@ -108,7 +108,7 @@ export class ClassesService implements SectionRelations {
       // Sắp trong bộ nhớ theo vnSortKey: danh sách lớp nhỏ (vài chục đến vài trăm), không cần thêm cột.
       members: s.enrollments
         .map((e) => ({ ...e.user, isLeader: e.isLeader }))
-        .sort((a, b) => (vnSortKey(a.name) < vnSortKey(b.name) ? -1 : vnSortKey(a.name) > vnSortKey(b.name) ? 1 : 0)),
+        .sort((a, b) => compareVnName(a.name, b.name)),
     };
   }
 

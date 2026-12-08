@@ -19,3 +19,10 @@ export function vnSortKey(name: string): string {
   const given = words.pop() ?? '';
   return `${given} ${words.join(' ')}`;
 }
+
+/** So sánh hai tên theo thứ tự Việt Nam (dùng cho Array.sort). */
+export function compareVnName(a: string, b: string): number {
+  const ka = vnSortKey(a);
+  const kb = vnSortKey(b);
+  return ka < kb ? -1 : ka > kb ? 1 : 0;
+}

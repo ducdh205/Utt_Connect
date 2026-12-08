@@ -57,3 +57,16 @@ test('375px: mỗi dòng thành viên không cao quá 64px', async ({ page }) =>
     expect(box!.height).toBeGreaterThanOrEqual(44);
   }
 });
+
+test('sheet: Escape đóng và trả focus về dòng đã bấm', async ({ page }) => {
+  await loginDemo(page, 'gv1@demo.test');
+  await openFirstSection(page);
+  const row = page.getByTestId('member-row').nth(2).getByRole('button');
+  await row.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /lớp trưởng/ })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(row).toBeFocused();
+});

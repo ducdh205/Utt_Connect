@@ -1,4 +1,4 @@
-import { toSearch, vnSortKey } from '../src/search';
+import { compareVnName, toSearch, vnSortKey } from '../src/search';
 
 describe('toSearch', () => {
   it('bỏ dấu và đ→d', () => {
@@ -21,6 +21,6 @@ describe('vnSortKey', () => {
   });
   it('sắp An < Bình < Chi', () => {
     const names = ['Lê Chi', 'Trần Thị Bình', 'Nguyễn Văn An'];
-    expect(names.sort((a, b) => (vnSortKey(a) < vnSortKey(b) ? -1 : 1))).toEqual(['Nguyễn Văn An', 'Trần Thị Bình', 'Lê Chi']);
+    expect(names.sort(compareVnName)).toEqual(['Nguyễn Văn An', 'Trần Thị Bình', 'Lê Chi']);
   });
 });
