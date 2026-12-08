@@ -2,6 +2,7 @@
 
 import { TOPIC_LABELS, type PostDto, type ReactionDto } from '@utt/shared';
 import { Heart, MessageCircle, Trash2 } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { ApiError, apiFetch } from '@/lib/api';
@@ -55,7 +56,13 @@ export function PostCard({
       <header className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="font-bold text-ink">{post.author.name}</span>
+            {post.page ? (
+              <Link href={`/pages/${post.page.id}`} data-testid="post-page" className="font-bold text-brand underline">
+                {post.page.name}
+              </Link>
+            ) : (
+              <span className="font-bold text-ink">{post.author.name}</span>
+            )}
             <span className="rounded-full border border-info px-2 text-sm text-ink">{TOPIC_LABELS[post.topic]}</span>
           </p>
           <p className="text-sm text-muted">{formatRelative(post.createdAt)}</p>

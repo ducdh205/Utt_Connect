@@ -24,3 +24,12 @@ export const TOPIC_LABELS: Record<Topic, string> = {
   EVENT: 'Sự kiện',
   OTHER: 'Khác',
 };
+
+export const PAGE_KINDS = ['DEPARTMENT', 'OFFICE', 'CLUB'] as const;
+export type PageKind = (typeof PAGE_KINDS)[number];
+
+export const PAGE_KIND_LABELS: Record<PageKind, string> = {
+  DEPARTMENT: 'Khoa',
+  OFFICE: 'Phòng ban',
+  CLUB: 'Câu lạc bộ',
+};

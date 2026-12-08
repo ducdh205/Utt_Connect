@@ -57,6 +57,15 @@ export class SafetyService implements AuditPort {
     );
   }
 
+  /** Mã những người đã chặn `userId` hoặc bị `userId` chặn (hai chiều). */
+  async blockedWith(userId: string): Promise<string[]> {
+    const rows = await this.prisma.block.findMany({
+      where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
+      select: { blockerId: true, blockedId: true },
+    });
+    return [...new Set(rows.map((r) => (r.blockerId === userId ? r.blockedId : r.blockerId)))];
+  }
+
   /** true nếu mới tạo, false nếu đã chặn từ trước. */
   async addBlock(blockerId: string, blockedId: string): Promise<boolean> {
     const r = await this.prisma.block.createMany({ data: [{ blockerId, blockedId }], skipDuplicates: true });

@@ -1,4 +1,5 @@
 import type { Role, Topic } from '../enums';
+import type { PageRefDto } from './pages';
 
 export interface PostAuthorDto {
   id: string;
@@ -10,6 +11,8 @@ export interface PostDto {
   id: string;
   author: PostAuthorDto;
   topic: Topic;
+  /** Bài đăng thay mặt trang chính thức; null với bài thường. */
+  page: PageRefDto | null;
   departmentId: string | null;
   body: string;
   images: { id: string; url: string }[];

@@ -43,3 +43,14 @@ export interface AnswerAcceptedEvent {
   answerId: string;
   authorId: string;
 }
+
+/** Sự kiện nội bộ của chợ (Việc 12 điểm uy tín). */
+export const MARKET_EVENTS = {
+  sellerReviewed: 'seller.reviewed',
+} as const;
+
+export interface SellerReviewedEvent {
+  listingId: string;
+  sellerId: string;
+  stars: number;
+}

@@ -9,7 +9,7 @@ import { StorageService } from '../common/storage.service';
 import { ChatService } from './chat.service';
 import { INLINE_MIMES, contentDisposition, sniffMime } from '../common/mime';
 import type { Prisma } from '../generated/prisma/client';
-import type { PostAccess } from './post-access';
+import type { ListingAccess, PostAccess } from './post-access';
 
 const POST_IMAGE_MIMES = new Set(['image/png', 'image/jpeg']);
 
@@ -29,10 +29,16 @@ export class AttachmentsService {
   ) {}
 
   private posts?: PostAccess;
+  private listings?: ListingAccess;
 
   /** Module feed đăng ký cổng quyền xem ảnh bài đăng lúc khởi động (tránh phụ thuộc vòng chat ↔ feed). */
   registerPostAccess(access: PostAccess): void {
     this.posts = access;
+  }
+
+  /** Module market đăng ký cổng quyền xem ảnh tin bán hàng lúc khởi động. */
+  registerListingAccess(access: ListingAccess): void {
+    this.listings = access;
   }
 
   async upload(userId: string, file: UploadedFileInfo | undefined): Promise<AttachmentDto> {
@@ -60,7 +66,7 @@ export class AttachmentsService {
     const rows = await this.prisma.attachment.findMany({ where: { id: { in: ids } } });
     const ok =
       rows.length === ids.length &&
-      rows.every((r) => r.uploaderId === userId && r.messageId === null && r.postId === null && POST_IMAGE_MIMES.has(r.mime));
+      rows.every((r) => r.uploaderId === userId && r.messageId === null && r.postId === null && r.listingId === null && POST_IMAGE_MIMES.has(r.mime));
     if (!ok) throw new AppError(422, 'VALIDATION', 'Ảnh đính kèm không hợp lệ: chỉ nhận ảnh PNG hoặc JPEG do bạn tải lên và chưa dùng.');
   }
 
@@ -68,10 +74,24 @@ export class AttachmentsService {
   async claimForPost(tx: Prisma.TransactionClient, userId: string, postId: string, ids: string[]): Promise<void> {
     if (ids.length === 0) return;
     const claimed = await tx.attachment.updateMany({
-      where: { id: { in: ids }, uploaderId: userId, messageId: null, postId: null },
+      where: { id: { in: ids }, uploaderId: userId, messageId: null, postId: null, listingId: null },
       data: { postId },
     });
     if (claimed.count !== ids.length) throw new AppError(422, 'VALIDATION', 'Ảnh đính kèm đã được dùng cho bài khác.');
+  }
+
+  /** Ảnh cho tin bán hàng: cùng quy tắc với ảnh bài đăng (của người bán, chưa dùng, png/jpeg theo nội dung). */
+  assertListingPhotos(userId: string, ids: string[]): Promise<void> {
+    return this.assertPostImages(userId, ids);
+  }
+
+  async claimForListing(tx: Prisma.TransactionClient, userId: string, listingId: string, ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    const claimed = await tx.attachment.updateMany({
+      where: { id: { in: ids }, uploaderId: userId, messageId: null, postId: null, listingId: null },
+      data: { listingId },
+    });
+    if (claimed.count !== ids.length) throw new AppError(422, 'VALIDATION', 'Ảnh đính kèm đã được dùng cho tin khác.');
   }
 
   /** Tệp đã gửi: thành viên hiện tại của hội thoại. Ảnh bài đăng: mọi người dùng đăng nhập khi bài chưa ẩn. Chưa gửi: chỉ người tải lên. */
@@ -80,6 +100,8 @@ export class AttachmentsService {
     if (!att) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tệp này.');
     if (att.postId) {
       if (!(await this.posts?.isPostVisible(att.postId))) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tệp này.');
+    } else if (att.listingId) {
+      if (!(await this.listings?.isListingVisible(att.listingId))) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tệp này.');
     } else if (att.messageId) {
       const msg = await this.prisma.message.findUnique({ where: { id: att.messageId }, select: { conversationId: true, hiddenAt: true } });
       if (!msg || msg.hiddenAt) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tệp này.');

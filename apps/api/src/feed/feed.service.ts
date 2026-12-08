@@ -7,6 +7,7 @@ import {
   type CommentDto,
   type Page,
   type PostAuthorDto,
+  type PageRefDto,
   type PostDto,
   type ReactionDto,
   type Topic,
@@ -38,6 +39,7 @@ export interface ListFeedInput {
   cursor?: string;
   departmentId?: string;
   topic?: string;
+  pageId?: string;
   limit?: number;
 }
 
@@ -91,6 +93,7 @@ function clampLimit(limit: number | undefined): number {
 
 const postInclude = (userId: string) =>
   ({
+    page: { select: { id: true, name: true, kind: true } },
     images: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true } },
     reactions: { where: { userId }, select: { id: true }, take: 1 },
     _count: { select: { reactions: true, comments: { where: { hiddenAt: null } } } },
@@ -113,9 +116,10 @@ export class FeedService implements PostAccess, OnModuleInit {
     this.attachments.registerPostAccess(this);
   }
 
-  /** Đăng cho trang: chỉ quản trị trang. Quản trị trang (PageAdmin) do Việc 11 bổ sung; hiện từ chối mọi pageId. */
-  async assertCanPostAsPage(_userId: string, _pageId: string): Promise<void> {
-    throw new AppError(403, 'FORBIDDEN', 'Chỉ quản trị trang mới đăng bài cho trang');
+  /** Đăng cho trang: chỉ quản trị trang (PageAdmin do ADMIN gán). */
+  async assertCanPostAsPage(userId: string, pageId: string): Promise<void> {
+    const ok = (await this.prisma.pageAdmin.count({ where: { pageId, userId } })) > 0;
+    if (!ok) throw new AppError(403, 'FORBIDDEN', 'Chỉ quản trị trang mới đăng bài cho trang');
   }
 
   async isPostVisible(postId: string): Promise<boolean> {
@@ -134,7 +138,7 @@ export class FeedService implements PostAccess, OnModuleInit {
     await this.attachments.assertPostImages(authorId, imageIds);
     const id = await this.prisma.$transaction(async (tx) => {
       const post = await tx.post.create({
-        data: { authorId, topic: data.topic, body: data.body, departmentId: data.departmentId ?? null },
+        data: { authorId, pageId: input.pageId || null, topic: data.topic, body: data.body, departmentId: data.departmentId ?? null },
       });
       await this.attachments.claimForPost(tx, authorId, post.id, imageIds);
       return post.id;
@@ -148,6 +152,7 @@ export class FeedService implements PostAccess, OnModuleInit {
     const where: Prisma.PostWhereInput = { hiddenAt: null };
     if (q.topic !== undefined) where.topic = parse(z.enum(TOPICS, { error: 'Chủ đề không hợp lệ.' }), q.topic);
     if (q.departmentId) where.departmentId = q.departmentId;
+    if (q.pageId) where.pageId = q.pageId;
     if (q.cursor) {
       const c = decodeCursor(q.cursor);
       where.AND = [{ OR: [{ createdAt: { lt: c.createdAt } }, { createdAt: c.createdAt, id: { lt: c.id } }] }];
@@ -286,6 +291,7 @@ export class FeedService implements PostAccess, OnModuleInit {
       id: r.id,
       author: authors.get(r.authorId) ?? { id: r.authorId, name: 'Người dùng đã xóa', role: 'STUDENT' },
       topic: r.topic as Topic,
+      page: r.page ? ({ id: r.page.id, name: r.page.name, kind: r.page.kind } satisfies PageRefDto) : null,
       departmentId: r.departmentId,
       body: r.body,
       images: r.images.map((i) => ({ id: i.id, url: `/api/attachments/${i.id}/content` })),

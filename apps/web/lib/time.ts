@@ -53,3 +53,10 @@ export const formatDayHeading = (iso: string | number | Date) => {
   const w = weekday.format(new Date(iso));
   return `${w.charAt(0).toUpperCase()}${w.slice(1)}, ${dm.format(new Date(iso))}`;
 };
+
+const dtFull = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false, day: '2-digit', month: '2-digit', year: 'numeric', timeZone: TZ });
+/** "18:30 20/12/2026" theo giờ Việt Nam. */
+export const formatDateTime = (iso: string | number | Date) => {
+  const parts = Object.fromEntries(dtFull.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
+  return `${parts.hour}:${parts.minute} ${parts.day}/${parts.month}/${parts.year}`;
+};

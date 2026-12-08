@@ -362,6 +362,7 @@ model Attachment {
   createdAt  DateTime @default(now())
   messageId  String?
   postId     String?
+  listingId  String?
   uploaderId String
   storageKey String
   name       String
@@ -370,9 +371,11 @@ model Attachment {
 
   message Message? @relation(fields: [messageId], references: [id], onDelete: Cascade)
   post    Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  listing Listing? @relation(fields: [listingId], references: [id], onDelete: Cascade)
 
   @@index([messageId])
   @@index([postId])
+  @@index([listingId])
   @@index([uploaderId])
 }
 
@@ -668,11 +671,15 @@ model Listing {
   category  String
   status    ListingStatus @default(OPEN)
   buyerId   String?
+  hiddenAt  DateTime?
 
   seller User          @relation("Seller", fields: [sellerId], references: [id])
   buyer  User?         @relation("Buyer", fields: [buyerId], references: [id])
   course Course?       @relation(fields: [courseId], references: [id])
   review SellerReview?
+  photos Attachment[]
+
+  @@index([createdAt, id])
 }
 
 model SellerReview {
