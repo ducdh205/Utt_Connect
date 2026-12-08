@@ -49,3 +49,10 @@ export interface ChatMemberRemovedEvent {
 export interface ChatMessageCreatedEvent {
   message: MessageDto;
 }
+
+/**
+ * Khoảng gối của `GET /conversations/:id/messages?after=<id>`: server trả các tin có
+ * createdAt >= (createdAt của tin mốc - SYNC_OVERLAP_MS), trừ chính tin mốc, tăng dần theo (createdAt, id).
+ * Có thể gồm tin client đã có (client tự khử trùng theo id); bù cho tin có createdAt sớm hơn nhưng commit muộn hơn tin mốc.
+ */
+export const SYNC_OVERLAP_MS = 5000;

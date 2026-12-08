@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   CHAT_EVENTS,
+  SYNC_OVERLAP_MS,
   type ChatMessageCreatedEvent,
   type ConversationDto,
   type MessageDto,
@@ -102,7 +103,7 @@ export class ChatService {
     await this.assertCanPost(senderId, conversationId);
 
     const existing = await this.findByClientId(senderId, clientId);
-    if (existing) return existing;
+    if (existing) return this.replayOf(existing, conversationId);
 
     if (replyToId && !(await this.prisma.message.findFirst({ where: { id: replyToId, conversationId }, select: { id: true } }))) {
       throw new AppError(422, 'VALIDATION', 'Tin được trả lời không thuộc hội thoại này.');
@@ -131,13 +132,21 @@ export class ChatService {
       if (isUniqueViolation(e)) {
         // Gửi lại song song cùng (senderId, clientId): trả tin đã có, không phát sự kiện lần hai.
         const again = await this.findByClientId(senderId, clientId);
-        if (again) return again;
+        if (again) return this.replayOf(again, conversationId);
       }
       throw e;
     }
     const [message] = await this.toMessageDtos([row]);
     this.events.emit(CHAT_EVENTS.messageCreated, { message } satisfies ChatMessageCreatedEvent);
     return message;
+  }
+
+  /** Gửi lại cùng (senderId, clientId): trả tin cũ, trừ khi mã đó đã dùng ở hội thoại khác. */
+  private replayOf(existing: MessageDto, conversationId: string): MessageDto {
+    if (existing.conversationId !== conversationId) {
+      throw new AppError(409, 'CLIENT_ID_CONFLICT', 'Mã tin nhắn đã được dùng ở hội thoại khác');
+    }
+    return existing;
   }
 
   private async findByClientId(senderId: string, clientId: string): Promise<MessageDto | null> {
@@ -159,7 +168,10 @@ export class ChatService {
 
   /**
    * Không có `after`: mới nhất trước, `cursor` = id tin cũ nhất của trang trước.
-   * Có `after`: các tin mới hơn tin đó, tăng dần (để lấy lại tin bị lỡ); `nextCursor` = id tin cuối, dùng làm `after` tiếp.
+   * Có `after`: lấy lại tin bị lỡ. Trả các tin có createdAt >= createdAt(tin mốc) - SYNC_OVERLAP_MS (5 giây), trừ chính tin mốc,
+   * tăng dần theo (createdAt, id). CÓ THỂ gồm tin client đã có (client khử trùng theo id): khoảng gối bù cho tin có createdAt
+   * sớm hơn nhưng commit muộn hơn tin mốc. `nextCursor` = id tin cuối, dùng làm `after` tiếp
+   * (nếu quá `limit` tin nằm trong một khoảng 5 giây thì trang sau có thể lặp lại; vẫn an toàn vì khử trùng).
    */
   async listMessages(userId: string, conversationId: string, opts: ListMessagesOptions = {}): Promise<Page<MessageDto>> {
     await this.assertMember(userId, conversationId);
@@ -171,7 +183,14 @@ export class ChatService {
 
     const forward = Boolean(opts.after);
     const rows = await this.prisma.message.findMany({
-      where: { ...base, ...(anchor ? (forward ? afterAnchor(anchor) : beforeAnchor(anchor)) : {}) },
+      where: {
+        ...base,
+        ...(anchor
+          ? forward
+            ? { createdAt: { gte: new Date(anchor.createdAt.getTime() - SYNC_OVERLAP_MS) }, id: { not: anchor.id } }
+            : beforeAnchor(anchor)
+          : {}),
+      },
       orderBy: forward ? [{ createdAt: 'asc' }, { id: 'asc' }] : [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
       include: { attachments: true },

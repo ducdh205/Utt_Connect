@@ -36,13 +36,15 @@ export class MembershipService {
    * Người không còn thuộc lớp bị đặt leftAt và phát `chat.member.removed` (mỗi hội thoại một lần).
    */
   async syncSectionMembers(sectionId: string): Promise<{ added: string[]; removed: string[] }> {
-    const brief = await this.classes.getSectionBrief(sectionId);
-    const desired = new Set(await this.classes.listParticipantIds(sectionId));
-    const titles = { SECTION: `${brief.courseName} (${brief.code})`, ANNOUNCEMENT: `Thông báo: ${brief.courseName} (${brief.code})` };
     const now = this.clock.now();
 
     const { added, removed } = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`section:${sectionId}`}))`;
+      // Đọc danh sách lớp SAU khi giữ khóa (read committed thấy mọi commit mới nhất), để lần đồng bộ chậm
+      // không ghi đè bằng danh sách cũ, ví dụ đặt lại leftAt cho sinh viên vừa rút.
+      const brief = await this.classes.getSectionBrief(sectionId);
+      const desired = new Set(await this.classes.listParticipantIds(sectionId));
+      const titles = { SECTION: `${brief.courseName} (${brief.code})`, ANNOUNCEMENT: `Thông báo: ${brief.courseName} (${brief.code})` };
       const added = new Set<string>();
       const removed: ChatMemberRemovedEvent[] = [];
       for (const type of SECTION_TYPES) {

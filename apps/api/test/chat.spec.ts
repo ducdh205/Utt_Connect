@@ -3,6 +3,7 @@ import { CHAT_EVENTS, type ChatMemberRemovedEvent, type ChatMessageCreatedEvent,
 import { ChatService } from '../src/chat/chat.service';
 import { MembershipService } from '../src/chat/membership.service';
 import { AppError } from '../src/common/errors';
+import { StorageService } from '../src/common/storage.service';
 import { makeFactories } from './factories';
 import { bootApp, loginAs, resetDb, type Ctx } from './helpers';
 
@@ -187,11 +188,12 @@ describe('chat: hội thoại, gửi tin, thành viên', () => {
     const agent = await loginAs(ctx, 'sv1@demo.test');
     const after = await agent.get(`/api/conversations/${conv.id}/messages?after=${sent[1].id}`);
     expect(after.status).toBe(200);
-    expect(after.body.items.map((m: MessageDto) => m.body)).toEqual(['tin 2', 'tin 3', 'tin 4']);
+    // Khoảng gối 5 giây: gồm cả tin cũ hơn mốc (client tự khử trùng), trừ chính tin mốc.
+    expect(after.body.items.map((m: MessageDto) => m.body)).toEqual(['tin 0', 'tin 2', 'tin 3', 'tin 4']);
     expect(after.body.nextCursor).toBeNull();
 
     const afterLast = await agent.get(`/api/conversations/${conv.id}/messages?after=${sent[4].id}`);
-    expect(afterLast.body.items).toEqual([]);
+    expect(afterLast.body.items.map((m: MessageDto) => m.body)).toEqual(['tin 0', 'tin 1', 'tin 2', 'tin 3']);
 
     const small = await agent.get(`/api/conversations/${conv.id}/messages?after=${sent[0].id}&limit=2`);
     expect(small.body.items.map((m: MessageDto) => m.body)).toEqual(['tin 1', 'tin 2']);
@@ -208,6 +210,45 @@ describe('chat: hội thoại, gửi tin, thành viên', () => {
 
     const bad = await agent.get(`/api/conversations/${conv.id}/messages?after=${NIL}`);
     expect(bad.status).toBe(404);
+  });
+
+  it('after= có khoảng gối: tin createdAt sớm hơn mốc 1 giây mà client chưa thấy vẫn được trả; quá 5 giây thì không', async () => {
+    const { sv1, conv } = await setup();
+    const anchor = await chat.sendMessage(sv1.id, { conversationId: conv.id, clientId: 'anchor', body: 'mốc' });
+    const t = new Date(anchor.createdAt).getTime();
+    const mk = (clientId: string, offset: number) =>
+      ctx.prisma.message.create({ data: { conversationId: conv.id, senderId: sv1.id, clientId, body: clientId, createdAt: new Date(t + offset) } });
+    await mk('late-commit', -1000);
+    await mk('too-old', -6000);
+    await mk('later', 2000);
+    const agent = await loginAs(ctx, 'sv1@demo.test');
+    const res = await agent.get(`/api/conversations/${conv.id}/messages?after=${anchor.id}`);
+    expect(res.body.items.map((m: MessageDto) => m.body)).toEqual(['late-commit', 'later']);
+  });
+
+  it('cùng clientId nhưng hội thoại khác → 409 CLIENT_ID_CONFLICT', async () => {
+    const { sv1, conv, section } = await setup();
+    const ann = await ctx.prisma.conversation.findFirstOrThrow({ where: { sectionId: section.id, type: 'ANNOUNCEMENT' } });
+    await chat.sendMessage(sv1.id, { conversationId: conv.id, clientId: 'same', body: 'a' });
+    await expect(chat.sendMessage(sv1.id, { conversationId: ann.id, clientId: 'same', body: 'b' })).rejects.toMatchObject({
+      status: 409,
+      code: 'CLIENT_ID_CONFLICT',
+      message: 'Mã tin nhắn đã được dùng ở hội thoại khác',
+    });
+    expect(await ctx.prisma.message.count()).toBe(1);
+  });
+
+  it('hai lần đồng bộ chạy song song ngay sau khi sinh viên rút → leftAt vẫn được đặt', async () => {
+    const { sv1, section } = await setup();
+    for (let i = 0; i < 5; i++) {
+      await ctx.prisma.enrollment.updateMany({ where: { userId: sv1.id }, data: { status: 'ACTIVE' } });
+      await membership.syncSectionMembers(section.id);
+      await ctx.prisma.enrollment.updateMany({ where: { userId: sv1.id }, data: { status: 'WITHDRAWN' } });
+      await Promise.all([membership.syncSectionMembers(section.id), membership.syncSectionMembers(section.id), membership.syncSectionMembers(section.id)]);
+      const rows = await ctx.prisma.conversationMember.findMany({ where: { userId: sv1.id } });
+      expect(rows).toHaveLength(2);
+      expect(rows.every((r) => r.leftAt)).toBe(true);
+    }
   });
 
   it('danh sách hội thoại: tin cuối, chưa đọc, sắp theo hoạt động mới nhất; có phân trang', async () => {
@@ -343,6 +384,17 @@ describe('chat: hội thoại, gửi tin, thành viên', () => {
       expect(url.body).toEqual({ url: `/api/attachments/${img.id}/content` });
       expect((await member.get(`/api/attachments/${NIL}/url`)).status).toBe(404);
       expect((await member.get('/api/attachments/khong-phai-uuid/content')).status).toBe(404);
+    });
+
+    it('đối tượng đã mất khỏi kho → /content trả 404 NOT_FOUND', async () => {
+      await setup();
+      const a1 = await loginAs(ctx, 'sv1@demo.test');
+      const file = (await upload(a1, PNG, 'a.png')).body;
+      const row = await ctx.prisma.attachment.findUniqueOrThrow({ where: { id: file.id } });
+      await ctx.app.get(StorageService).remove(row.storageKey);
+      const res = await a1.get(`/api/attachments/${file.id}/content`);
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual({ code: 'NOT_FOUND', message: 'Không tìm thấy tệp' });
     });
 
     it('người đã rời hội thoại không tải được tệp trong đó', async () => {

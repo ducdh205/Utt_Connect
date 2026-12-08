@@ -10,6 +10,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Inject, Injectable } from '@nestjs/common';
 import type { Readable } from 'node:stream';
 import { ENV, type Env } from '../config/env';
+import { AppError } from './errors';
 
 export const SIGNED_URL_TTL_SECONDS = 300;
 
@@ -56,8 +57,14 @@ export class StorageService {
 
   /** Luồng nội dung đối tượng, để API tự phát lại cho trình duyệt (không đưa URL MinIO nội bộ ra ngoài). */
   async getStream(key: string): Promise<Readable> {
-    const res = await this.s3.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
-    return res.Body as Readable;
+    try {
+      const res = await this.s3.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+      return res.Body as Readable;
+    } catch (e) {
+      const name = (e as { name?: string } | null)?.name;
+      if (name === 'NoSuchKey' || name === 'NotFound') throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tệp');
+      throw e;
+    }
   }
 
   async remove(key: string): Promise<void> {
