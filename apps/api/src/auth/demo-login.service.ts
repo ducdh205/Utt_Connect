@@ -30,24 +30,26 @@ export class DemoLoginService {
   async login(ip: string, body: unknown): Promise<User> {
     if (!this.env.DEMO_MODE) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy nội dung yêu cầu.');
 
-    // Chỉ đếm lần nhập sai: cả lớp dùng chung một IP vẫn đăng nhập được, còn dò mã thì bị chặn sau 10 lần sai.
-    const key = `demo:ip:${ip}`;
-    const failures = Number((await this.redis.client.get(key)) ?? 0);
-    if (failures >= DEMO_MAX_ATTEMPTS) {
-      throw new AppError(429, 'RATE_LIMITED', 'Bạn đã thử sai quá nhiều lần. Hãy đợi 15 phút rồi thử lại.');
-    }
-
     const parsed = bodySchema.safeParse(body);
     if (!parsed.success) throw new AppError(422, 'VALIDATION', parsed.error.issues[0].message);
     const { email, passcode } = parsed.data;
+
+    // Giữ chỗ nguyên tử trước khi kiểm tra mã: các request song song không thể cùng lọt qua.
+    // Đăng nhập đúng thì trả chỗ (DECR), nên chỉ lần sai mới bị tính.
+    const key = 'demo:ip:' + ip;
+    const slot = await this.redis.client.incr(key);
+    if (slot === 1) await this.redis.client.expire(key, DEMO_WINDOW_SECONDS);
+    if (slot > DEMO_MAX_ATTEMPTS) {
+      throw new AppError(429, 'RATE_LIMITED', 'Bạn đã thử sai quá nhiều lần. Hãy đợi 15 phút rồi thử lại.');
+    }
 
     const user = await this.users.findByEmail(email);
     const staff = user?.role === 'ADMIN' || user?.role === 'MODERATOR';
     const expected = staff ? this.env.DEMO_STAFF_PASSCODE : this.env.DEMO_PASSCODE;
     if (!user || !expected || !same(passcode, expected)) {
-      if ((await this.redis.client.incr(key)) === 1) await this.redis.client.expire(key, DEMO_WINDOW_SECONDS);
       throw new AppError(401, 'UNAUTHENTICATED', 'Email hoặc mã truy cập không đúng.');
     }
+    await this.redis.client.decr(key);
     return user;
   }
 }

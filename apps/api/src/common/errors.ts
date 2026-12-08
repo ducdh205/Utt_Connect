@@ -24,6 +24,13 @@ const BY_STATUS: Record<number, ErrorBody> = {
   503: { code: 'SERVICE_UNAVAILABLE', message: 'Hệ thống tạm thời chưa sẵn sàng.' },
 };
 
+const INTERNAL_BODY: ErrorBody = { code: 'INTERNAL', message: 'Đã có lỗi xảy ra, vui lòng thử lại' };
+
+function clientStatus(e: unknown): number | null {
+  const status = (e as { status?: unknown; statusCode?: unknown } | null)?.status ?? (e as { statusCode?: unknown } | null)?.statusCode;
+  return typeof status === 'number' && status >= 400 && status < 500 ? status : null;
+}
+
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger('Exceptions');
@@ -34,13 +41,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
       res.status(exception.status).json({ code: exception.code, message: exception.message } satisfies ErrorBody);
       return;
     }
-    if (exception instanceof HttpException) {
-      const status = exception.getStatus();
-      const base = BY_STATUS[status] ?? { code: 'INTERNAL' as ErrorCode, message: 'Đã xảy ra lỗi.' };
-      res.status(status).json(base);
+    // HttpException của Nest hoặc lỗi 4xx của body-parser (JSON hỏng, quá lớn): dùng thông báo tiếng Việt theo mã.
+    const status = exception instanceof HttpException ? exception.getStatus() : clientStatus(exception);
+    if (status) {
+      res.status(status).json(BY_STATUS[status] ?? (status < 500 ? BY_STATUS[400] : INTERNAL_BODY));
       return;
     }
     this.logger.error(exception instanceof Error ? (exception.stack ?? exception.message) : String(exception));
-    res.status(500).json({ code: 'INTERNAL', message: 'Đã xảy ra lỗi hệ thống.' } satisfies ErrorBody);
+    res.status(500).json(INTERNAL_BODY);
   }
 }

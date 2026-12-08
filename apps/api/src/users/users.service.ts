@@ -86,11 +86,7 @@ export class UsersService {
   async canViewProfile(viewerId: string, target: User): Promise<boolean> {
     if (viewerId === target.id || target.profilePolicy === 'EVERYONE') return true;
     if (target.profilePolicy === 'NOBODY') return false;
-    return (
-      (await this.relations.sharesSection(viewerId, target.id)) ||
-      (await this.relations.teachesStudent(viewerId, target.id)) ||
-      (await this.relations.teachesStudent(target.id, viewerId))
-    );
+    return this.relations.sharesSection(viewerId, target.id);
   }
 
   async updateSettings(id: string, input: UserSettingsInput): Promise<User> {

@@ -132,7 +132,13 @@ export class AuthService {
     const existing = await this.users.findByEmail(p.email);
     if (existing) {
       if (existing.role === 'STUDENT') throw forbidden('Sinh viên hãy đăng nhập bằng tài khoản Microsoft.');
-      return existing.providerSubject ? existing : this.users.bindProvider(existing.id, 'google', p.sub);
+      if (existing.providerSubject) {
+        if (existing.provider !== 'google' || existing.providerSubject !== p.sub) {
+          throw forbidden('Tài khoản này đã gắn với một tài khoản Google khác.');
+        }
+        return existing;
+      }
+      return this.users.bindProvider(existing.id, 'google', p.sub);
     }
     return this.users.createPending({
       email: p.email,

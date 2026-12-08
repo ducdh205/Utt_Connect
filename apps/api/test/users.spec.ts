@@ -48,6 +48,20 @@ describe('users', () => {
     jest.restoreAllMocks();
   });
 
+  it('CLASSMATES: sinh viên nhắn giảng viên cùng lớp (sharesSection gồm giảng viên) → true; profile cũng nhất quán', async () => {
+    const student = await f.user();
+    const lecturer = await f.user({ role: 'LECTURER' });
+    const target = await users.updateSettings(lecturer.id, { messagePolicy: 'CLASSMATES', profilePolicy: 'CLASSMATES' });
+    const relations = ctx.app.get<SectionRelations>(SECTION_RELATIONS);
+    const pair = (x: string, y: string) => [x, y].sort().join('|') === [student.id, lecturer.id].sort().join('|');
+    jest.spyOn(relations, 'sharesSection').mockImplementation(async (x, y) => pair(x, y));
+    expect(await users.canMessage(student.id, lecturer.id)).toBe(true);
+    expect(await users.canViewProfile(student.id, target)).toBe(true);
+    jest.restoreAllMocks();
+    expect(await users.canMessage(student.id, lecturer.id)).toBe(false);
+    expect(await users.canViewProfile(student.id, target)).toBe(false);
+  });
+
   it('cập nhật quietFrom "25:00" → 422', async () => {
     const a = await f.user();
     await expect(users.updateSettings(a.id, { quietFrom: '25:00' })).rejects.toMatchObject({ status: 422 });

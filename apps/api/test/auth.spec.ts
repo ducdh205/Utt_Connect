@@ -81,6 +81,17 @@ describe('xác minh danh tính (verifyIdentity)', () => {
     expect(user.nameSearch).toBe('tran duc minh');
   });
 
+  it('Google: người dùng đã gắn providerSubject khác → 403, đúng sub → vào được', async () => {
+    await f.user({ role: 'LECTURER', email: 'gv1@demo.test' });
+    await auth.verifyIdentity('google', await signToken('google', { email: 'gv1@demo.test', sub: 'sub-a' }), TEST_NONCE);
+    await rejects(
+      auth.verifyIdentity('google', await signToken('google', { email: 'gv1@demo.test', sub: 'sub-b' }), TEST_NONCE),
+      403,
+    );
+    const again = await auth.verifyIdentity('google', await signToken('google', { email: 'gv1@demo.test', sub: 'sub-a' }), TEST_NONCE);
+    expect(again.providerSubject).toBe('sub-a');
+  });
+
   it('Google khớp giảng viên có sẵn theo email, giữ nguyên trạng thái ACTIVE', async () => {
     const gv = await f.user({ role: 'LECTURER', email: 'gv1@demo.test' });
     const t = await signToken('google', { email: 'GV1@demo.test' });
@@ -291,6 +302,25 @@ describe('đăng nhập demo', () => {
     expect((await demo(ctx, { email: 'admin@demo.test', passcode: process.env.DEMO_PASSCODE })).status).toBe(401);
     expect((await demo(ctx, { email: 'mod@demo.test', passcode: process.env.DEMO_PASSCODE })).status).toBe(401);
     expect((await demo(ctx, { email: 'admin@demo.test', passcode: process.env.DEMO_STAFF_PASSCODE })).status).toBe(200);
+  });
+
+  it('15 lần sai song song → tối đa 10 lần không bị 429 (giữ chỗ nguyên tử)', async () => {
+    const results = await Promise.all(
+      Array.from({ length: 15 }, () => demo(ctx, { email: 'admin@demo.test', passcode: 'sai' }, '10.6.6.6')),
+    );
+    const statuses = results.map((r) => r.status);
+    expect(statuses.filter((s) => s !== 429).length).toBeLessThanOrEqual(10);
+    expect(statuses.filter((s) => s === 429).length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('JSON hỏng → 400 có {code, message} tiếng Việt, không lộ chi tiết', async () => {
+    const res = await ctx
+      .http()
+      .post('/api/auth/demo')
+      .set('Content-Type', 'application/json')
+      .send('{"email": ');
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ code: 'VALIDATION', message: 'Yêu cầu không hợp lệ.' });
   });
 
   it('thiếu email hoặc passcode → 422 có message', async () => {
