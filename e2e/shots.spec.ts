@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { loginDemo } from './helpers';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -32,4 +32,19 @@ test('chụp class-detail', async ({ page }) => {
   await page.goto(`/classes/${items[0].id}`);
   await page.waitForLoadState('networkidle');
   await page.screenshot({ path: join(DIR, 'class-detail.png'), fullPage: true });
+});
+
+test('chụp chat và chat-thread', async ({ page }) => {
+  mkdirSync(DIR, { recursive: true });
+  await loginDemo(page, 'sv1@demo.test');
+  const { items } = (await (await page.request.get('/api/conversations?limit=100')).json()) as { items: { id: string; type: string }[] };
+  const section = items.find((c) => c.type === 'SECTION');
+  if (!section) throw new Error('Không có hội thoại lớp để chụp.');
+  await page.request.post(`/api/conversations/${section.id}/messages`, { data: { clientId: 'shot-1', body: 'Bài 3 nộp ở đâu ạ?' } });
+  await page.goto('/chat');
+  await expect(page.getByTestId('conversation-item').first()).toBeVisible();
+  await page.screenshot({ path: join(DIR, 'chat.png'), fullPage: true });
+  await page.goto(`/chat/${section.id}`);
+  await expect(page.getByTestId('message').first()).toBeVisible();
+  await page.screenshot({ path: join(DIR, 'chat-thread.png') });
 });

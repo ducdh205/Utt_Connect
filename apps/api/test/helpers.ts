@@ -1,3 +1,4 @@
+import { io as ioClient, type Socket as ClientSocket } from 'socket.io-client';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { PrismaClient } from '../src/generated/prisma/client';
@@ -77,4 +78,20 @@ export async function loginAs(ctx: Ctx, email: string) {
     .send({ email, passcode });
   if (res.status !== 200 && res.status !== 201) throw new Error(`loginAs(${email}) thất bại: ${res.status} ${res.text}`);
   return agent;
+}
+
+/** Nối socket tới app (tự listen cổng ngẫu nhiên lần đầu) bằng cookie phiên của agent. Không có agent → không gửi cookie. */
+export async function socketAs(ctx: Ctx, agent?: ReturnType<typeof request.agent>): Promise<ClientSocket> {
+  const server = ctx.app.getHttpServer();
+  if (!server.listening) await ctx.app.listen(0, '127.0.0.1');
+  const { port } = server.address() as { port: number };
+  const jar = (agent as unknown as { jar?: { getCookies(a: object): { name: string; value: string }[] } } | undefined)?.jar;
+  const cookies = jar?.getCookies({ domain: '127.0.0.1', path: '/', secure: false, script: false }) ?? [];
+  const socket = ioClient(`http://127.0.0.1:${port}`, {
+    extraHeaders: cookies.length ? { cookie: cookies.map((c) => `${c.name}=${c.value}`).join('; ') } : {},
+    transports: ['websocket'],
+    reconnection: false,
+    forceNew: true,
+  });
+  return socket;
 }

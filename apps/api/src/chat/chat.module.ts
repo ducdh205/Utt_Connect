@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module';
 import { UsersModule } from '../users/users.module';
 import { AttachmentsService } from './attachments.service';
 import { ChatController } from './chat.controller';
+import { ChatGateway } from './chat.gateway';
 import { ChatService } from './chat.service';
 import { MembershipService } from './membership.service';
 import { SearchController } from './search.controller';
@@ -10,9 +12,9 @@ import { UploadsController } from './uploads.controller';
 
 /** ClassesService (module classes, toàn cục) cung cấp thông tin lớp; chat không truy vấn bảng lớp hay người dùng. */
 @Module({
-  imports: [UsersModule],
+  imports: [UsersModule, AuthModule],
   controllers: [ChatController, UploadsController, SearchController],
-  providers: [ChatService, MembershipService, AttachmentsService, SearchService],
+  providers: [ChatService, ChatGateway, MembershipService, AttachmentsService, SearchService],
   exports: [ChatService, MembershipService],
 })
 export class ChatModule {}

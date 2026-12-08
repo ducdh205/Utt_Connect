@@ -1,0 +1,97 @@
+'use client';
+
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { SOCKET_EVENTS, type ConversationDto, type MessageDto } from '@utt/shared';
+import { useCallback, useEffect } from 'react';
+import { apiFetch } from './api';
+import { getSocket } from './socket';
+
+export interface ThreadData {
+  /** Tăng dần theo (createdAt, id), không trùng id. */
+  messages: MessageDto[];
+  /** Con trỏ để tải tin cũ hơn; null khi đã hết. */
+  olderCursor: string | null;
+}
+
+const PAGE = 30;
+export const threadKey = (id: string) => ['thread', id] as const;
+export const conversationsKey = ['conversations'] as const;
+
+export const compareMessages = (a: MessageDto, b: MessageDto) =>
+  a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+
+/** Gộp theo id (khử trùng) rồi sắp theo (createdAt, id). */
+export function mergeMessages(current: MessageDto[], incoming: MessageDto[]): MessageDto[] {
+  const byId = new Map(current.map((m) => [m.id, m]));
+  for (const m of incoming) byId.set(m.id, m);
+  return [...byId.values()].sort(compareMessages);
+}
+
+export function addToThread(qc: QueryClient, message: MessageDto) {
+  qc.setQueryData<ThreadData>(threadKey(message.conversationId), (old) =>
+    old ? { ...old, messages: mergeMessages(old.messages, [message]) } : old,
+  );
+}
+
+/** Lấy lại tin bị lỡ: after=<tin cuối thật> rồi after=<nextCursor> tới khi null, gộp theo id. */
+export async function syncThread(qc: QueryClient, conversationId: string): Promise<void> {
+  const data = qc.getQueryData<ThreadData>(threadKey(conversationId));
+  const last = data?.messages[data.messages.length - 1];
+  if (!last) return;
+  let after: string | null = last.id;
+  while (after) {
+    const page: { items: MessageDto[]; nextCursor: string | null } = await apiFetch(
+      `/conversations/${conversationId}/messages?limit=${PAGE}&after=${encodeURIComponent(after)}`,
+    );
+    qc.setQueryData<ThreadData>(threadKey(conversationId), (old) =>
+      old ? { ...old, messages: mergeMessages(old.messages, page.items) } : old,
+    );
+    after = page.nextCursor;
+  }
+}
+
+/** Tin của một hội thoại: TanStack Query cho lần tải đầu và tin cũ, socket cho tin mới, đồng bộ lại khi nối lại. */
+export function useConversation(id: string) {
+  const qc = useQueryClient();
+  const query = useQuery({
+    queryKey: threadKey(id),
+    queryFn: async (): Promise<ThreadData> => {
+      const page = await apiFetch<{ items: MessageDto[]; nextCursor: string | null }>(`/conversations/${id}/messages?limit=${PAGE}`);
+      return { messages: mergeMessages([], page.items), olderCursor: page.nextCursor };
+    },
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
+
+  useEffect(() => {
+    const socket = getSocket();
+    const onConnect = () => void syncThread(qc, id).catch(() => undefined);
+    socket.on('connect', onConnect);
+    return () => void socket.off('connect', onConnect);
+  }, [qc, id]);
+
+  const loadOlder = useCallback(async () => {
+    const data = qc.getQueryData<ThreadData>(threadKey(id));
+    if (!data?.olderCursor) return;
+    const page = await apiFetch<{ items: MessageDto[]; nextCursor: string | null }>(
+      `/conversations/${id}/messages?limit=${PAGE}&cursor=${encodeURIComponent(data.olderCursor)}`,
+    );
+    qc.setQueryData<ThreadData>(threadKey(id), (old) =>
+      old ? { messages: mergeMessages(old.messages, page.items), olderCursor: page.nextCursor } : old,
+    );
+  }, [qc, id]);
+
+  return { ...query, loadOlder };
+}
+
+export function useConversations() {
+  return useQuery({
+    queryKey: conversationsKey,
+    queryFn: () => apiFetch<{ items: ConversationDto[] }>('/conversations?limit=100').then((r) => r.items),
+    staleTime: 10_000,
+  });
+}
+
+export function markReadOnServer(conversationId: string, messageId: string) {
+  getSocket().emit(SOCKET_EVENTS.clientToServer.messageRead, { conversationId, messageId });
+}

@@ -67,6 +67,12 @@ export class ChatService {
     if (!m || m.leftAt) throw new AppError(403, 'FORBIDDEN', 'Bạn không còn trong hội thoại này.');
   }
 
+  /** Id các hội thoại người dùng còn là thành viên (leftAt IS NULL), để gateway cho vào phòng khi nối. */
+  async listActiveConversationIds(userId: string): Promise<string[]> {
+    const rows = await this.prisma.conversationMember.findMany({ where: { userId, leftAt: null }, select: { conversationId: true } });
+    return rows.map((r) => r.conversationId);
+  }
+
   /** Việc 5 thêm kiểm tra trạng thái lớp và ANNOUNCEMENT, Việc 8 thêm kiểm tra bị hạn chế. */
   async assertCanPost(userId: string, conversationId: string): Promise<void> {
     await this.assertMember(userId, conversationId);

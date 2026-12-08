@@ -93,6 +93,11 @@ export class ClassesService implements SectionRelations {
     _count: { select: { enrollments: { where: { status: ACTIVE } } } },
   } as const;
 
+  /** Id mọi lớp học phần (để đồng bộ hội thoại lớp cho dữ liệu seed). */
+  async listAllSectionIds(): Promise<string[]> {
+    return (await this.prisma.classSection.findMany({ select: { id: true } })).map((s) => s.id);
+  }
+
   /** Lớp tôi học (ACTIVE) hoặc tôi dạy. */
   async listMySections(userId: string) {
     const rows = await this.prisma.classSection.findMany({

@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { CHAT_EVENTS, type ChatMemberRemovedEvent } from '@utt/shared';
 import { ClassesService } from '../classes/classes.service';
@@ -9,7 +9,7 @@ import { PrismaService } from '../common/prisma.service';
 const SECTION_TYPES = ['SECTION', 'ANNOUNCEMENT'] as const;
 
 @Injectable()
-export class MembershipService {
+export class MembershipService implements OnApplicationBootstrap {
   private readonly logger = new Logger(MembershipService.name);
 
   constructor(
@@ -18,6 +18,18 @@ export class MembershipService {
     private readonly events: EventEmitter2,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
+
+  /** Dữ liệu seed chưa có hội thoại lớp: tự đồng bộ khi khởi động (bỏ qua khi chạy kiểm thử để không đua với resetDb). */
+  onApplicationBootstrap(): void {
+    if (process.env.NODE_ENV === 'test') return;
+    void (async () => {
+      try {
+        for (const id of await this.classes.listAllSectionIds()) await this.syncSectionMembers(id);
+      } catch (e) {
+        this.logger.error(`Đồng bộ hội thoại lớp lúc khởi động lỗi: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    })();
+  }
 
   @OnEvent(ROSTER_APPLIED)
   async onRosterApplied(event: RosterAppliedEvent): Promise<void> {
