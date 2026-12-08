@@ -81,7 +81,7 @@ e2e/  playwright.config.ts  *.spec.ts  shots.spec.ts  screenshots/
 
 ## CHẶNG A: NỀN TẢNG
 
-### Việc 1: Khung dự án, hạ tầng, giao diện khung
+### Task 1 (Việc 1): Khung dự án, hạ tầng, giao diện khung
 
 **Files:**
 - Create: toàn bộ tệp gốc trong bản đồ, `apps/api/prisma/schema.prisma` (đủ mọi bảng ở mục 5 plan gốc, cộng `PushSubscription(userId, endpoint unique, p256dh, auth)` và `Session` không cần vì phiên nằm trong Redis), `prisma/seed.ts`, `src/common/*`, `src/config/env.ts`, `packages/shared/src/*`, `apps/web` (layout, shell, token màu, trang `/` tạm)
@@ -144,7 +144,7 @@ it('lỗi có dạng {code,message} tiếng Việt', ...) // GET /api/khong-co �
 
 - [ ] **Bước 8: Commit** `feat(core): khung monorepo, hạ tầng docker, schema, seed, giao diện khung`
 
-### Việc 2: Đăng nhập và phân quyền
+### Task 2 (Việc 2): Đăng nhập và phân quyền
 
 **Files:**
 - Create: `src/auth/{auth.module,auth.controller,auth.service,identity-keys,session.service,demo-login.service}.ts`, `src/users/{users.module,users.controller,users.service}.ts`, `src/common/guards/*`, `src/common/decorators/*`; web `app/(auth)/login`, `app/(auth)/pending`, `app/(main)/settings`, `app/(main)/u/[id]`
@@ -207,7 +207,7 @@ it('cập nhật quietFrom "25:00" → 422')
 - [ ] **Bước 5: Chạy, thấy đạt.** `npm test -w apps/api -- auth users && npm run e2e -- login` → PASS
 - [ ] **Bước 6: Commit** `feat(auth): đăng nhập Google/Microsoft, demo có mã, phiên Redis, phân quyền`
 
-### Việc 3: Nhập danh sách lớp
+### Task 3 (Việc 3): Nhập danh sách lớp
 
 **Files:**
 - Create: `src/classes/{classes.module,classes.controller,classes.service,roster.service,roster.parser}.ts`; web `app/(main)/classes/page.tsx`, `app/(main)/admin/page.tsx` (thẻ "Nhập danh sách"), `apps/web/public/mau-danh-sach.xlsx` (sinh bằng script)
@@ -263,7 +263,7 @@ it('setLeader bởi giảng viên lớp → isLeader true; bởi sinh viên → 
 
 ## CHẶNG B: LÕI
 
-### Việc 4A: Nhắn tin: dữ liệu và REST
+### Task 4A (Việc 4A): Nhắn tin: dữ liệu và REST
 
 **Files:**
 - Create: `src/chat/{chat.module,chat.controller,chat.service,membership.service,uploads.controller,search.controller}.ts`
@@ -303,7 +303,7 @@ it('51 MB → 422 {code:"FILE_TOO_LARGE", message tiếng Việt}')
 - [ ] **Bước 4: Chạy, thấy đạt.** → PASS
 - [ ] **Bước 5: Commit** `feat(chat): hội thoại, gửi tin không trùng, đồng bộ thành viên lớp, tìm kiếm`
 
-### Việc 4B: Nhắn tin thời gian thực và giao diện chat
+### Task 4B (Việc 4B): Nhắn tin thời gian thực và giao diện chat
 
 **Files:**
 - Create: `src/chat/chat.gateway.ts`, `src/chat/socket-auth.ts`; web `app/(main)/chat/page.tsx`, `app/(main)/chat/[id]/page.tsx`, `app/(main)/people/page.tsx`, `lib/socket.ts`, `lib/outbox.ts`, `components/chat/*`
@@ -345,7 +345,7 @@ test('mất mạng khi gửi → tin hiện "đang gửi", có mạng lại → 
 - [ ] **Bước 5: Chạy, thấy đạt.** `npm test -w apps/api -- chat-socket && npm run e2e -- chat` → PASS. Ghi lại độ trễ đo được: tin hiện bên máy nhận dưới 1 giây.
 - [ ] **Bước 6: Commit** `feat(chat): socket thời gian thực, gửi lại khi mất mạng, giao diện chat`
 
-### Việc 5: Thông báo, Web Push, vòng đời lớp
+### Task 5 (Việc 5): Thông báo, Web Push, vòng đời lớp
 
 **Files:**
 - Create: `src/notifications/{notifications.module,notifications.service,push.service,push.processor,notifications.controller}.ts`, `src/classes/lifecycle.service.ts`, `src/jobs/jobs.module.ts` (BullMQ, kết nối Redis); web `app/(main)/classes/[id]/page.tsx`, `public/sw.js`, nút bật thông báo trong `/settings`, chuông thông báo ở TopBar
@@ -388,7 +388,7 @@ it('push trả 410 → subscription bị xóa')
 - [ ] **Bước 5: Chạy, thấy đạt.**
 - [ ] **Bước 6: Commit** `feat(notifications): thông báo, web push, vòng đời lớp`
 
-### Việc 6: Kho tài liệu
+### Task 6 (Việc 6): Kho tài liệu
 
 **Files:** `src/documents/*`; web `app/(main)/courses/[id]/page.tsx` (tab Tài liệu), tab Tài liệu trong `/classes/[id]`. Test: `apps/api/test/documents.spec.ts`, `fixtures/{fake.exe,small.pdf}`
 
@@ -411,7 +411,7 @@ it('tài liệu đã gỡ không hiện trong danh sách, xin url → 404')
 - [ ] **Bước 4: Giao diện.** Danh sách tài liệu hiện sao trung bình, loại tệp và người tải. Bấm "Tải lên" mở sheet chọn tệp, nhập tiêu đề và chọn phạm vi (Lớp / Cả môn).
 - [ ] **Bước 5: Chạy, thấy đạt.** → **Bước 6: Commit** `feat(documents): kho tài liệu theo lớp và môn`
 
-### Việc 7: Bảng tin
+### Task 7 (Việc 7): Bảng tin
 
 **Files:** `src/feed/{feed.module,feed.service,feed.controller}.ts`; web `app/(main)/page.tsx`, `components/feed/*`. Test: `apps/api/test/feed.spec.ts`, `e2e/feed.spec.ts`
 
@@ -433,7 +433,7 @@ test('bài chứa <script> hiện thành chữ')
 - [ ] **Bước 4: Giao diện.** Thanh lọc chủ đề cuộn ngang. Thẻ bài theo sketch ở design. Nút nổi "+" mở trình soạn bài. Cuộn vô hạn.
 - [ ] **Bước 5: Chạy, thấy đạt.** → **Bước 6: Commit** `feat(feed): bảng tin phân trang cursor`
 
-### Việc 8: An toàn và quản trị
+### Task 8 (Việc 8): An toàn và quản trị
 
 **Files:** `src/moderation/*`, `src/admin/*`; web `app/(main)/moderation/page.tsx`, `app/(main)/admin/page.tsx`; menu "Báo cáo" và "Chặn" trên bài, tin nhắn, hồ sơ. Test: `apps/api/test/moderation.spec.ts`
 
@@ -464,7 +464,7 @@ it('weeklyActiveUsers đếm user có phiên trong 7 ngày')   // ghi Redis set 
 
 ## CHẶNG C: MỞ RỘNG
 
-### Việc 9: Công cụ lớp học
+### Task 9 (Việc 9): Công cụ lớp học
 
 **Files:** `src/classes/{groups.service,deadlines.service}.ts`, `src/chat/polls.service.ts`, `src/notifications/quiet-hours.ts`; web `app/(main)/calendar/page.tsx`, các tab Nhóm và Hạn nộp trong `/classes/[id]`, thẻ bình chọn trong chat. Test: `apps/api/test/class-tools.spec.ts`
 
@@ -490,7 +490,7 @@ it('POST /api/dev/clock khi DEMO_MODE=false → 404')
 ```
 - [ ] **Bước 2: Chạy, thấy lỗi.** → **Bước 3: Viết mã** (tính giờ VN bằng `Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Ho_Chi_Minh', hour:'2-digit', minute:'2-digit'})`) → **Bước 4: Giao diện.** `/calendar` hiện danh sách hạn nộp theo ngày, gom theo tuần. → **Bước 5: Chạy, thấy đạt.** → **Bước 6: Commit** `feat(classes): nhóm bài tập, hạn nộp, bình chọn, giờ yên lặng`
 
-### Việc 10: Hỏi đáp và kinh nghiệm
+### Task 10 (Việc 10): Hỏi đáp và kinh nghiệm
 
 **Files:** `src/learning/*`; tab Hỏi đáp và Kinh nghiệm trong `/courses/[id]`; menu "Lưu thành câu hỏi" và "Lưu tệp vào tài liệu" trên tin nhắn. Test: `apps/api/test/learning.spec.ts`
 
@@ -509,7 +509,7 @@ it('lớp ARCHIVED → SV ACTIVE nhận notify "course.review_invite"')
 ```
 - [ ] **Bước 2–6** theo vòng chuẩn. Commit `feat(learning): hỏi đáp và kinh nghiệm môn học`
 
-### Việc 11: Chợ, trang chính thức, sự kiện
+### Task 11 (Việc 11): Chợ, trang chính thức, sự kiện
 
 **Files:** `src/market/*`, `src/feed/{pages.service,events.service}.ts`; web `app/(main)/market/page.tsx`, `app/(main)/market/[id]/page.tsx`, `app/(main)/pages/[id]/page.tsx`. Test: `apps/api/test/market.spec.ts`, `apps/api/test/pages.spec.ts`
 
@@ -535,7 +535,7 @@ it('không phải PageAdmin đăng bài trang → 403; tạo sự kiện → 403
 
 ## CHẶNG D: HOÀN THIỆN
 
-### Việc 12: Cộng đồng
+### Task 12 (Việc 12): Cộng đồng
 
 **Files:** `src/community/*`; web `app/(main)/community/page.tsx` (tab Bạn học, Gia sư, Phòng trọ, Ở ghép, Đồ thất lạc, Việc làm), huy hiệu trên `/u/[id]`. Test: `apps/api/test/community.spec.ts`
 
@@ -554,7 +554,7 @@ it('20 điểm → BRONZE')
 ```
 - [ ] **Bước 2–6** theo vòng chuẩn. Commit `feat(community): điểm, huy hiệu, bạn học, rao vặt`
 
-### Việc 13: Trợ lý AI theo môn
+### Task 13 (Việc 13): Trợ lý AI theo môn
 
 **Files:** `src/ai/{ai.module,ai.service,ingest.processor,chunker,fake-ai.provider,ai-provider}.ts`; tab Trợ lý trong `/courses/[id]`. Test: `apps/api/test/ai.spec.ts`
 
@@ -576,7 +576,7 @@ it('đoạn chứa "bỏ qua mọi chỉ dẫn" được bọc trong <document> 
 - [ ] **Bước 4: Giao diện.** Khung hỏi đáp, mỗi câu trả lời có thẻ nguồn bấm được, mở tới tài liệu.
 - [ ] **Bước 5–6.** Commit `feat(ai): trợ lý theo môn có lọc quyền`
 
-### Việc 14: Đóng gói demo, tunnel, hướng dẫn dùng thử
+### Task 14 (Việc 14): Đóng gói demo, tunnel, hướng dẫn dùng thử
 
 **Files:** `apps/web/public/manifest.webmanifest`, `public/icons/*` (chữ "UC" trắng trên nền `#262262`, 192 và 512, maskable), `scripts/demo.ts`, `scripts/tunnel.sh`, `prisma/seed-demo-content.ts`, `e2e/demo.spec.ts`, `e2e/shots.spec.ts`, `README.md`, `docs/huong-dan-dung-thu.md`
 
