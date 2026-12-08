@@ -12,7 +12,9 @@
     "test": "jest --runInBand",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "seed": "tsx prisma/seed-cli.ts"
+    "seed": "tsx prisma/seed-cli.ts",
+    "template": "tsx scripts/make-template.ts",
+    "e2e-roster": "tsx scripts/make-e2e-roster.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1186.0",
@@ -26,6 +28,7 @@
     "@utt/shared": "*",
     "cookie-parser": "^1.4.7",
     "dotenv": "^18.0.10",
+    "exceljs": "^4.4.0",
     "ioredis": "^6.1.1",
     "jose": "^6.3.1",
     "pg": "^8.23.1",

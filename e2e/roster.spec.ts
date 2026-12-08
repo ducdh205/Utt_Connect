@@ -1,0 +1,45 @@
+import { expect, test } from '@playwright/test';
+import { join } from 'node:path';
+import { loginDemo } from './helpers';
+
+const FIXTURE = join(__dirname, 'fixtures', 'roster.xlsx');
+
+test.describe('nhập danh sách lớp', () => {
+  test('admin tải roster.xlsx lên thì thấy 8 lớp, áp dụng xong giảng viên thấy lớp của mình', async ({ page }) => {
+    await loginDemo(page, 'admin@demo.test');
+    await page.goto('/admin');
+    await expect(page.getByRole('heading', { name: 'Nhập danh sách' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Tải tệp mẫu' })).toHaveAttribute('href', '/mau-danh-sach.xlsx');
+
+    await page.locator('input[type=file]').setInputFiles(FIXTURE);
+    await expect(page.getByTestId('roster-summary')).toHaveText('Tệp có 8 lớp');
+    await expect(page.getByRole('tab', { name: /^Thêm \(\d+\)$/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /^Rút \(\d+\)$/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /^Lỗi \(0\)$/ })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Áp dụng' }).click();
+    await expect(page.getByRole('status')).toHaveText('Đã áp dụng danh sách cho 8 lớp.');
+
+    // gv1 dạy 2 trong 8 lớp.
+    await page.context().clearCookies();
+    await loginDemo(page, 'gv1@demo.test');
+    await page.goto('/classes');
+    await expect(page.getByTestId('section-card')).toHaveCount(2);
+    await expect(page.getByRole('heading', { name: 'Nhập danh sách' })).toBeVisible();
+  });
+
+  test('sinh viên thấy các lớp mình học trên /classes, không có thẻ nhập danh sách', async ({ page }) => {
+    await loginDemo(page, 'sv1@demo.test');
+    await page.goto('/classes');
+    await expect(page.getByTestId('section-card').first()).toBeVisible();
+    await expect(page.getByTestId('section-card').first()).toContainText('INT1340');
+    await expect(page.getByRole('heading', { name: 'Nhập danh sách' })).toHaveCount(0);
+  });
+
+  test('tệp không phải Excel bị báo lỗi tiếng Việt', async ({ page }) => {
+    await loginDemo(page, 'admin@demo.test');
+    await page.goto('/admin');
+    await page.locator('input[type=file]').setInputFiles({ name: 'x.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('không phải excel') });
+    await expect(page.locator('p[role=alert]')).toHaveText('Tệp phải là Excel định dạng .xlsx.');
+  });
+});

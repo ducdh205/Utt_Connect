@@ -1,4 +1,4 @@
-/** Cổng quan hệ lớp học. Việc 3 thay bản mặc định bằng ClassesService. */
+/** Cổng quan hệ lớp học. ClassesService (module classes) là bản cài đặt. */
 export const SECTION_RELATIONS = Symbol('SECTION_RELATIONS');
 
 export interface SectionRelations {
@@ -9,13 +9,4 @@ export interface SectionRelations {
   sharesSection(a: string, b: string): Promise<boolean>;
   /** Giảng viên luôn nhắn được cho sinh viên lớp mình đang dạy, bất kể messagePolicy. */
   teachesStudent(lecturerId: string, studentId: string): Promise<boolean>;
-}
-
-export class DefaultSectionRelations implements SectionRelations {
-  async sharesSection(): Promise<boolean> {
-    return false;
-  }
-  async teachesStudent(): Promise<boolean> {
-    return false;
-  }
 }

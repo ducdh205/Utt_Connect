@@ -3,7 +3,7 @@ import { toSearch } from '@utt/shared';
 import { z } from 'zod';
 import { PrismaService } from '../common/prisma.service';
 import { AppError } from '../common/errors';
-import type { Role, User } from '../generated/prisma/client';
+import type { Prisma, Role, User } from '../generated/prisma/client';
 import { SECTION_RELATIONS, type SectionRelations } from './section-relations';
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -42,6 +42,42 @@ export class UsersService {
     return this.prisma.user.findUnique({ where: { email: email.toLowerCase() } });
   }
 
+  findByIds(ids: string[]): Promise<User[]> {
+    return this.prisma.user.findMany({ where: { id: { in: ids } } });
+  }
+
+  findByStudentCode(studentCode: string): Promise<User | null> {
+    return this.prisma.user.findUnique({ where: { studentCode } });
+  }
+
+  /** Sinh viên mới từ danh sách lớp: ACTIVE ngay, chưa gắn nhà cung cấp đăng nhập. Tên lưu NFC. */
+  createStudent(
+    input: { email: string; name: string; studentCode: string; departmentId?: string | null },
+    db: Prisma.TransactionClient | PrismaService = this.prisma,
+  ): Promise<User> {
+    const name = input.name.normalize('NFC');
+    return db.user.create({
+      data: {
+        email: input.email.toLowerCase(),
+        name,
+        nameSearch: toSearch(name),
+        role: 'STUDENT',
+        status: 'ACTIVE',
+        studentCode: input.studentCode,
+        departmentId: input.departmentId ?? null,
+      },
+    });
+  }
+
+  setStudentCode(id: string, studentCode: string, db: Prisma.TransactionClient | PrismaService = this.prisma): Promise<User> {
+    return db.user.update({ where: { id }, data: { studentCode } });
+  }
+
+  /** Khoa theo mã, tạo nếu chưa có (dùng khi môn mới mà giảng viên chưa thuộc khoa nào). */
+  ensureDepartment(code: string, name: string, db: Prisma.TransactionClient | PrismaService = this.prisma) {
+    return db.department.upsert({ where: { code }, update: {}, create: { code, name } });
+  }
+
   findByProviderSubject(provider: string, providerSubject: string): Promise<User | null> {
     return this.prisma.user.findFirst({ where: { provider, providerSubject } });
   }
@@ -59,7 +95,7 @@ export class UsersService {
     return this.prisma.user.create({
       data: {
         email: input.email.toLowerCase(),
-        name: input.name,
+        name: input.name.normalize('NFC'),
         nameSearch: toSearch(input.name),
         role: input.role,
         provider: input.provider,

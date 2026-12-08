@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
-import { DefaultSectionRelations, SECTION_RELATIONS } from './section-relations';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 
+/** SECTION_RELATIONS do ClassesModule (toàn cục) cung cấp. */
 @Module({
   controllers: [UsersController],
-  providers: [UsersService, { provide: SECTION_RELATIONS, useClass: DefaultSectionRelations }],
-  exports: [UsersService, SECTION_RELATIONS],
+  providers: [UsersService],
+  exports: [UsersService],
 })
 export class UsersModule {}

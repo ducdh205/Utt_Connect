@@ -1,5 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
+import { AUDIT, NoopAudit } from './audit';
 import { CLOCK, SystemClock } from './clock';
 import { AllExceptionsFilter } from './errors';
 import { HealthController } from './health.controller';
@@ -15,8 +16,9 @@ import { StorageService } from './storage.service';
     RedisService,
     StorageService,
     { provide: CLOCK, useClass: SystemClock },
+    { provide: AUDIT, useClass: NoopAudit },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
   ],
-  exports: [PrismaService, RedisService, StorageService, CLOCK],
+  exports: [PrismaService, RedisService, StorageService, CLOCK, AUDIT],
 })
 export class CommonModule {}

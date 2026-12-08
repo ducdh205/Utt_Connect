@@ -1,4 +1,8 @@
 import type { Page } from '@playwright/test';
+import { config as loadDotenv } from 'dotenv';
+import { resolve } from 'node:path';
+
+loadDotenv({ path: resolve(__dirname, '../.env'), quiet: true });
 
 /** Đăng nhập demo qua API; cookie phiên nằm trong context của trang. */
 export async function loginDemo(page: Page, email = 'sv1@demo.test') {
