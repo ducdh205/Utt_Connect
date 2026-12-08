@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import type { SessionUser } from '../auth/session.service';
 import { CurrentUser } from '../common/decorators/current-user';
@@ -11,7 +11,27 @@ export function parseLimit(raw: string | undefined): number | undefined {
   return raw && Number.isFinite(n) ? n : undefined;
 }
 
+const UUID = new ParseUUIDPipe({
+  exceptionFactory: () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy nội dung yêu cầu.'),
+});
+
 const directSchema = z.object({ userId: z.string({ error: 'Thiếu người nhận.' }).min(1, 'Thiếu người nhận.') });
+
+const pinSchema = z.object({ pinned: z.boolean({ error: 'Cần có pinned (true/false).' }) });
+
+@Controller('messages')
+export class MessagesController {
+  constructor(private readonly chat: ChatService) {}
+
+  @Post(':id/pin')
+  @HttpCode(200)
+  async pin(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string, @Body() body: unknown) {
+    const parsed = pinSchema.safeParse(body ?? {});
+    if (!parsed.success) throw new AppError(422, 'VALIDATION', parsed.error.issues[0].message);
+    await this.chat.pinMessage(user.id, id, parsed.data.pinned);
+    return { ok: true, pinned: parsed.data.pinned };
+  }
+}
 
 @Controller('conversations')
 export class ChatController {
@@ -39,6 +59,11 @@ export class ChatController {
     @Query('limit') limit?: string,
   ) {
     return this.chat.listMessages(user.id, id, { cursor: cursor || undefined, after: after || undefined, limit: parseLimit(limit) });
+  }
+
+  @Get(':id/pinned')
+  pinned(@CurrentUser() user: SessionUser, @Param('id') id: string) {
+    return this.chat.listPinned(user.id, id);
   }
 
   @Get(':id/messages/:mid/reads')

@@ -7,6 +7,7 @@ import { ErrorNote } from '@/components/ui/ErrorNote';
 import { ApiError, apiFetch } from '@/lib/api';
 import { useMe } from '@/lib/chat';
 import { enqueue } from '@/lib/outbox';
+import { PollDialog } from './PollDialog';
 
 export function Composer({ conversationId, replyTo, onClearReply }: { conversationId: string; replyTo: MessageDto | null; onClearReply: () => void }) {
   const [text, setText] = useState('');
@@ -80,6 +81,7 @@ export function Composer({ conversationId, replyTo, onClearReply }: { conversati
         <button type="button" aria-label="Đính kèm tệp" onClick={() => fileRef.current?.click()} disabled={busy} className="flex h-11 w-11 shrink-0 items-center justify-center text-brand">
           <Paperclip size={22} aria-hidden />
         </button>
+        <PollDialog conversationId={conversationId} />
         <textarea
           aria-label="Nhập tin nhắn"
           placeholder="Nhập tin nhắn..."

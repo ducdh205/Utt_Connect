@@ -5,6 +5,7 @@ import { ClassesService } from '../classes/classes.service';
 import { ROSTER_APPLIED, type RosterAppliedEvent } from '../classes/roster.service';
 import { CLOCK, type Clock } from '../common/clock';
 import { PrismaService } from '../common/prisma.service';
+import type { Prisma } from '../generated/prisma/client';
 import { ENV, type Env } from '../config/env';
 
 const SECTION_TYPES = ['SECTION', 'ANNOUNCEMENT'] as const;
@@ -29,6 +30,22 @@ export class MembershipService implements OnApplicationBootstrap {
     } catch (e) {
       this.logger.error(`Đồng bộ hội thoại lớp lúc khởi động lỗi: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
     }
+  }
+
+  /**
+   * Tạo hội thoại ASSIGNMENT của một nhóm bài tập trong giao dịch `tx` của người gọi. Trả về id hội thoại và các sự kiện
+   * `chat.member.added` mà người gọi phải phát SAU KHI giao dịch commit (để socket đang nối của thành viên vào phòng).
+   */
+  async createAssignmentConversation(
+    tx: Prisma.TransactionClient,
+    sectionId: string,
+    title: string,
+    memberIds: string[],
+  ): Promise<{ conversationId: string; events: ChatMemberAddedEvent[] }> {
+    const conv = await tx.conversation.create({ data: { type: 'ASSIGNMENT', sectionId, title } });
+    const ids = [...new Set(memberIds)];
+    await tx.conversationMember.createMany({ data: ids.map((userId) => ({ conversationId: conv.id, userId })) });
+    return { conversationId: conv.id, events: ids.map((userId) => ({ conversationId: conv.id, userId })) };
   }
 
   @OnEvent(ROSTER_APPLIED)

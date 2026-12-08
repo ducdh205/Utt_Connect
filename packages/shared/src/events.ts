@@ -15,6 +15,7 @@ export const CHAT_EVENTS = {
   memberAdded: 'chat.member.added',
   messageCreated: 'chat.message.created',
   messageHidden: 'chat.message.hidden',
+  messageUpdated: 'chat.message.updated',
 } as const;
 
 /** Sự kiện nội bộ về vòng đời lớp (Việc 10 nghe `section.archived`). */

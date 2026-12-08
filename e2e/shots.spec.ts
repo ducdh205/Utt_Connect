@@ -8,6 +8,7 @@ const PAGES: { name: string; path: string; auth: boolean; as?: string }[] = [
   { name: 'login', path: '/login', auth: false },
   { name: 'feed', path: '/', auth: true },
   { name: 'classes', path: '/classes', auth: true },
+  { name: 'calendar', path: '/calendar', auth: true, as: 'gv1@demo.test' },
   { name: 'admin', path: '/admin', auth: true, as: 'admin@demo.test' },
   { name: 'settings', path: '/settings', auth: true },
   { name: 'moderation', path: '/moderation', auth: true, as: 'mod@demo.test' },

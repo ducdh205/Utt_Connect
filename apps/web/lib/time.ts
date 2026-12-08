@@ -28,3 +28,28 @@ export function formatRelative(iso: string | number | Date, now: number = Date.n
   if (day <= 7) return `${day} ngày trước`;
   return dmy.format(new Date(iso));
 }
+
+/** Ngày yyyy-MM-dd theo giờ Việt Nam. */
+export const vnDayKey = (iso: string | number | Date) => ymd.format(new Date(iso));
+
+/** Ngày thứ Hai (yyyy-MM-dd) của tuần chứa thời điểm này, theo giờ Việt Nam. */
+export function vnWeekStart(iso: string | number | Date): string {
+  const [y, m, d] = vnDayKey(iso).split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  dt.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 6) % 7));
+  return dt.toISOString().slice(0, 10);
+}
+
+/** dd/MM từ chuỗi yyyy-MM-dd, cộng thêm `plusDays` ngày. */
+export function shortDayKey(key: string, plusDays = 0): string {
+  const [y, m, d] = key.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + plusDays));
+  return `${String(dt.getUTCDate()).padStart(2, '0')}/${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+const weekday = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', timeZone: TZ });
+/** "Thứ Ba, 08/12" theo giờ Việt Nam. */
+export const formatDayHeading = (iso: string | number | Date) => {
+  const w = weekday.format(new Date(iso));
+  return `${w.charAt(0).toUpperCase()}${w.slice(1)}, ${dm.format(new Date(iso))}`;
+};

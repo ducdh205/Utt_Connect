@@ -5,7 +5,7 @@ import { SOCKET_EVENTS, type MessageDto, type MessageUpdatedPayload } from '@utt
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
-import { addToThread, conversationsKey, meKey, removeFromThread, syncAllThreads, threadKey } from '@/lib/chat';
+import { addToThread, conversationsKey, meKey, patchInThread, pinnedKey, pollKey, removeFromThread, syncAllThreads, threadKey } from '@/lib/chat';
 import { onDelivered, startOutbox, stopOutbox } from '@/lib/outbox';
 import { notificationsKey } from '@/lib/notifications';
 import { registerServiceWorker } from '@/lib/push';
@@ -24,6 +24,11 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     };
     const onUpdated = (u: MessageUpdatedPayload) => {
       if (u.hidden) removeFromThread(qc, u.conversationId, u.id);
+      if (u.pinnedAt !== undefined) {
+        patchInThread(qc, u.conversationId, u.id, { pinnedAt: u.pinnedAt });
+        void qc.invalidateQueries({ queryKey: pinnedKey(u.conversationId) });
+      }
+      if (u.pollId) void qc.invalidateQueries({ queryKey: pollKey(u.pollId) });
       void qc.invalidateQueries({ queryKey: conversationsKey });
     };
     const onRemoved = ({ conversationId }: { conversationId: string }) => {

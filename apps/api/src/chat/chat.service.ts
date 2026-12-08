@@ -8,6 +8,7 @@ import {
   type ChatMemberAddedEvent,
   type ChatMessageCreatedEvent,
   type MessageHiddenEvent,
+  type MessageUpdatedPayload,
   type ConversationDto,
   type MessageDto,
   type Page,
@@ -169,6 +170,9 @@ export class ChatService {
 
   async toMessageDtos(rows: MessageRow[]): Promise<MessageDto[]> {
     const senders = new Map((await this.users.findByIds([...new Set(rows.map((r) => r.senderId))])).map((u) => [u.id, u.name]));
+    const pollOf = new Map(
+      (await this.prisma.poll.findMany({ where: { messageId: { in: rows.map((r) => r.id) } }, select: { id: true, messageId: true } })).map((p) => [p.messageId, p.id]),
+    );
     return rows.map((m) => ({
       id: m.id,
       conversationId: m.conversationId,
@@ -181,6 +185,7 @@ export class ChatService {
         .map((a) => ({ id: a.id, name: a.name, mime: a.mime, size: a.size })),
       createdAt: m.createdAt.toISOString(),
       pinnedAt: m.pinnedAt?.toISOString() ?? null,
+      ...(pollOf.has(m.id) ? { pollId: pollOf.get(m.id) } : {}),
     }));
   }
 
@@ -328,6 +333,42 @@ export class ChatService {
     return { items: await this.toMessageDtos(page.items), nextCursor: page.nextCursor };
   }
 
+  // ---------- ghim tin (Việc 9) ----------
+
+  /**
+   * Ghim hoặc bỏ ghim một tin. Chỉ giảng viên hoặc lớp trưởng của lớp sở hữu hội thoại (SECTION, ANNOUNCEMENT, ASSIGNMENT)
+   * và phải còn trong hội thoại; lớp ARCHIVED → 409; tin đã ẩn → 404. Phát `message:updated {id, conversationId, pinnedAt}`.
+   */
+  async pinMessage(actorId: string, messageId: string, pinned: boolean): Promise<void> {
+    const m = await this.prisma.message.findFirst({ where: { id: messageId, hiddenAt: null }, select: { id: true, conversationId: true } });
+    if (!m) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin nhắn.');
+    const conv = await this.prisma.conversation.findUniqueOrThrow({ where: { id: m.conversationId }, select: { sectionId: true } });
+    const allowed =
+      !!conv.sectionId && ((await this.classes.isSectionLecturer(actorId, conv.sectionId)) || (await this.classes.isSectionLeader(actorId, conv.sectionId)));
+    if (!allowed) throw new AppError(403, 'FORBIDDEN', 'Chỉ giảng viên hoặc lớp trưởng của lớp mới ghim được tin nhắn.');
+    await this.assertMember(actorId, m.conversationId);
+    if ((await this.classes.getSectionBrief(conv.sectionId!)).status === 'ARCHIVED') throw new AppError(409, 'CONFLICT', 'Lớp đã lưu trữ, chỉ đọc.');
+    const pinnedAt = pinned ? this.clock.now() : null;
+    await this.prisma.message.update({ where: { id: m.id }, data: { pinnedAt } });
+    this.events.emit(CHAT_EVENTS.messageUpdated, {
+      id: m.id,
+      conversationId: m.conversationId,
+      pinnedAt: pinnedAt?.toISOString() ?? null,
+    } satisfies MessageUpdatedPayload);
+  }
+
+  /** Các tin đang ghim của hội thoại (mới ghim trước, tối đa 20), không có tin đã ẩn. */
+  async listPinned(userId: string, conversationId: string): Promise<Page<MessageDto>> {
+    await this.assertCanRead(userId, conversationId);
+    const rows = await this.prisma.message.findMany({
+      where: { conversationId, hiddenAt: null, pinnedAt: { not: null } },
+      orderBy: [{ pinnedAt: 'desc' }, { id: 'desc' }],
+      take: 20,
+      include: { attachments: true },
+    });
+    return { items: await this.toMessageDtos(rows), nextCursor: null };
+  }
+
   // ---------- kiểm duyệt (Việc 8) ----------
 
   /** Thông tin tối thiểu của một tin để hàng đợi báo cáo hiển thị; không kiểm quyền. */
@@ -468,6 +509,7 @@ export class ChatService {
       ]),
     );
 
+    const managed = new Set(await this.classes.listManagedSectionIds(userId));
     const sectionIds = [...new Set(convs.flatMap((c) => (c.sectionId ? [c.sectionId] : [])))];
     const sections = new Map(await Promise.all(sectionIds.map(async (id) => [id, await this.classes.getSectionBrief(id)] as const)));
 
@@ -494,6 +536,7 @@ export class ChatService {
           lastMessage: last ? (await this.toMessageDtos([last]))[0] : null,
           unreadCount,
           readOnly: !!section && (section.status === 'ARCHIVED' || (c.type === 'ANNOUNCEMENT' && section.lecturerId !== userId)),
+          canPin: !!section && section.status !== 'ARCHIVED' && managed.has(section.id),
           sectionStatus: section?.status ?? null,
           createdAt: c.createdAt.toISOString(),
         };

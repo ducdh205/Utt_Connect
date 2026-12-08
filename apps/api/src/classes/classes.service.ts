@@ -41,6 +41,20 @@ export class ClassesService implements SectionRelations {
     return (await this.prisma.classSection.count({ where: { id: sectionId, lecturerId: userId } })) > 0;
   }
 
+  /** Lớp trưởng: Enrollment ACTIVE có isLeader. */
+  async isSectionLeader(userId: string, sectionId: string): Promise<boolean> {
+    return (await this.prisma.enrollment.count({ where: { userId, sectionId, status: ACTIVE, isLeader: true } })) > 0;
+  }
+
+  /** Id các lớp mà người này là giảng viên hoặc lớp trưởng (quyền ghim tin). */
+  async listManagedSectionIds(userId: string): Promise<string[]> {
+    const rows = await this.prisma.classSection.findMany({
+      where: { OR: [{ lecturerId: userId }, { enrollments: { some: { userId, status: ACTIVE, isLeader: true } } }] },
+      select: { id: true },
+    });
+    return rows.map((r) => r.id);
+  }
+
   /** Giảng viên của ít nhất một lớp thuộc môn này. */
   async isCourseLecturer(userId: string, courseId: string): Promise<boolean> {
     return (await this.prisma.classSection.count({ where: { courseId, lecturerId: userId } })) > 0;

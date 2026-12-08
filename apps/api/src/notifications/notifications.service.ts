@@ -4,11 +4,14 @@ import { CHAT_EVENTS, SOCKET_EVENTS, type ChatMessageCreatedEvent, type Notifica
 import type { Queue } from 'bullmq';
 import { ChatGateway } from '../chat/chat.gateway';
 import { ChatService } from '../chat/chat.service';
+import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
 import { paginate } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
 import type { Notification } from '../generated/prisma/client';
 import { NOTIFICATIONS_QUEUE } from '../jobs/jobs.module';
+import { UsersService } from '../users/users.service';
+import { isQuietNow } from './quiet-hours';
 
 export const PUSH_JOB = 'push';
 export interface PushJobData {
@@ -32,6 +35,8 @@ export class NotificationsService {
     private readonly prisma: PrismaService,
     private readonly gateway: ChatGateway,
     private readonly chat: ChatService,
+    private readonly users: UsersService,
+    @Inject(CLOCK) private readonly clock: Clock,
     @Inject(NOTIFICATIONS_QUEUE) private readonly queue: Queue,
   ) {}
 
@@ -52,9 +57,14 @@ export class NotificationsService {
         this.logger.warn(`Không phát được notification:new: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
+    // Giờ yên lặng: vẫn có Notification trong ứng dụng, chỉ bỏ bước đẩy Web Push.
     try {
+      const now = this.clock.now();
+      const quiet = new Set((await this.users.findByIds(ids)).filter((u) => isQuietNow(u, now)).map((u) => u.id));
+      const pushRows = rows.filter((n) => !quiet.has(n.userId));
+      if (pushRows.length === 0) return;
       await this.queue.addBulk(
-        rows.map((n) => ({
+        pushRows.map((n) => ({
           name: PUSH_JOB,
           data: { userId: n.userId, notificationId: n.id } satisfies PushJobData,
           opts: { attempts: 3, backoff: { type: 'exponential', delay: 2000 }, removeOnComplete: true, removeOnFail: 100 },

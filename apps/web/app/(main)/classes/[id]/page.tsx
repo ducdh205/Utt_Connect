@@ -5,6 +5,8 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { CLOSING_DAYS } from '@utt/shared';
 import { DocumentsPanel } from '@/components/documents/DocumentsPanel';
+import { DeadlinesTab } from '@/components/classes/DeadlinesTab';
+import { GroupsTab } from '@/components/classes/GroupsTab';
 import { AnnouncementsTab } from '@/components/classes/AnnouncementsTab';
 import { MembersTab } from '@/components/classes/MembersTab';
 import { ErrorNote } from '@/components/ui/ErrorNote';
@@ -28,6 +30,7 @@ const TABS = [
   { key: 'announcements', label: 'Thông báo' },
   { key: 'members', label: 'Thành viên' },
   { key: 'documents', label: 'Tài liệu' },
+  { key: 'groups', label: 'Nhóm' },
   { key: 'deadlines', label: 'Hạn nộp' },
 ] as const;
 type TabKey = (typeof TABS)[number]['key'];
@@ -43,6 +46,7 @@ function SectionView() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const closeRef = useRef<HTMLDialogElement>(null);
+  const [members, setMembers] = useState<{ id: string; name: string; isLeader: boolean }[]>([]);
   const { data: me } = useMe();
   const { data: conversations } = useConversations();
 
@@ -55,11 +59,16 @@ function SectionView() {
   );
   useEffect(() => {
     void load();
-  }, [load]);
+    apiFetch<{ items: { id: string; name: string; isLeader: boolean }[] }>(`/sections/${id}/members`)
+      .then((r) => setMembers(r.items))
+      .catch(() => undefined);
+  }, [load, id]);
 
   const isLecturer = !!me && !!section && me.id === section.lecturer.id;
   const canManage = !!me && !!section && (me.role === 'ADMIN' || isLecturer);
   const archived = section?.status === 'ARCHIVED';
+  const isLeader = !!me && members.some((m) => m.id === me.id && m.isLeader);
+  const memberNames = new Map(members.map((m) => [m.id, m.name]));
   const chatConv = conversations?.find((c) => c.sectionId === id && c.type === 'SECTION');
   const annConv = conversations?.find((c) => c.sectionId === id && c.type === 'ANNOUNCEMENT');
 
@@ -174,12 +183,8 @@ function SectionView() {
         {tab === 'documents' && (
           section && <DocumentsPanel courseId={section.course.id} sectionId={id} canUpload={!archived} />
         )}
-        {tab === 'deadlines' && (
-          <>
-            <h2 className="text-lg font-bold text-brand">Hạn nộp</h2>
-            <p className="text-muted">Sắp có</p>
-          </>
-        )}
+        {tab === 'groups' && <GroupsTab sectionId={id} canManage={(canManage || isLeader) && !archived} names={memberNames} />}
+        {tab === 'deadlines' && <DeadlinesTab sectionId={id} canCreate={canManage && !archived} />}
       </div>
 
       <dialog

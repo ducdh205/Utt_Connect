@@ -17,6 +17,8 @@ export interface MessageDto {
   attachments: AttachmentDto[];
   createdAt: string;
   pinnedAt: string | null;
+  /** Có khi tin là một bình chọn; lấy chi tiết bằng GET /polls/:id. */
+  pollId?: string;
 }
 
 export interface ConversationDto {
@@ -31,6 +33,8 @@ export interface ConversationDto {
   unreadCount: number;
   /** Người dùng này không gửi được ở đây: lớp ARCHIVED, hoặc kênh ANNOUNCEMENT mà họ không phải giảng viên. */
   readOnly: boolean;
+  /** Người dùng này ghim được tin ở đây (giảng viên hoặc lớp trưởng của lớp sở hữu hội thoại). */
+  canPin: boolean;
   /** Trạng thái lớp (hội thoại SECTION/ANNOUNCEMENT), null với hội thoại khác. */
   sectionStatus: 'ACTIVE' | 'CLOSING' | 'ARCHIVED' | null;
   createdAt: string;

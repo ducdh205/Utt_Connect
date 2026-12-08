@@ -107,3 +107,22 @@ export async function syncAllThreads(qc: QueryClient): Promise<void> {
   const ids = qc.getQueryCache().findAll({ queryKey: ['thread'] }).map((q) => q.queryKey[1] as string);
   await Promise.all(ids.map((id) => syncThread(qc, id).catch(() => undefined)));
 }
+
+export const pollKey = (id: string) => ['poll', id] as const;
+export const pinnedKey = (conversationId: string) => ['pinned', conversationId] as const;
+
+/** Cập nhật một phần tin đang có trong cache (ví dụ pinnedAt khi nhận message:updated). */
+export function patchInThread(qc: QueryClient, conversationId: string, messageId: string, patch: Partial<MessageDto>) {
+  qc.setQueryData<ThreadData>(threadKey(conversationId), (old) =>
+    old ? { ...old, messages: old.messages.map((m) => (m.id === messageId ? { ...m, ...patch } : m)) } : old,
+  );
+}
+
+/** Các tin đang ghim của hội thoại. */
+export function usePinned(conversationId: string) {
+  return useQuery({
+    queryKey: pinnedKey(conversationId),
+    queryFn: () => apiFetch<{ items: MessageDto[] }>(`/conversations/${conversationId}/pinned`).then((r) => r.items),
+    staleTime: 30_000,
+  });
+}

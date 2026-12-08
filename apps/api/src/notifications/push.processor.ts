@@ -5,7 +5,7 @@ import { NOTIFICATIONS_QUEUE_NAME, startWorker, workersEnabled } from '../jobs/j
 import { NotificationsService, PUSH_JOB, type PushJobData } from './notifications.service';
 import { PushService } from './push.service';
 
-/** Xử lý hàng đợi `notifications`. Việc 9 chèn `shouldPush(user, now)` (giờ yên lặng) vào đây. */
+/** Xử lý hàng đợi `notifications`. Giờ yên lặng do NotificationsService.notify (không đưa job vào) và PushService.send (job đã chờ sẵn) chặn. */
 @Injectable()
 export class PushProcessor implements OnApplicationBootstrap, OnModuleDestroy {
   private worker: Worker | null = null;

@@ -1,19 +1,19 @@
 import { expect, test } from '@playwright/test';
 import { loginDemo } from './helpers';
 
-const LABELS = ['Bảng tin', 'Tin nhắn', 'Lớp học', 'Chợ', 'Cá nhân'];
+const LABELS = ['Bảng tin', 'Tin nhắn', 'Lớp học', 'Lịch', 'Chợ', 'Cá nhân'];
 
 test.describe('khung giao diện', () => {
   test.beforeEach(async ({ page }) => {
     await loginDemo(page);
   });
 
-  test('375px: thấy thanh dưới 5 mục, không thấy SideNav, TopBar nền brand', async ({ page }) => {
+  test('375px: thấy thanh dưới 6 mục, không thấy SideNav, TopBar nền brand', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/');
     const bottom = page.getByTestId('bottom-nav');
     await expect(bottom).toBeVisible();
-    await expect(bottom.getByRole('link')).toHaveCount(5);
+    await expect(bottom.getByRole('link')).toHaveCount(6);
     for (const label of LABELS) await expect(bottom.getByRole('link', { name: label })).toBeVisible();
     await expect(page.getByTestId('side-nav')).toBeHidden();
     const bg = await page.getByTestId('topbar').evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -33,8 +33,8 @@ test.describe('khung giao diện', () => {
     await page.goto('/');
     const side = page.getByTestId('side-nav');
     await expect(side).toBeVisible();
-    // 5 mục điều hướng + liên kết Thông báo (Việc 5)
-    await expect(side.getByRole('link')).toHaveCount(6);
+    // 6 mục điều hướng + liên kết Thông báo (Việc 5)
+    await expect(side.getByRole('link')).toHaveCount(7);
     await expect(page.getByTestId('bottom-nav')).toBeHidden();
     const width = await page.locator('main').evaluate((el) => el.getBoundingClientRect().width);
     expect(width).toBeLessThanOrEqual(680);

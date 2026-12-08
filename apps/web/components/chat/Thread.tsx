@@ -2,12 +2,12 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import type { ConversationDto, MessageDto } from '@utt/shared';
-import { ArrowLeft, Info, X } from 'lucide-react';
+import { ArrowLeft, Info, Pin, X } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError } from '@/lib/api';
-import { conversationsKey, markReadOnServer, useConversation, useConversations, useMe } from '@/lib/chat';
+import { ApiError, apiFetch } from '@/lib/api';
+import { conversationsKey, markReadOnServer, useConversation, useConversations, useMe, usePinned } from '@/lib/chat';
 import { discard, getServerSnapshot, getSnapshot, retry, subscribe } from '@/lib/outbox';
 import { formatTime } from '@/lib/time';
 import { Composer } from './Composer';
@@ -21,6 +21,9 @@ export function Thread({ id }: { id: string }) {
   const [info, setInfo] = useState(false);
   const outbox = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const [replyTo, setReplyTo] = useState<MessageDto | null>(null);
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [pinsOpen, setPinsOpen] = useState(false);
+  const { data: pinned } = usePinned(id);
   const scroller = useRef<HTMLDivElement>(null);
   const stickBottom = useRef(true);
   const loadingOlder = useRef(false);
@@ -33,6 +36,15 @@ export function Thread({ id }: { id: string }) {
   const delivered = useMemo(() => new Set(messages.map((m) => m.clientId)), [messages]);
   const pending = outbox.filter((e) => e.conversationId === id && !delivered.has(e.clientId));
   const isGroup = conv ? conv.type !== 'DIRECT' : true;
+
+  async function togglePin(m: MessageDto) {
+    setPinError(null);
+    try {
+      await apiFetch(`/messages/${m.id}/pin`, { method: 'POST', body: JSON.stringify({ pinned: !m.pinnedAt }) });
+    } catch (e) {
+      setPinError(e instanceof ApiError ? e.message : 'Không ghim được tin nhắn.');
+    }
+  }
 
   // Giữ vị trí cuộn: ở cuối thì bám cuối, tải tin cũ thì giữ nguyên chỗ đang đọc.
   useLayoutEffect(() => {
@@ -96,13 +108,35 @@ export function Thread({ id }: { id: string }) {
           </div>
         )}
       </header>
+      {pinned && pinned.length > 0 && (
+        <div data-testid="pinned-bar" className="flex shrink-0 flex-col border-b border-line bg-surface px-3 text-ink">
+          <button type="button" aria-expanded={pinsOpen} onClick={() => setPinsOpen((v) => !v)} className="flex min-h-11 items-center gap-2 text-left">
+            <Pin size={18} aria-hidden className="shrink-0 text-brand" />
+            <span className="min-w-0 flex-1 truncate">
+              <span className="font-semibold text-brand">Tin đã ghim{pinned.length > 1 ? ` (${pinned.length})` : ''}: </span>
+              {pinned[0].body || '[Tệp đính kèm]'}
+            </span>
+          </button>
+          {pinsOpen && (
+            <ul className="flex flex-col gap-1 pb-2">
+              {pinned.map((m) => (
+                <li key={m.id} className="break-words">
+                  <span className="text-sm text-muted">{m.sender.name}: </span>
+                  {m.body || '[Tệp đính kèm]'}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       <div ref={scroller} onScroll={onScroll} data-testid="message-list" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3">
         {isLoading && <p className="text-muted">Đang tải...</p>}
         {error && <ErrorNote>{error instanceof ApiError ? error.message : 'Không tải được tin nhắn.'}</ErrorNote>}
+        {pinError && <ErrorNote>{pinError}</ErrorNote>}
         {data?.olderCursor && <p className="text-center text-sm text-muted">Kéo lên để xem tin cũ hơn</p>}
         {data && messages.length === 0 && pending.length === 0 && <p className="text-muted">Chưa có tin nhắn. Hãy gửi lời chào.</p>}
         {messages.map((m) => (
-          <MessageBubble key={m.id} message={m} mine={m.sender.id === me?.id} showSender={isGroup} replyTo={m.replyToId ? byId.get(m.replyToId) : undefined} onReply={setReplyTo} />
+          <MessageBubble key={m.id} message={m} mine={m.sender.id === me?.id} showSender={isGroup} replyTo={m.replyToId ? byId.get(m.replyToId) : undefined} onReply={setReplyTo} canPin={conv?.canPin} onTogglePin={togglePin} />
         ))}
         {pending.map((e) => (
           <div key={e.clientId} data-testid="pending-message" className="flex flex-col items-end">

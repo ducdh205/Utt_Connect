@@ -1,8 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
+import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
 import { PrismaService } from '../common/prisma.service';
 import { ENV, type Env } from '../config/env';
+import { UsersService } from '../users/users.service';
+import { isQuietNow } from './quiet-hours';
 
 export interface PushTarget {
   endpoint: string;
@@ -60,6 +63,8 @@ export class PushService {
     private readonly prisma: PrismaService,
     @Inject(WEB_PUSH_SENDER) private readonly sender: PushSender,
     @Inject(ENV) private readonly env: Env,
+    private readonly users: UsersService,
+    @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
   vapidPublicKey(): string {
@@ -84,8 +89,10 @@ export class PushService {
     await this.prisma.pushSubscription.deleteMany({ where: { userId, endpoint } });
   }
 
-  /** Gửi tới mọi thiết bị của người dùng; endpoint trả 404/410 thì xóa. Trả về số thiết bị gửi được. */
+  /** Gửi tới mọi thiết bị của người dùng; endpoint trả 404/410 thì xóa. Trả về số thiết bị gửi được. Đang trong giờ yên lặng thì bỏ qua (0). */
   async send(userId: string, payload: object): Promise<number> {
+    const user = await this.users.findById(userId);
+    if (user && isQuietNow(user, this.clock.now())) return 0;
     const subs = await this.prisma.pushSubscription.findMany({ where: { userId } });
     const body = JSON.stringify(payload);
     let sent = 0;

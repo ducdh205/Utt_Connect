@@ -77,8 +77,11 @@ export interface MessageHiddenEvent {
   messageId: string;
 }
 
+/** Sự kiện socket `message:updated`: tin bị ẩn, được ghim/bỏ ghim, hoặc bình chọn có phiếu mới. */
 export interface MessageUpdatedPayload {
   id: string;
   conversationId: string;
-  hidden: true;
+  hidden?: true;
+  pinnedAt?: string | null;
+  pollId?: string;
 }

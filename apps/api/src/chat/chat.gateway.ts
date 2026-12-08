@@ -159,6 +159,12 @@ export class ChatGateway implements OnGatewayInit, OnModuleDestroy {
     } satisfies MessageUpdatedPayload);
   }
 
+  /** Tin được ghim/bỏ ghim hoặc bình chọn có phiếu mới: báo cho mọi client trong phòng. */
+  @OnEvent(CHAT_EVENTS.messageUpdated)
+  onMessageUpdated(payload: MessageUpdatedPayload) {
+    this.emitToConversation(payload.conversationId, SOCKET_EVENTS.serverToClient.messageUpdated, payload);
+  }
+
   /** Hội thoại mới hoặc mới vào lại: đưa các socket đang nối của người đó vào phòng, rồi báo để client nạp lại danh sách. */
   @OnEvent(CHAT_EVENTS.memberAdded)
   onMemberAdded({ conversationId, userId }: ChatMemberAddedEvent) {
