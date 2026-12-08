@@ -75,8 +75,8 @@ export class AttachmentsService {
     if (att.postId) {
       if (!(await this.posts?.isPostVisible(att.postId))) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tệp này.');
     } else if (att.messageId) {
-      const msg = await this.prisma.message.findUnique({ where: { id: att.messageId }, select: { conversationId: true } });
-      if (!msg) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tệp này.');
+      const msg = await this.prisma.message.findUnique({ where: { id: att.messageId }, select: { conversationId: true, hiddenAt: true } });
+      if (!msg || msg.hiddenAt) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tệp này.');
       await this.chat.assertMember(userId, msg.conversationId);
     } else if (att.uploaderId !== userId) {
       throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền xem tệp này.');

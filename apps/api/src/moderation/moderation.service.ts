@@ -53,6 +53,7 @@ const reportSchema = z.object({
     .min(1, 'Hãy nhập lý do báo cáo.')
     .max(REPORT_REASON_MAX, `Lý do báo cáo tối đa ${REPORT_REASON_MAX} ký tự.`),
 });
+export const RESTRICT_DURATION_HOURS = [1, 24, 72, 168, 720] as const;
 const restrictSchema = z.object({
   feature: z.enum(RESTRICTION_FEATURES, { error: 'Tính năng bị hạn chế không hợp lệ.' }),
   until: z.coerce.date({ error: 'Thời điểm hết hạn không hợp lệ.' }),
@@ -140,6 +141,16 @@ export class ModerationService {
     });
   }
 
+  /** `durationHours` (1, 24, 72, 168, 720) tính từ giờ máy chủ; không có thì dùng `until` tuyệt đối (được kiểm ở restrict). */
+  untilFrom(input: { until?: unknown; durationHours?: unknown }): unknown {
+    if (input.durationHours === undefined || input.durationHours === null) return input.until;
+    const h = Number(input.durationHours);
+    if (!(RESTRICT_DURATION_HOURS as readonly number[]).includes(h)) {
+      throw new AppError(422, 'VALIDATION', 'Thời hạn hạn chế không hợp lệ.');
+    }
+    return new Date(this.clock.now().getTime() + h * 3_600_000);
+  }
+
   // ---------- báo cáo ----------
 
   async report(reporterId: string, targetType: ReportTargetType, targetId: string, reason: string): Promise<ReportDto> {
@@ -194,15 +205,22 @@ export class ModerationService {
     const report = await this.requireOpen(reportId);
     const target = this.targets.get(report.targetType);
     if (!target?.hide) throw new AppError(409, 'CONFLICT', 'Loại nội dung này không ẩn được, hãy dùng Hạn chế.');
-    const done = await target.hide(actorId, report.targetId);
-    await this.safety.audit(actorId, done.action, done.targetType, report.targetId, { reportId });
-    return this.close(actorId, report, 'RESOLVED', 'hide', note);
+    // Chiếm báo cáo trước (OPEN -> RESOLVED có điều kiện): moderator thứ hai nhận 409, không lặp tác dụng phụ.
+    await this.claim(actorId, report, 'RESOLVED', note);
+    try {
+      const done = await target.hide(actorId, report.targetId);
+      await this.safety.audit(actorId, done.action, done.targetType, report.targetId, { reportId });
+    } catch (e) {
+      await this.prisma.report.updateMany({ where: { id: report.id, status: 'RESOLVED', resolverId: actorId }, data: { status: 'OPEN', resolverId: null, resolvedAt: null, note: null } });
+      throw e;
+    }
+    return this.finish(actorId, report, 'RESOLVED', 'hide', note);
   }
 
   /** Hạn chế tác giả của nội dung bị báo cáo (hoặc chính người bị báo cáo với loại USER). */
-  async restrictAuthor(actorId: string, reportId: string, input: { feature?: unknown; until?: unknown }, note?: string): Promise<ReportDto> {
+  async restrictAuthor(actorId: string, reportId: string, input: { feature?: unknown; until?: unknown; durationHours?: unknown }, note?: string): Promise<ReportDto> {
     const report = await this.requireOpen(reportId);
-    const data = parse(restrictSchema, input);
+    const data = parse(restrictSchema, { feature: input.feature, until: this.untilFrom(input) });
     const preview = await this.targets.get(report.targetType)?.preview(report.targetId);
     if (!preview?.authorId) throw new AppError(409, 'CONFLICT', 'Không xác định được người cần hạn chế.');
     await this.restrict(actorId, preview.authorId, data.feature, data.until);
@@ -253,10 +271,23 @@ export class ModerationService {
     return r;
   }
 
-  private async close(actorId: string, report: Report, status: 'RESOLVED' | 'DISMISSED', action: string, note?: string): Promise<ReportDto> {
-    const data = { status, resolverId: actorId, resolvedAt: this.clock.now(), note: note?.trim().slice(0, REPORT_REASON_MAX) || null };
-    const claimed = await this.prisma.report.updateMany({ where: { id: report.id, status: 'OPEN' }, data });
+  private resolution(actorId: string, status: 'RESOLVED' | 'DISMISSED', note?: string) {
+    return { status, resolverId: actorId, resolvedAt: this.clock.now(), note: note?.trim().slice(0, REPORT_REASON_MAX) || null };
+  }
+
+  private async claim(actorId: string, report: Report, status: 'RESOLVED' | 'DISMISSED', note?: string): Promise<void> {
+    const claimed = await this.prisma.report.updateMany({ where: { id: report.id, status: 'OPEN' }, data: this.resolution(actorId, status, note) });
     if (claimed.count === 0) throw new AppError(409, 'CONFLICT', 'Báo cáo này đã được xử lý.');
+  }
+
+  private async close(actorId: string, report: Report, status: 'RESOLVED' | 'DISMISSED', action: string, note?: string): Promise<ReportDto> {
+    await this.claim(actorId, report, status, note);
+    return this.finish(actorId, report, status, action, note);
+  }
+
+  /** Sau khi đã chiếm báo cáo: đóng các báo cáo mở khác về cùng nội dung, ghi nhật ký, trả DTO. */
+  private async finish(actorId: string, report: Report, status: 'RESOLVED' | 'DISMISSED', action: string, note?: string): Promise<ReportDto> {
+    const data = this.resolution(actorId, status, note);
     // Các báo cáo mở khác về cùng nội dung được đóng cùng lúc: người điều hành không phải xử lý lại.
     const others =
       status === 'RESOLVED'

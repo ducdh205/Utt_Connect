@@ -19,8 +19,9 @@ const TARGET_LABELS: Record<ReportTargetType, string> = {
 const DURATIONS = [
   { label: '1 giờ', hours: 1 },
   { label: '1 ngày', hours: 24 },
-  { label: '7 ngày', hours: 24 * 7 },
-  { label: '30 ngày', hours: 24 * 30 },
+  { label: '3 ngày', hours: 72 },
+  { label: '7 ngày', hours: 168 },
+  { label: '30 ngày', hours: 720 },
 ];
 const queueKey = ['mod-reports'] as const;
 const button = 'min-h-11 rounded-lg px-4 font-bold disabled:opacity-50';
@@ -111,7 +112,11 @@ function ReportItem({ report }: { report: ReportDto }) {
                 <span className="text-sm text-muted">
                   {m.sender.name}, {formatTime(m.createdAt)}
                 </span>
-                <span className="block break-words whitespace-pre-wrap">{m.body || '[Tệp đính kèm]'}</span>
+                <span className="block break-words whitespace-pre-wrap">{m.body}</span>
+                {/* Điều hành viên không phải thành viên nên không tải được tệp: chỉ hiện tên, không có liên kết. */}
+                {m.attachments.map((a) => (
+                  <span key={a.id} className="block text-sm text-muted">[Tệp đính kèm: {a.name}]</span>
+                ))}
               </li>
             ))}
           </ol>
@@ -126,7 +131,7 @@ function ReportItem({ report }: { report: ReportDto }) {
           className="flex flex-col gap-2 rounded-lg border border-line p-3"
           onSubmit={(e) => {
             e.preventDefault();
-            void act('restrict', { feature, until: new Date(Date.now() + hours * 3_600_000).toISOString() });
+            void act('restrict', { feature, durationHours: hours });
           }}
         >
           <label className="flex flex-col gap-1">

@@ -30,7 +30,7 @@ export class AuthGuard implements CanActivate {
       throw new AppError(403, 'FORBIDDEN', 'Tài khoản của bạn đang chờ quản trị viên duyệt.');
     }
     req.user = user;
-    await this.safety.recordActivity(user.id);
+    void this.safety.recordActivity(user.id); // chỉ thống kê, không chặn yêu cầu (recordActivity tự nuốt lỗi)
     return true;
   }
 }

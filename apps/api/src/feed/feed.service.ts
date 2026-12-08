@@ -14,6 +14,7 @@ import {
 import { z } from 'zod';
 import { AttachmentsService } from '../chat/attachments.service';
 import type { PostAccess } from '../chat/post-access';
+import { AUDIT, type AuditPort } from '../common/audit';
 import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
 import { paginate } from '../common/pagination';
@@ -104,6 +105,7 @@ export class FeedService implements PostAccess, OnModuleInit {
     private readonly users: UsersService,
     private readonly attachments: AttachmentsService,
     private readonly safety: SafetyService,
+    @Inject(AUDIT) private readonly audit: AuditPort,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -244,13 +246,15 @@ export class FeedService implements PostAccess, OnModuleInit {
   async deletePost(actorId: string, postId: string): Promise<void> {
     const post = await this.prisma.post.findFirst({ where: { id: postId, hiddenAt: null }, select: { authorId: true } });
     if (!post) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy bài viết này.');
-    if (post.authorId !== actorId) {
+    const byStaff = post.authorId !== actorId;
+    if (byStaff) {
       const actor = await this.users.findById(actorId);
       if (!actor || (actor.role !== 'MODERATOR' && actor.role !== 'ADMIN')) {
         throw new AppError(403, 'FORBIDDEN', 'Bạn chỉ xóa được bài viết của mình.');
       }
     }
     await this.setHidden(postId);
+    if (byStaff) await this.audit.audit(actorId, 'post.hide', 'Post', postId, { via: 'delete' });
   }
 
   private async setHidden(postId: string): Promise<void> {

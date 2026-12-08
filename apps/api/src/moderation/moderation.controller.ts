@@ -69,7 +69,7 @@ export class ModerationController {
   @Post('reports/:id/restrict')
   @HttpCode(200)
   restrictAuthor(@CurrentUser() user: SessionUser, @Param('id', REPORT_ID) id: string, @Body() body: Json) {
-    return this.moderation.restrictAuthor(user.id, id, { feature: body?.feature, until: body?.until }, noteOf(body));
+    return this.moderation.restrictAuthor(user.id, id, { feature: body?.feature, until: body?.until, durationHours: body?.durationHours }, noteOf(body));
   }
 
   @Post('reports/:id/dismiss')
@@ -80,7 +80,7 @@ export class ModerationController {
 
   @Post('restrictions')
   async restrict(@CurrentUser() user: SessionUser, @Body() body: Json) {
-    await this.moderation.restrict(user.id, str(body?.userId), body?.feature as never, body?.until as never);
+    await this.moderation.restrict(user.id, str(body?.userId), body?.feature as never, this.moderation.untilFrom({ until: body?.until, durationHours: body?.durationHours }) as never);
     return { ok: true };
   }
 }

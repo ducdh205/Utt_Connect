@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   CHAT_EVENTS,
@@ -14,6 +14,7 @@ import {
 } from '@utt/shared';
 import { z } from 'zod';
 import { ClassesService } from '../classes/classes.service';
+import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
 import { paginate } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
@@ -67,6 +68,7 @@ export class ChatService {
     private readonly events: EventEmitter2,
     private readonly classes: ClassesService,
     private readonly safety: SafetyService,
+    @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
   /** Thành viên hiện tại (chưa leftAt) mới được đọc và gửi. Không phải thành viên (hoặc hội thoại không có) → 403. */
@@ -362,7 +364,7 @@ export class ChatService {
   async hideMessage(messageId: string): Promise<boolean> {
     const m = await this.prisma.message.findUnique({ where: { id: messageId }, select: { conversationId: true } });
     if (!m) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin nhắn.');
-    const r = await this.prisma.message.updateMany({ where: { id: messageId, hiddenAt: null }, data: { hiddenAt: new Date() } });
+    const r = await this.prisma.message.updateMany({ where: { id: messageId, hiddenAt: null }, data: { hiddenAt: this.clock.now() } });
     if (r.count === 0) return false;
     this.events.emit(CHAT_EVENTS.messageHidden, { conversationId: m.conversationId, messageId } satisfies MessageHiddenEvent);
     return true;

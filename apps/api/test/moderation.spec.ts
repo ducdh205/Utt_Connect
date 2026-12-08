@@ -427,4 +427,50 @@ describe('moderation: báo cáo, chặn, hạn chế, quản trị', () => {
       s2.close();
     }
   });
+
+  it('MODERATOR xóa bài qua DELETE /api/posts/:id → AuditLog post.hide; tác giả tự xóa thì không', async () => {
+    const w = await world();
+    const p1 = await ctx.prisma.post.create({ data: { authorId: w.sv1.id, topic: 'STUDY', body: 'a' } });
+    const p2 = await ctx.prisma.post.create({ data: { authorId: w.sv1.id, topic: 'STUDY', body: 'b' } });
+    const mod = await loginAs(ctx, 'mod@demo.test');
+    expect((await mod.delete(`/api/posts/${p1.id}`)).status).toBe(200);
+    expect(await audits('post.hide')).toEqual([expect.objectContaining({ actorId: w.mod.id, targetId: p1.id })]);
+    expect((await (await loginAs(ctx, 'sv1@demo.test')).delete(`/api/posts/${p2.id}`)).status).toBe(200);
+    expect(await audits('post.hide')).toHaveLength(1);
+  });
+
+  it('tệp đính kèm của tin bị ẩn → 404 cho cả thành viên và người gửi', async () => {
+    const w = await world();
+    const m = await send(w.sv1.id, w.group.id, 'có tệp');
+    const att = await ctx.prisma.attachment.create({ data: { messageId: m.id, uploaderId: w.sv1.id, storageKey: 'k', name: 'a.pdf', mime: 'application/pdf', size: 3 } });
+    const member = await loginAs(ctx, 'sv2@demo.test');
+    const sender = await loginAs(ctx, 'sv1@demo.test');
+    expect((await member.get(`/api/attachments/${att.id}/url`)).status).toBe(200);
+    await chat.hideMessage(m.id);
+    expect((await member.get(`/api/attachments/${att.id}/content`)).status).toBe(404);
+    expect((await sender.get(`/api/attachments/${att.id}/content`)).status).toBe(404);
+    expect((await member.get(`/api/attachments/${att.id}/url`)).status).toBe(404);
+  });
+
+  it('hạn chế theo durationHours tính từ giờ máy chủ; until tuyệt đối vẫn dùng được; thời hạn lạ → 422', async () => {
+    const w = await world();
+    const mod = await loginAs(ctx, 'mod@demo.test');
+    expect((await mod.post('/api/moderation/restrictions').send({ userId: w.sv1.id, feature: 'CHAT', durationHours: 5 })).status).toBe(422);
+    expect((await mod.post('/api/moderation/restrictions').send({ userId: w.sv1.id, feature: 'CHAT', durationHours: 72 })).status).toBe(201);
+    const r = await ctx.prisma.restriction.findFirstOrThrow({ where: { userId: w.sv1.id } });
+    expect(r.until.toISOString()).toBe(new Date(ctx.clock.now().getTime() + 72 * 3_600_000).toISOString());
+    const until = new Date(ctx.clock.now().getTime() + 3_600_000).toISOString();
+    expect((await mod.post('/api/moderation/restrictions').send({ userId: w.sv1.id, feature: 'POST', until })).status).toBe(201);
+    expect((await mod.post('/api/moderation/restrictions').send({ userId: w.sv1.id, feature: 'POST' })).status).toBe(422);
+  });
+
+  it('hai điều hành viên cùng ẩn một báo cáo: một thắng, một 409, chỉ một AuditLog post.hide', async () => {
+    const w = await world();
+    const post = await ctx.prisma.post.create({ data: { authorId: w.sv1.id, topic: 'STUDY', body: 'p' } });
+    const rep = (await (await loginAs(ctx, 'sv2@demo.test')).post('/api/reports').send({ targetType: 'POST', targetId: post.id, reason: 'x' })).body;
+    const [a, b] = [await loginAs(ctx, 'mod@demo.test'), await loginAs(ctx, 'admin@demo.test')];
+    const res = await Promise.all([a, b].map((ag) => ag.post(`/api/moderation/reports/${rep.id}/hide`).send({})));
+    expect(res.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(await audits('post.hide')).toHaveLength(1);
+  });
 });
