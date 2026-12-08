@@ -11,3 +11,7 @@ export function formatShort(iso: string): string {
   const d = new Date(iso);
   return ymd.format(d) === ymd.format(new Date()) ? hm.format(d) : dm.format(d);
 }
+
+const dmy = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: TZ });
+/** Ngày dd/MM/yyyy theo giờ Việt Nam. */
+export const formatDate = (iso: string | number | Date) => dmy.format(new Date(iso));

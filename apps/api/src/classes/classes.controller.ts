@@ -113,3 +113,13 @@ export class SectionsController {
     return { ok: true };
   }
 }
+
+@Controller('courses')
+export class CoursesController {
+  constructor(private readonly classes: ClassesService) {}
+
+  @Get(':id')
+  detail(@Param('id', UUID) id: string) {
+    return this.classes.getCourse(id);
+  }
+}

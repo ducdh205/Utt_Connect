@@ -36,6 +36,23 @@ export class ClassesService implements SectionRelations {
     return (await this.prisma.classSection.count({ where: { id: sectionId, lecturerId: userId } })) > 0;
   }
 
+  /** Giảng viên của ít nhất một lớp thuộc môn này. */
+  async isCourseLecturer(userId: string, courseId: string): Promise<boolean> {
+    return (await this.prisma.classSection.count({ where: { courseId, lecturerId: userId } })) > 0;
+  }
+
+  /** Mã môn của lớp; null nếu không có lớp. */
+  async courseIdOfSection(sectionId: string): Promise<string | null> {
+    return (await this.prisma.classSection.findUnique({ where: { id: sectionId }, select: { courseId: true } }))?.courseId ?? null;
+  }
+
+  /** Môn học (id, code, name). 404 nếu không có. */
+  async getCourse(courseId: string): Promise<{ id: string; code: string; name: string }> {
+    const c = await this.prisma.course.findUnique({ where: { id: courseId }, select: { id: true, code: true, name: true } });
+    if (!c) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy môn học này.');
+    return c;
+  }
+
   /** Thông tin tóm tắt của lớp (dùng đặt tên hội thoại). 404 nếu không có. */
   async getSectionBrief(sectionId: string) {
     const s = await this.prisma.classSection.findUnique({

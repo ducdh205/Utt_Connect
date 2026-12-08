@@ -20,3 +20,14 @@ export const CHAT_EVENTS = {
 export const LIFECYCLE_EVENTS = {
   sectionArchived: 'section.archived',
 } as const;
+
+/** Sự kiện nội bộ về kho tài liệu (Việc 12 điểm uy tín, Việc 13 chỉ mục AI). */
+export const DOCUMENT_EVENTS = {
+  uploaded: 'document.uploaded',
+  removed: 'document.removed',
+  rated: 'document.rated',
+} as const;
+
+export interface DocumentEvent {
+  documentId: string;
+}

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { CLOSING_DAYS } from '@utt/shared';
+import { DocumentsPanel } from '@/components/documents/DocumentsPanel';
 import { AnnouncementsTab } from '@/components/classes/AnnouncementsTab';
 import { MembersTab } from '@/components/classes/MembersTab';
 import { ErrorNote } from '@/components/ui/ErrorNote';
@@ -17,7 +18,7 @@ interface SectionDetail {
   code: string;
   status: Status;
   closingAt: string | null;
-  course: { code: string; name: string };
+  course: { id: string; code: string; name: string };
   semester: { name: string };
   lecturer: { id: string; name: string };
 }
@@ -87,7 +88,9 @@ function SectionView() {
       {error && <ErrorNote>{error}</ErrorNote>}
       {section && (
         <header className="rounded-lg border border-line bg-surface p-4">
-          <p className="text-sm text-muted">{section.course.code}</p>
+          <Link href={`/courses/${section.course.id}`} data-testid="course-link" className="flex min-h-11 items-center text-sm font-semibold text-brand underline">
+            {section.course.code} · Trang môn học
+          </Link>
           <h1 className="text-2xl font-bold text-brand">{section.course.name}</h1>
           <p>Lớp {section.code}</p>
           <p className="text-muted">Giảng viên: {section.lecturer.name}</p>
@@ -169,10 +172,7 @@ function SectionView() {
           ))}
         {tab === 'members' && <MembersTab sectionId={id} canManage={canManage && !archived} />}
         {tab === 'documents' && (
-          <>
-            <h2 className="text-lg font-bold text-brand">Tài liệu</h2>
-            <p className="text-muted">Sắp có</p>
-          </>
+          section && <DocumentsPanel courseId={section.course.id} sectionId={id} canUpload={!archived} canManage={canManage} />
         )}
         {tab === 'deadlines' && (
           <>

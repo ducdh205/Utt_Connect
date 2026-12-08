@@ -4,14 +4,14 @@ import { UsersModule } from '../users/users.module';
 import { ClassesService } from './classes.service';
 import { LifecycleProcessor } from './lifecycle.processor';
 import { LifecycleService } from './lifecycle.service';
-import { RostersController, SectionsController } from './classes.controller';
+import { CoursesController, RostersController, SectionsController } from './classes.controller';
 import { RosterService } from './roster.service';
 
 /** Toàn cục để UsersService (module users) nhận được SECTION_RELATIONS mà không phải import ngược. */
 @Global()
 @Module({
   imports: [UsersModule],
-  controllers: [RostersController, SectionsController],
+  controllers: [RostersController, SectionsController, CoursesController],
   providers: [ClassesService, RosterService, LifecycleService, LifecycleProcessor, { provide: SECTION_RELATIONS, useExisting: ClassesService }],
   exports: [ClassesService, RosterService, LifecycleService, SECTION_RELATIONS],
 })

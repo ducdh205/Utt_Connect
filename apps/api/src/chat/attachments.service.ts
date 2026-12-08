@@ -7,7 +7,7 @@ import type { UploadedFileInfo } from '../common/file-upload';
 import { PrismaService } from '../common/prisma.service';
 import { StorageService } from '../common/storage.service';
 import { ChatService } from './chat.service';
-import { INLINE_MIMES, contentDisposition, sniffMime } from './mime';
+import { INLINE_MIMES, contentDisposition, sniffMime } from '../common/mime';
 
 export interface AttachmentContent {
   stream: Readable;

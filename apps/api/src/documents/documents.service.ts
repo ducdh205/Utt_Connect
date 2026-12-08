@@ -1,0 +1,206 @@
+import { Injectable } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { DOCUMENT_EVENTS, type DocumentDto, type DocumentEvent } from '@utt/shared';
+import { randomUUID } from 'node:crypto';
+import type { Readable } from 'node:stream';
+import { ClassesService } from '../classes/classes.service';
+import { AppError } from '../common/errors';
+import type { UploadedFileInfo } from '../common/file-upload';
+import { contentDisposition } from '../common/mime';
+import { PrismaService } from '../common/prisma.service';
+import { StorageService } from '../common/storage.service';
+import type { Document, Visibility } from '../generated/prisma/client';
+import { UsersService } from '../users/users.service';
+import { DOCUMENT_EXT, INLINE_DOCUMENT_MIMES, sniffDocumentMime } from './doc-mime';
+
+export interface UploadDocumentInput {
+  courseId: string;
+  sectionId?: string | null;
+  title: string;
+  visibility: Visibility;
+}
+
+export interface DocumentContent {
+  stream: Readable;
+  mime: string;
+  size: number;
+  disposition: string;
+}
+
+const NOT_FOUND = () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy tài liệu này.');
+const FORBIDDEN_READ = () => new AppError(403, 'FORBIDDEN', 'Bạn không có quyền xem tài liệu này.');
+const isStaff = (role: string) => role === 'ADMIN' || role === 'MODERATOR';
+
+@Injectable()
+export class DocumentsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+    private readonly classes: ClassesService,
+    private readonly users: UsersService,
+    private readonly events: EventEmitter2,
+  ) {}
+
+  private emit(name: string, documentId: string) {
+    this.events.emit(name, { documentId } satisfies DocumentEvent);
+  }
+
+  private async roleOf(userId: string): Promise<string | null> {
+    return (await this.users.findById(userId))?.role ?? null;
+  }
+
+  private async canRead(userId: string, role: string, doc: Pick<Document, 'visibility' | 'sectionId' | 'removedAt'>): Promise<boolean> {
+    if (doc.removedAt) return false;
+    if (doc.visibility === 'COURSE') return true;
+    if (isStaff(role)) return true;
+    if (!doc.sectionId) return false;
+    return (await this.classes.isSectionMember(userId, doc.sectionId)) || (await this.classes.isSectionLecturer(userId, doc.sectionId));
+  }
+
+  async canReadDocument(userId: string, documentId: string): Promise<boolean> {
+    const doc = await this.prisma.document.findUnique({ where: { id: documentId } });
+    const role = await this.roleOf(userId);
+    if (!doc || !role) return false;
+    return this.canRead(userId, role, doc);
+  }
+
+  /** Tài liệu chưa gỡ, không thì 404; người không đọc được thì 403. */
+  private async readable(userId: string, documentId: string): Promise<Document> {
+    const doc = await this.prisma.document.findUnique({ where: { id: documentId } });
+    if (!doc || doc.removedAt) throw NOT_FOUND();
+    const role = await this.roleOf(userId);
+    if (!role || !(await this.canRead(userId, role, doc))) throw FORBIDDEN_READ();
+    return doc;
+  }
+
+  async uploadDocument(userId: string, input: UploadDocumentInput, file: Pick<UploadedFileInfo, 'buffer' | 'originalname'> | undefined): Promise<Document> {
+    const title = (input.title ?? '').normalize('NFC').trim();
+    if (!title) throw new AppError(422, 'VALIDATION', 'Hãy nhập tiêu đề tài liệu.');
+    if (title.length > 200) throw new AppError(422, 'VALIDATION', 'Tiêu đề tối đa 200 ký tự.');
+    if (input.visibility !== 'SECTION' && input.visibility !== 'COURSE') throw new AppError(422, 'VALIDATION', 'Phạm vi chia sẻ không hợp lệ.');
+    if (!file || file.buffer.length === 0) throw new AppError(422, 'VALIDATION', 'Chưa chọn tệp để tải lên.');
+    const sectionId = input.sectionId || null;
+    if (!sectionId && input.visibility === 'SECTION') throw new AppError(422, 'VALIDATION', 'Tài liệu của lớp cần chọn lớp.');
+
+    const role = await this.roleOf(userId);
+    if (!role) throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền tải tài liệu lên.');
+    if (sectionId) {
+      if ((await this.classes.courseIdOfSection(sectionId)) !== input.courseId) {
+        throw new AppError(422, 'VALIDATION', 'Lớp không thuộc môn học này.');
+      }
+      const ok = (await this.classes.isSectionMember(userId, sectionId)) || (await this.classes.isSectionLecturer(userId, sectionId)) || isStaff(role);
+      if (!ok) throw new AppError(403, 'FORBIDDEN', 'Bạn không thuộc lớp học phần này.');
+    } else {
+      await this.classes.getCourse(input.courseId);
+      if (!isStaff(role) && !(await this.classes.isCourseLecturer(userId, input.courseId))) {
+        throw new AppError(403, 'FORBIDDEN', 'Chỉ giảng viên của môn mới tải tài liệu lên cả môn.');
+      }
+    }
+
+    const mime = await sniffDocumentMime(file.buffer);
+    if (!mime) throw new AppError(422, 'VALIDATION', 'Loại tệp không được hỗ trợ');
+
+    const storageKey = `documents/${randomUUID()}`;
+    await this.storage.put(storageKey, file.buffer, mime);
+    const doc = await this.prisma.document.create({
+      data: { courseId: input.courseId, sectionId, uploaderId: userId, title, storageKey, mime, size: file.buffer.length, visibility: input.visibility },
+    });
+    this.emit(DOCUMENT_EVENTS.uploaded, doc.id);
+    return doc;
+  }
+
+  /**
+   * Tài liệu của môn mà người dùng đọc được: mọi tài liệu COURSE cộng tài liệu SECTION của lớp họ thuộc.
+   * Có `sectionId` thì chỉ lấy tài liệu của lớp đó và tài liệu COURSE.
+   */
+  async listForCourse(userId: string, courseId: string, sectionId?: string): Promise<{ items: DocumentDto[]; nextCursor: null }> {
+    await this.classes.getCourse(courseId);
+    const role = (await this.roleOf(userId)) ?? 'STUDENT';
+    const rows = await this.prisma.document.findMany({
+      where: { courseId, removedAt: null, ...(sectionId ? { OR: [{ visibility: 'COURSE' }, { sectionId }] } : {}) },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      include: { uploader: { select: { id: true, name: true } }, ratings: { select: { userId: true, stars: true } } },
+    });
+    const allowed = new Map<string, boolean>();
+    const items: DocumentDto[] = [];
+    for (const d of rows) {
+      if (d.visibility === 'SECTION') {
+        const key = d.sectionId ?? '';
+        if (!allowed.has(key)) allowed.set(key, await this.canRead(userId, role, d));
+        if (!allowed.get(key)) continue;
+      }
+      const stars = d.ratings.map((r) => r.stars);
+      items.push({
+        id: d.id,
+        title: d.title,
+        mime: d.mime,
+        size: d.size,
+        visibility: d.visibility,
+        sectionId: d.sectionId,
+        courseId: d.courseId,
+        uploader: d.uploader,
+        createdAt: d.createdAt.toISOString(),
+        avgStars: stars.length ? Math.round((stars.reduce((a, b) => a + b, 0) / stars.length) * 10) / 10 : null,
+        ratingCount: stars.length,
+        myStars: d.ratings.find((r) => r.userId === userId)?.stars ?? null,
+      });
+    }
+    return { items, nextCursor: null };
+  }
+
+  async urlFor(userId: string, documentId: string): Promise<{ url: string }> {
+    const doc = await this.readable(userId, documentId);
+    return { url: `/api/documents/${doc.id}/content` };
+  }
+
+  async open(userId: string, documentId: string): Promise<DocumentContent> {
+    const doc = await this.readable(userId, documentId);
+    const ext = DOCUMENT_EXT[doc.mime];
+    const name = ext && !doc.title.toLowerCase().endsWith(`.${ext}`) ? `${doc.title}.${ext}` : doc.title;
+    return {
+      stream: await this.storage.getStream(doc.storageKey),
+      mime: doc.mime,
+      size: doc.size,
+      disposition: contentDisposition(INLINE_DOCUMENT_MIMES.has(doc.mime) ? 'inline' : 'attachment', name),
+    };
+  }
+
+  /** Người đọc được tài liệu mới đánh giá; mỗi người một đánh giá, lần sau ghi đè. */
+  async rate(userId: string, documentId: string, stars: number): Promise<{ avgStars: number; ratingCount: number }> {
+    if (!Number.isInteger(stars) || stars < 1 || stars > 5) throw new AppError(422, 'VALIDATION', 'Số sao phải là số nguyên từ 1 đến 5.');
+    await this.readable(userId, documentId);
+    await this.prisma.documentRating.upsert({
+      where: { documentId_userId: { documentId, userId } },
+      create: { documentId, userId, stars },
+      update: { stars },
+    });
+    const agg = await this.prisma.documentRating.aggregate({ where: { documentId }, _avg: { stars: true }, _count: true });
+    this.emit(DOCUMENT_EVENTS.rated, documentId);
+    return { avgStars: Math.round((agg._avg.stars ?? stars) * 10) / 10, ratingCount: agg._count };
+  }
+
+  /** Giảng viên của lớp chứa tài liệu (hoặc của môn nếu tài liệu không gắn lớp). */
+  private async isOwnerLecturer(userId: string, doc: Document): Promise<boolean> {
+    return doc.sectionId ? this.classes.isSectionLecturer(userId, doc.sectionId) : this.classes.isCourseLecturer(userId, doc.courseId);
+  }
+
+  async setVisibility(actorId: string, documentId: string, visibility: Visibility): Promise<Document> {
+    if (visibility !== 'SECTION' && visibility !== 'COURSE') throw new AppError(422, 'VALIDATION', 'Phạm vi chia sẻ không hợp lệ.');
+    const doc = await this.prisma.document.findUnique({ where: { id: documentId } });
+    if (!doc || doc.removedAt) throw NOT_FOUND();
+    if (visibility === 'SECTION' && !doc.sectionId) throw new AppError(422, 'VALIDATION', 'Tài liệu không gắn với lớp nào nên không thể giới hạn trong lớp.');
+    if (!(await this.isOwnerLecturer(actorId, doc))) throw new AppError(403, 'FORBIDDEN', 'Chỉ giảng viên của lớp mới đổi được phạm vi chia sẻ.');
+    return this.prisma.document.update({ where: { id: documentId }, data: { visibility } });
+  }
+
+  /** Người tải, giảng viên của một lớp thuộc môn, MODERATOR hoặc ADMIN. Gỡ mềm: đặt removedAt. */
+  async removeDocument(actorId: string, documentId: string): Promise<void> {
+    const doc = await this.prisma.document.findUnique({ where: { id: documentId } });
+    if (!doc || doc.removedAt) throw NOT_FOUND();
+    const role = await this.roleOf(actorId);
+    const ok = doc.uploaderId === actorId || (role !== null && isStaff(role)) || (await this.classes.isCourseLecturer(actorId, doc.courseId));
+    if (!ok) throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền gỡ tài liệu này.');
+    await this.prisma.document.update({ where: { id: documentId }, data: { removedAt: new Date() } });
+    this.emit(DOCUMENT_EVENTS.removed, documentId);
+  }
+}

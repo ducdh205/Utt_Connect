@@ -62,3 +62,29 @@ test('chụp notifications và class-announcements', async ({ page }) => {
   await page.waitForLoadState('networkidle');
   await page.screenshot({ path: join(DIR, 'class-announcements.png'), fullPage: true });
 });
+
+test('chụp course-documents và class-documents', async ({ page }) => {
+  mkdirSync(DIR, { recursive: true });
+  await loginDemo(page, 'sv1@demo.test');
+  const { items } = (await (await page.request.get('/api/sections')).json()) as { items: { id: string; course: { id: string } }[] };
+  const title = 'Đề cương ôn tập (mẫu)';
+  const existing = (await (await page.request.get(`/api/courses/${items[0].course.id}/documents`)).json()) as { items: { title: string }[] };
+  if (!existing.items.some((d) => d.title === title)) {
+    const up = await page.request.post('/api/documents', {
+      multipart: {
+        file: { name: 'de-cuong.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n') },
+        title,
+        courseId: items[0].course.id,
+        sectionId: items[0].id,
+        visibility: 'COURSE',
+      },
+    });
+    if (!up.ok()) throw new Error(`Tải tài liệu mẫu thất bại: ${up.status()}`);
+  }
+  await page.goto(`/courses/${items[0].course.id}`);
+  await expect(page.getByTestId('document-item').first()).toBeVisible();
+  await page.screenshot({ path: join(DIR, 'course-documents.png'), fullPage: true });
+  await page.goto(`/classes/${items[0].id}?tab=documents`);
+  await expect(page.getByTestId('document-item').first()).toBeVisible();
+  await page.screenshot({ path: join(DIR, 'class-documents.png'), fullPage: true });
+});
