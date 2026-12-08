@@ -1,0 +1,33 @@
+import { expect, test } from '@playwright/test';
+
+const LABELS = ['Bảng tin', 'Tin nhắn', 'Lớp học', 'Chợ', 'Cá nhân'];
+
+test.describe('khung giao diện', () => {
+  test('375px: thấy thanh dưới 5 mục, không thấy SideNav, TopBar nền brand', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/');
+    const bottom = page.getByTestId('bottom-nav');
+    await expect(bottom).toBeVisible();
+    await expect(bottom.getByRole('link')).toHaveCount(5);
+    for (const label of LABELS) await expect(bottom.getByRole('link', { name: label })).toBeVisible();
+    await expect(page.getByTestId('side-nav')).toBeHidden();
+    const bg = await page.getByTestId('topbar').evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(bg).toBe('rgb(38, 34, 98)');
+    const fg = await page.getByTestId('topbar').evaluate((el) => getComputedStyle(el).color);
+    expect(fg).toBe('rgb(255, 255, 255)');
+    const topbarHeight = await page.getByTestId('topbar').evaluate((el) => el.getBoundingClientRect().height);
+    expect(topbarHeight).toBe(56);
+    await expect(bottom.getByRole('link', { name: 'Bảng tin' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('1280px: thấy SideNav, không thấy thanh dưới, nội dung tối đa 680px', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    const side = page.getByTestId('side-nav');
+    await expect(side).toBeVisible();
+    await expect(side.getByRole('link')).toHaveCount(5);
+    await expect(page.getByTestId('bottom-nav')).toBeHidden();
+    const width = await page.locator('main').evaluate((el) => el.getBoundingClientRect().width);
+    expect(width).toBeLessThanOrEqual(680);
+  });
+});

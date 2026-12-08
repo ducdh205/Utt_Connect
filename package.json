@@ -1,0 +1,26 @@
+{
+  "name": "utt-connect",
+  "private": true,
+  "version": "0.1.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "e2e"
+  ],
+  "scripts": {
+    "build:shared": "npm run build -w packages/shared",
+    "dev": "npm run build:shared && concurrently -n api,web -c blue,magenta \"npm run dev -w apps/api\" \"npm run dev -w apps/web\"",
+    "test": "npm test -w packages/shared && npm test -w apps/api",
+    "e2e": "playwright test -c e2e",
+    "shots": "playwright test -c e2e shots.spec.ts",
+    "demo": "tsx scripts/demo.ts",
+    "tunnel": "bash scripts/tunnel.sh"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "tsx": "^4.23.15"
+  }
+}

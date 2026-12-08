@@ -1,0 +1,18 @@
+import { test } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+// Chụp ảnh các trang chính ở 375px vào e2e/screenshots/ để người dùng xem.
+const PAGES: { name: string; path: string }[] = [{ name: 'feed', path: '/' }];
+const DIR = join(__dirname, 'screenshots');
+
+test.use({ viewport: { width: 375, height: 800 } });
+
+for (const p of PAGES) {
+  test(`chụp ${p.name}`, async ({ page }) => {
+    mkdirSync(DIR, { recursive: true });
+    await page.goto(p.path);
+    await page.waitForLoadState('networkidle');
+    await page.screenshot({ path: join(DIR, `${p.name}.png`), fullPage: true });
+  });
+}
