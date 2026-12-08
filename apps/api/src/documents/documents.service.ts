@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DOCUMENT_EVENTS, type DocumentDto, type DocumentEvent } from '@utt/shared';
 import { randomUUID } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import { ClassesService } from '../classes/classes.service';
+import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
 import type { UploadedFileInfo } from '../common/file-upload';
 import { contentDisposition } from '../common/mime';
@@ -39,6 +40,7 @@ export class DocumentsService {
     private readonly classes: ClassesService,
     private readonly users: UsersService,
     private readonly events: EventEmitter2,
+    @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
   private emit(name: string, documentId: string) {
@@ -250,7 +252,7 @@ export class DocumentsService {
     const role = await this.roleOf(actorId);
     const ok = doc.uploaderId === actorId || (role !== null && isStaff(role)) || (await this.classes.isCourseLecturer(actorId, doc.courseId));
     if (!ok) throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền gỡ tài liệu này.');
-    await this.prisma.document.update({ where: { id: documentId }, data: { removedAt: new Date() } });
+    await this.prisma.document.update({ where: { id: documentId }, data: { removedAt: this.clock.now() } });
     this.emit(DOCUMENT_EVENTS.removed, documentId);
   }
 }

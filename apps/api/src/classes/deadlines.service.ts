@@ -100,13 +100,19 @@ export class DeadlinesService {
       const claimed = await this.prisma.deadline.updateMany({ where: { id: d.id, remindedAt: null }, data: { remindedAt: now } });
       if (claimed.count === 0) continue;
       const userIds = (await this.prisma.enrollment.findMany({ where: { sectionId: d.sectionId, status: 'ACTIVE' }, select: { userId: true } })).map((e) => e.userId);
-      await this.notifications.notify(userIds, 'deadline.due', {
-        title: `${d.section.course.name} (${d.section.code})`,
-        body: `${d.title}: hạn ${dateTimeVn(d.dueAt)}, còn dưới 24 giờ.`,
-        url: `/classes/${d.sectionId}?tab=deadlines`,
-        sectionId: d.sectionId,
-        deadlineId: d.id,
-      });
+      try {
+        await this.notifications.notify(userIds, 'deadline.due', {
+          title: `${d.section.course.name} (${d.section.code})`,
+          body: `${d.title}: hạn ${dateTimeVn(d.dueAt)}, còn dưới 24 giờ.`,
+          url: `/classes/${d.sectionId}?tab=deadlines`,
+          sectionId: d.sectionId,
+          deadlineId: d.id,
+        });
+      } catch (e) {
+        // Hoàn lại dấu đã nhắc để lần chạy sau gửi lại, không mất nhắc.
+        await this.prisma.deadline.updateMany({ where: { id: d.id, remindedAt: now }, data: { remindedAt: null } });
+        throw e;
+      }
       sent += userIds.length;
     }
     return sent;

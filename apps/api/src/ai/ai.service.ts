@@ -89,8 +89,9 @@ export class AiService implements OnApplicationBootstrap {
 
   private async rateLimit(userId: string) {
     const key = `ai:ask:${userId}`;
+    // SET NX EX rồi INCR: key luôn có TTL, kể cả khi tiến trình chết giữa hai lệnh.
+    await this.redis.client.set(key, 0, 'EX', 60, 'NX');
     const n = await this.redis.client.incr(key);
-    if (n === 1) await this.redis.client.expire(key, 60);
     if (n > ASK_LIMIT_PER_MINUTE) throw new AppError(429, 'RATE_LIMITED', 'Bạn hỏi quá nhiều lần, hãy đợi một phút rồi thử lại.');
   }
 

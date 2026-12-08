@@ -67,7 +67,7 @@ export class GroupsService {
         const events: ChatMemberAddedEvent[] = [];
         const created: { id: string; name: string; conversationId: string; userIds: string[] }[] = [];
         for (const g of parsed.data) {
-          const conv = await this.membership.createAssignmentConversation(tx, sectionId, `Nhóm ${g.name} · ${brief.courseName}`, [...g.userIds, brief.lecturerId]);
+          const conv = await this.membership.createAssignmentConversation(tx, sectionId, `${g.name.startsWith('Nhóm') ? '' : 'Nhóm '}${g.name} · ${brief.courseName}`, [...g.userIds, brief.lecturerId]);
           events.push(...conv.events);
           const group = await tx.assignmentGroup.create({ data: { sectionId, name: g.name, conversationId: conv.conversationId } });
           await tx.groupMember.createMany({ data: g.userIds.map((userId) => ({ groupId: group.id, sectionId, userId })) });

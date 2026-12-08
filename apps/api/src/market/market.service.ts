@@ -218,7 +218,7 @@ export class MarketService implements ListingAccess, OnModuleInit {
     if (typeof stars !== 'number' || !Number.isInteger(stars) || stars < 1 || stars > 5) throw bad('Số sao phải là số nguyên từ 1 đến 5.');
     const l = await this.requireVisible(listingId);
     if (l.buyerId === null || l.buyerId !== reviewerId) throw new AppError(403, 'FORBIDDEN', 'Chỉ người mua của tin này mới đánh giá được người bán.');
-    if (l.status !== 'SOLD') throw new AppError(409, 'CONFLICT', 'Chỉ đánh giá được khi tin đã bán.');
+    if (l.status !== 'SOLD') throw new AppError(403, 'FORBIDDEN', 'Chỉ đánh giá được khi tin đã bán.');
     try {
       await this.prisma.sellerReview.create({ data: { listingId, reviewerId, stars, createdAt: this.clock.now() } });
     } catch (e) {

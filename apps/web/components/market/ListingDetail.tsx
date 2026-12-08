@@ -95,7 +95,7 @@ export function ListingDetail({ id }: { id: string }) {
         </Link>
         {l.seller.ratingCount > 0 && (
           <span data-testid="seller-rating" className="ml-2 text-sm text-muted">
-            {l.seller.ratingAvg} sao ({l.seller.ratingCount} đánh giá)
+            {(l.seller.ratingAvg ?? 0).toLocaleString('vi-VN')} sao ({l.seller.ratingCount} đánh giá)
           </span>
         )}
       </p>

@@ -19,7 +19,7 @@ const eventSchema = z.object({
   place: text('Địa điểm', EVENT_PLACE_MAX),
   startsAt: z
     .string({ error: 'Thời gian bắt đầu không hợp lệ.' })
-    .regex(/^\d{4}-\d{2}-\d{2}T/, 'Thời gian bắt đầu không hợp lệ.')
+    .regex(/^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d{2}:?\d{2})$/i, 'Thời gian bắt đầu không hợp lệ, cần có múi giờ.')
     .transform((s) => new Date(s))
     .refine((d) => !Number.isNaN(d.getTime()), 'Thời gian bắt đầu không hợp lệ.'),
 });

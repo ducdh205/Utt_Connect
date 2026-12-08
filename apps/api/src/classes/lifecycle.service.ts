@@ -56,10 +56,10 @@ export class LifecycleService {
   async reopenSection(sectionId: string, actorId: string): Promise<void> {
     const brief = await this.requireLecturer(sectionId, actorId);
     const done = await this.prisma.classSection.updateMany({
-      where: { id: sectionId, status: 'CLOSING' },
+      where: { id: sectionId, status: 'CLOSING', closingAt: { gt: new Date(this.clock.now().getTime() - CLOSING_DAYS * DAY_MS) } },
       data: { status: 'ACTIVE', closingAt: null },
     });
-    if (done.count === 0) throw new AppError(409, 'CONFLICT', 'Chỉ mở lại được môn đang trong thời gian kết thúc, lớp đã lưu trữ thì không mở lại được.');
+    if (done.count === 0) throw new AppError(409, 'CONFLICT', 'Chỉ mở lại được môn trong 14 ngày kể từ lúc kết thúc, lớp đã lưu trữ thì không mở lại được.');
     await this.notifications.notify(await this.audience(sectionId, actorId), 'section.reopened', {
       title: `${brief.courseName} (${brief.code})`,
       body: 'Giảng viên đã mở lại môn học.',

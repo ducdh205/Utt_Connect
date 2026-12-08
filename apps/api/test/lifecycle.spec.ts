@@ -84,6 +84,14 @@ describe('vòng đời lớp', () => {
     expect(res.body.code).toBe('CONFLICT');
   });
 
+  it('quá 14 ngày nhưng job lưu trữ chưa chạy → mở lại bị 409', async () => {
+    const { lecturer, section } = await setup();
+    await life.closeSection(section.id, lecturer.id);
+    ctx.clock.advance(14 * DAY);
+    await expect(life.reopenSection(section.id, lecturer.id)).rejects.toMatchObject({ status: 409, code: 'CONFLICT' });
+    expect(await status(section.id)).toBe('CLOSING');
+  });
+
   it('archiveDueSections: CLOSING đủ 14 ngày → ARCHIVED; ACTIVE quá endDate+30 ngày → ARCHIVED; trả 2', async () => {
     const bare = async (status: 'ACTIVE' | 'CLOSING') => {
       const gv = await f.user({ role: 'LECTURER' });

@@ -179,6 +179,27 @@ describe('công cụ lớp học: nhóm, hạn nộp, bình chọn, ghim, giờ 
     });
   });
 
+  describe('sửa lỗi nhỏ', () => {
+    it('notify lỗi một lần → lần chạy sau vẫn nhắc', async () => {
+      const { section, lecturer } = await setup();
+      const dueAt = new Date('2026-12-09T03:00:00Z');
+      await deadlines.createDeadline(section.id, lecturer.id, { title: 'Nộp bài 3', kind: 'SUBMISSION', dueAt });
+      const now = new Date(dueAt.getTime() - 3_600_000);
+      const spy = jest.spyOn(notifications, 'notify').mockRejectedValueOnce(new Error('boom'));
+      await expect(deadlines.sendDueReminders(now)).rejects.toThrow('boom');
+      spy.mockRestore();
+      expect(await deadlines.sendDueReminders(now)).toBeGreaterThan(0);
+      expect(await deadlines.sendDueReminders(now)).toBe(0);
+    });
+
+    it('tên nhóm đã bắt đầu bằng "Nhóm" thì tiêu đề hội thoại không lặp', async () => {
+      const { leader, sv1, section } = await setup();
+      const [g] = await groups.createGroups(section.id, leader.id, [{ name: 'Nhóm 1', userIds: [sv1.id] }]);
+      const conv = await ctx.prisma.conversation.findUniqueOrThrow({ where: { id: g.conversationId! } });
+      expect(conv.title).toMatch(/^Nhóm 1 · /);
+    });
+  });
+
   describe('giờ yên lặng', () => {
     it.each([
       ['2026-12-08T16:30:00Z', true], // 23:30 VN, yên lặng 22:00–06:00

@@ -47,13 +47,23 @@ export async function syncThread(qc: QueryClient, conversationId: string): Promi
   const last = data?.messages[data.messages.length - 1];
   if (!last) return;
   let after: string | null = last.id;
+  let first = true;
   while (after) {
     const page: { items: MessageDto[]; nextCursor: string | null } = await apiFetch(
       `/conversations/${conversationId}/messages?limit=${PAGE}&after=${encodeURIComponent(after)}`,
     );
-    qc.setQueryData<ThreadData>(threadKey(conversationId), (old) =>
-      old ? { ...old, messages: mergeMessages(old.messages, page.items) } : old,
-    );
+    // Trang đầu có phần gối trước mốc: tin trong khoảng đó mà server không còn trả là tin bị ẩn lúc offline.
+    // Chỉ cắt trong cửa sổ [tin đầu tiên server trả, mốc), không đụng tin cũ hơn.
+    const winStart = first ? page.items[0] : undefined;
+    const ids = new Set(page.items.map((m) => m.id));
+    first = false;
+    qc.setQueryData<ThreadData>(threadKey(conversationId), (old) => {
+      if (!old) return old;
+      const kept = winStart
+        ? old.messages.filter((m) => ids.has(m.id) || compareMessages(m, winStart) < 0 || compareMessages(m, last) >= 0)
+        : old.messages;
+      return { ...old, messages: mergeMessages(kept, page.items) };
+    });
     after = page.nextCursor;
   }
 }

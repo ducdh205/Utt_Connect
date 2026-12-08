@@ -47,7 +47,7 @@ function banner(env: Record<string, string>) {
   console.log(`
 =============================================================
  UTT Connect đang chạy: ${origin}
- Tài khoản demo (mật khẩu là mã truy cập trong .env):
+ Tài khoản demo (đăng nhập bằng email và mã truy cập trong .env):
    sv1..sv120@demo.test, gv1..gv5@demo.test   mã DEMO_PASSCODE
    admin@demo.test, mod@demo.test             mã DEMO_STAFF_PASSCODE
  Mở tunnel công khai: npm run tunnel (nhớ đặt APP_ORIGIN, xem README)
@@ -81,7 +81,7 @@ async function main() {
   run('npm run build:shared');
   run('npm run prisma:generate -w apps/api');
   step('Migrate reset');
-  run('npx prisma migrate reset --force --config apps/api/prisma.config.ts');
+  run('npx prisma migrate reset --force --skip-seed --config apps/api/prisma.config.ts');
   seedAll();
   console.log(`\nChuẩn bị xong sau ${Math.round((Date.now() - t0) / 1000)} giây. Đang chạy API và web...`);
 

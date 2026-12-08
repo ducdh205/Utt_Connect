@@ -108,6 +108,8 @@ function TabList({ tab }: { tab: Tab }) {
   const router = useRouter();
   const sentinel = useRef<HTMLDivElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const base = tab.type === 'study' ? '/community/study-posts' : '/community/classifieds';
 
   const q = useInfiniteQuery({
@@ -142,7 +144,8 @@ function TabList({ tab }: { tab: Tab }) {
   }
 
   async function remove(id: string) {
-    if (!window.confirm('Xóa bài đăng này?')) return;
+    dialogRef.current?.close();
+    setConfirmId(null);
     setNotice(null);
     try {
       await apiFetch(`${base}/${id}`, { method: 'DELETE' });
@@ -187,7 +190,7 @@ function TabList({ tab }: { tab: Tab }) {
             <p className="break-words whitespace-pre-wrap">{it.body}</p>
             <div className="flex justify-end">
               {it.mine ? (
-                <button type="button" onClick={() => void remove(it.id)} className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-4 font-medium">
+                <button type="button" onClick={() => { setConfirmId(it.id); dialogRef.current?.showModal(); }} className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-4 font-medium">
                   <Trash2 size={20} aria-hidden className="text-brand" />
                   Xóa
                 </button>
@@ -201,6 +204,24 @@ function TabList({ tab }: { tab: Tab }) {
           </li>
         ))}
       </ul>
+      <dialog
+        ref={dialogRef}
+        aria-label="Xác nhận xóa bài"
+        onClose={() => setConfirmId(null)}
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-surface p-4 text-ink backdrop:bg-ink/50"
+      >
+        <div className="flex flex-col gap-3">
+          <p className="text-lg font-bold text-ink">Xóa bài đăng này?</p>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => dialogRef.current?.close()} className="min-h-11 flex-1 rounded-lg border border-line px-4 font-medium">
+              Hủy
+            </button>
+            <button type="button" onClick={() => confirmId && void remove(confirmId)} className="min-h-11 flex-1 rounded-lg bg-accent px-4 font-bold text-brand">
+              Xóa
+            </button>
+          </div>
+        </div>
+      </dialog>
       <div ref={sentinel} aria-hidden className="h-1" />
       {isFetchingNextPage && <p className="text-center text-muted">Đang tải thêm...</p>}
     </>
