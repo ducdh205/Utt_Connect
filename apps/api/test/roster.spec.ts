@@ -109,10 +109,31 @@ describe('roster', () => {
     ]);
   });
 
-  it('hai dòng trùng → một Enrollment', async () => {
-    const preview = await importFile([row(), row()]);
-    expect(preview.added).toHaveLength(1);
-    expect(await ctx.prisma.enrollment.count()).toBe(1);
+  it('hai dòng trùng → một Enrollment, dòng trùng báo trong errors', async () => {
+    const preview = await importFile([row(), row({ 'Mã SV': '0123456780', Email: 'binh@demo.test' }), row()]);
+    expect(preview.added).toHaveLength(2);
+    expect(preview.errors).toEqual([{ row: 4, message: 'Dòng trùng với dòng 2, đã bỏ qua' }]);
+    expect(await ctx.prisma.enrollment.count()).toBe(2);
+  });
+
+  it('rút SV thì isLeader cũng về false', async () => {
+    await importFile(six());
+    const an = await ctx.prisma.user.findUniqueOrThrow({ where: { email: 'an@demo.test' } });
+    await ctx.prisma.enrollment.updateMany({ where: { userId: an.id }, data: { isLeader: true } });
+    await importFile([six()[1], six()[2]]);
+    expect(await ctx.prisma.enrollment.findFirstOrThrow({ where: { userId: an.id } })).toMatchObject({
+      status: 'WITHDRAWN',
+      isLeader: false,
+    });
+  });
+
+  it('lỗi trùng khóa trong giao dịch áp dụng → 409 báo dữ liệu đã đổi', async () => {
+    const preview = await roster.previewRoster(await xlsx([row()]), admin.id);
+    // Mô phỏng người khác tạo cùng sinh viên sau lúc xem trước: createStudent vấp ràng buộc unique.
+    jest.spyOn(ctx.app.get(UsersService), "createStudent").mockRejectedValue(Object.assign(new Error("dup"), { code: "P2002" }));
+    await expectAppError(roster.applyRoster(preview.importId, admin.id), 409, 'tải tệp lên lại');
+    jest.restoreAllMocks();
+    expect((await ctx.prisma.rosterImport.findUniqueOrThrow({ where: { id: preview.importId } })).appliedAt).toBeNull();
   });
 
   it('thiếu cột Email GV → 422, message chứa "Email GV"', async () => {

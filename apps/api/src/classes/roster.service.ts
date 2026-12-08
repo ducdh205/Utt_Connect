@@ -148,7 +148,7 @@ export class RosterService {
   /** Kiểm tra từng dòng với dữ liệu hiện có; trả các dòng hợp lệ (bỏ dòng trùng), lỗi ghi vào `errors`. */
   private async validateRows(rows: RosterRow[], semesterId: string, errors: RosterRowError[]): Promise<RosterRow[]> {
     const accepted: RosterRow[] = [];
-    const seen = new Set<string>();
+    const seen = new Map<string, number>();
     const newSectionLecturer = new Map<string, string>();
     const emailOfCode = new Map<string, string>();
     const codeOfEmail = new Map<string, string>();
@@ -202,8 +202,12 @@ export class RosterService {
       emailOfCode.set(r.studentCode, r.email);
       codeOfEmail.set(r.email, r.studentCode);
       const dupKey = `${r.email}${SEP}${k}`;
-      if (seen.has(dupKey)) continue;
-      seen.add(dupKey);
+      const first = seen.get(dupKey);
+      if (first !== undefined) {
+        errors.push({ row: r.row, message: `Dòng trùng với dòng ${first}, đã bỏ qua` });
+        continue;
+      }
+      seen.set(dupKey, r.row);
       accepted.push(r);
     }
     return accepted;
@@ -226,7 +230,23 @@ export class RosterService {
     if (imp.appliedAt) throw new AppError(409, 'CONFLICT', 'Bản xem trước này đã được áp dụng.');
     const diff = imp.diff as unknown as StoredDiff;
 
-    const sectionIds = await this.prisma.$transaction(
+    const sectionIds = await this.runApply(importId, diff);
+    await this.finishApply(importId, actorId, diff, sectionIds);
+  }
+
+  private async runApply(importId: string, diff: StoredDiff): Promise<string[]> {
+    try {
+      return await this.applyInTransaction(importId, diff);
+    } catch (e) {
+      if ((e as { code?: unknown } | null)?.code === 'P2002') {
+        throw new AppError(409, 'CONFLICT', 'Dữ liệu đã thay đổi kể từ lúc xem trước, hãy tải tệp lên lại');
+      }
+      throw e;
+    }
+  }
+
+  private applyInTransaction(importId: string, diff: StoredDiff): Promise<string[]> {
+    return this.prisma.$transaction(
       async (tx) => {
         const claimed = await tx.rosterImport.updateMany({
           where: { id: importId, appliedAt: null },
@@ -277,13 +297,15 @@ export class RosterService {
         }
 
         for (const r of diff.removed) {
-          await tx.enrollment.updateMany({ where: { userId: r.userId, sectionId: r.sectionId }, data: { status: 'WITHDRAWN' } });
+          await tx.enrollment.updateMany({ where: { userId: r.userId, sectionId: r.sectionId }, data: { status: 'WITHDRAWN', isLeader: false } });
         }
         return touched;
       },
       { timeout: 120_000, maxWait: 10_000 },
     );
+  }
 
+  private async finishApply(importId: string, actorId: string, diff: StoredDiff, sectionIds: string[]): Promise<void> {
     await this.audit.audit(actorId, 'roster.apply', 'RosterImport', importId, {
       sections: sectionIds.length,
       added: diff.added.length,

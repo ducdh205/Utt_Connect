@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { ErrorNote } from '@/components/ui/ErrorNote';
 import { ApiError, apiFetch } from '@/lib/api';
 
 interface RosterRow {
@@ -101,9 +102,13 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
       </div>
 
       {message && (
-        <p role={message.ok ? 'status' : 'alert'} className={message.ok ? 'text-brand' : 'text-red-700'}>
-          {message.text}
-        </p>
+        message.ok ? (
+          <p role="status" className="text-brand">
+            {message.text}
+          </p>
+        ) : (
+          <ErrorNote>{message.text}</ErrorNote>
+        )
       )}
 
       {preview && (

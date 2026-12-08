@@ -72,6 +72,15 @@ export class SectionsController {
     return section;
   }
 
+  @Get(':id/members')
+  async members(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string) {
+    const section = await this.classes.getSection(id);
+    if (!(await this.classes.canViewSection(user.id, user.role, id))) {
+      throw new AppError(403, 'FORBIDDEN', 'Bạn không thuộc lớp học phần này.');
+    }
+    return { items: section.members, nextCursor: null };
+  }
+
   @Patch(':id/leader')
   @HttpCode(200)
   async leader(
@@ -82,7 +91,7 @@ export class SectionsController {
     if (typeof body?.userId !== 'string' || typeof body?.isLeader !== 'boolean') {
       throw new AppError(422, 'VALIDATION', 'Cần có userId và isLeader (true/false).');
     }
-    await this.classes.setLeader(user.id, id, body.userId, body.isLeader);
+    await this.classes.setLeader(user.id, id, body.userId, body.isLeader, user.role);
     return { ok: true };
   }
 }

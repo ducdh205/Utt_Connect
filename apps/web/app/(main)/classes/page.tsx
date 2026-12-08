@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { ErrorNote } from '@/components/ui/ErrorNote';
 import { RosterImport } from '@/components/classes/RosterImport';
 import { ApiError, apiFetch } from '@/lib/api';
 
@@ -36,7 +38,7 @@ export default function ClassesPage() {
   return (
     <section className="flex flex-col gap-4">
       <h1 className="text-2xl font-bold text-brand">Lớp học</h1>
-      {error && <p role="alert" className="text-red-700">{error}</p>}
+      {error && <ErrorNote>{error}</ErrorNote>}
       {sections === null && !error && <p className="text-muted">Đang tải...</p>}
       {sections?.length === 0 && <p className="text-muted">Bạn chưa thuộc lớp học phần nào.</p>}
       <ul className="flex flex-col gap-3">
@@ -44,7 +46,11 @@ export default function ClassesPage() {
           <li key={s.id}>
             <article data-testid="section-card" className="rounded-lg border border-line bg-surface p-4">
               <p className="text-sm text-muted">{s.course.code}</p>
-              <h2 className="text-lg font-bold text-brand">{s.course.name}</h2>
+              <h2 className="text-lg font-bold text-brand">
+                <Link href={`/classes/${s.id}`} className="flex min-h-11 items-center underline">
+                  {s.course.name}
+                </Link>
+              </h2>
               <p>Lớp {s.code}</p>
               <p className="text-muted">Giảng viên: {s.lecturer.name}</p>
               <p className="text-muted">

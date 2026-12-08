@@ -115,9 +115,10 @@ export class ClassesService implements SectionRelations {
     return (await this.isSectionLecturer(userId, sectionId)) || (await this.isSectionMember(userId, sectionId));
   }
 
-  async setLeader(actorId: string, sectionId: string, userId: string, isLeader: boolean): Promise<void> {
-    if (!(await this.isSectionLecturer(actorId, sectionId))) {
-      throw new AppError(403, 'FORBIDDEN', 'Chỉ giảng viên của lớp mới được gán lớp trưởng.');
+  /** Giảng viên của lớp hoặc ADMIN (actorRole) được gán lớp trưởng. */
+  async setLeader(actorId: string, sectionId: string, userId: string, isLeader: boolean, actorRole?: string): Promise<void> {
+    if (actorRole !== 'ADMIN' && !(await this.isSectionLecturer(actorId, sectionId))) {
+      throw new AppError(403, 'FORBIDDEN', 'Chỉ giảng viên của lớp hoặc quản trị viên mới được gán lớp trưởng.');
     }
     const updated = await this.prisma.enrollment.updateMany({
       where: { sectionId, userId, status: ACTIVE },

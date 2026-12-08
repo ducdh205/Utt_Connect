@@ -24,3 +24,12 @@ for (const p of PAGES) {
     await page.screenshot({ path: join(DIR, `${p.name}.png`), fullPage: true });
   });
 }
+
+test('chụp class-detail', async ({ page }) => {
+  mkdirSync(DIR, { recursive: true });
+  await loginDemo(page, 'gv1@demo.test');
+  const { items } = (await (await page.request.get('/api/sections')).json()) as { items: { id: string }[] };
+  await page.goto(`/classes/${items[0].id}`);
+  await page.waitForLoadState('networkidle');
+  await page.screenshot({ path: join(DIR, 'class-detail.png'), fullPage: true });
+});
