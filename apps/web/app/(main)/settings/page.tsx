@@ -1,7 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import type { BlockedUserDto } from '@utt/shared';
 import { ApiError, apiFetch } from '@/lib/api';
 import { PushToggle } from '@/components/settings/PushToggle';
 import { logout as endSession } from '@/lib/session';
@@ -9,6 +11,7 @@ import { logout as endSession } from '@/lib/session';
 type Policy = 'EVERYONE' | 'CLASSMATES' | 'NOBODY';
 
 interface Me {
+  role: 'STUDENT' | 'LECTURER' | 'MODERATOR' | 'ADMIN';
   name: string;
   email: string;
   messagePolicy: Policy;
@@ -37,6 +40,47 @@ function PolicySelect({ label, value, onChange }: { label: string; value: Policy
         ))}
       </select>
     </label>
+  );
+}
+
+function BlockedList() {
+  const [items, setItems] = useState<BlockedUserDto[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(() => {
+    apiFetch<{ items: BlockedUserDto[] }>('/blocks')
+      .then((r) => setItems(r.items))
+      .catch((e: unknown) => setError(e instanceof ApiError ? e.message : 'Không tải được danh sách chặn.'));
+  }, []);
+  useEffect(load, [load]);
+
+  async function unblock(u: BlockedUserDto) {
+    setError(null);
+    try {
+      await apiFetch(`/blocks/${u.userId}`, { method: 'DELETE' });
+      load();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Không bỏ chặn được.');
+    }
+  }
+
+  return (
+    <section aria-labelledby="blocked-h" className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4">
+      <h2 id="blocked-h" className="text-lg font-bold text-brand">
+        Người đã chặn
+      </h2>
+      {error && <p role="alert">{error}</p>}
+      {items && items.length === 0 && <p className="text-muted">Bạn chưa chặn ai.</p>}
+      <ul className="flex flex-col">
+        {items?.map((u) => (
+          <li key={u.userId} data-testid="blocked-user" className="flex items-center justify-between gap-2 border-t border-line first:border-t-0">
+            <span className="min-w-0 truncate">{u.name}</span>
+            <button type="button" onClick={() => void unblock(u)} className="min-h-11 shrink-0 px-3 font-bold text-brand underline">
+              Bỏ chặn
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -125,6 +169,19 @@ export default function SettingsPage() {
         </form>
       )}
       <PushToggle />
+      {me && (me.role === 'MODERATOR' || me.role === 'ADMIN') && (
+        <nav aria-label="Công cụ quản trị" className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4">
+          <Link href="/moderation" className="flex min-h-11 items-center text-lg font-bold text-brand underline">
+            Kiểm duyệt báo cáo
+          </Link>
+          {me.role === 'ADMIN' && (
+            <Link href="/admin" className="flex min-h-11 items-center text-lg font-bold text-brand underline">
+              Quản trị hệ thống
+            </Link>
+          )}
+        </nav>
+      )}
+      <BlockedList />
       <button
         type="button"
         onClick={logout}

@@ -7,3 +7,4 @@ export * from './dto/chat';
 export * from './dto/notifications';
 export * from './dto/documents';
 export * from './dto/feed';
+export * from './dto/moderation';

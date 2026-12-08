@@ -149,6 +149,7 @@ model User {
   reactions            Reaction[]
   eventAttendees       EventAttendee[]
   reportsMade          Report[]
+  reportsResolved      Report[]  @relation("ReportResolver")
   blocksMade           Block[]              @relation("Blocker")
   blocksReceived       Block[]              @relation("Blocked")
   restrictions         Restriction[]
@@ -561,8 +562,12 @@ model Report {
   targetId   String
   reason     String
   status     ReportStatus     @default(OPEN)
+  resolverId String?
+  resolvedAt DateTime?
+  note       String?
 
-  reporter User @relation(fields: [reporterId], references: [id])
+  reporter User  @relation(fields: [reporterId], references: [id])
+  resolver User? @relation("ReportResolver", fields: [resolverId], references: [id])
 
   @@index([status, createdAt])
 }

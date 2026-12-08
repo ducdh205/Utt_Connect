@@ -3,18 +3,21 @@
 import { TOPIC_LABELS, type PostDto, type ReactionDto } from '@utt/shared';
 import { Heart, MessageCircle, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatRelative } from '@/lib/time';
 
 export function PostCard({
   post,
   canDelete,
+  viewerId,
   onComments,
   onDeleted,
   onError,
 }: {
   post: PostDto;
   canDelete: boolean;
+  viewerId?: string;
   onComments: (p: PostDto) => void;
   onDeleted: (id: string) => void;
   onError: (message: string) => void;
@@ -57,11 +60,16 @@ export function PostCard({
           </p>
           <p className="text-sm text-muted">{formatRelative(post.createdAt)}</p>
         </div>
-        {canDelete && (
-          <button type="button" aria-label="Xóa bài viết" onClick={() => void remove()} className="-mt-2 -mr-2 flex h-11 w-11 shrink-0 items-center justify-center text-ink">
+        <div className="-mt-2 -mr-2 flex shrink-0">
+          {viewerId && viewerId !== post.author.id && (
+            <SafetyMenu targetType="POST" targetId={post.id} noun="bài viết" block={{ userId: post.author.id, name: post.author.name }} onBlocked={() => onDeleted(post.id)} />
+          )}
+          {canDelete && (
+          <button type="button" aria-label="Xóa bài viết" onClick={() => void remove()} className="flex h-11 w-11 shrink-0 items-center justify-center text-ink">
             <Trash2 size={20} aria-hidden />
           </button>
-        )}
+          )}
+        </div>
       </header>
       <p className="mt-2 text-base break-words whitespace-pre-wrap text-ink">{post.body}</p>
       {post.images.length > 0 && (

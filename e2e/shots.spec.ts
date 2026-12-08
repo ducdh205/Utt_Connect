@@ -10,6 +10,7 @@ const PAGES: { name: string; path: string; auth: boolean; as?: string }[] = [
   { name: 'classes', path: '/classes', auth: true },
   { name: 'admin', path: '/admin', auth: true, as: 'admin@demo.test' },
   { name: 'settings', path: '/settings', auth: true },
+  { name: 'moderation', path: '/moderation', auth: true, as: 'mod@demo.test' },
 ];
 const DIR = join(__dirname, 'screenshots');
 
@@ -31,11 +32,28 @@ async function seedFeedPosts(page: Page) {
   for (const post of posts) await page.request.post('/api/posts', { data: post });
 }
 
+/** Một báo cáo mẫu để ảnh chụp hàng đợi không trống (chỉ tạo khi hàng đợi đang trống). */
+async function seedReport(page: Page) {
+  const queue = (await (await page.request.get('/api/moderation/reports?status=OPEN')).json()) as { items: unknown[] };
+  if (queue.items.length > 0) return;
+  const author = await page.context().browser()!.newContext();
+  const ap = await author.newPage();
+  await loginDemo(ap, 'sv1@demo.test');
+  const post = (await (await ap.request.post('/api/posts', { data: { topic: 'LIFE', body: 'Bán sách giáo trình giá rẻ, liên hệ số 09xx xxx xxx (bài mẫu để báo cáo)' } })).json()) as { id: string };
+  await author.close();
+  const reporter = await page.context().browser()!.newContext();
+  const rp = await reporter.newPage();
+  await loginDemo(rp, 'sv2@demo.test');
+  await rp.request.post('/api/reports', { data: { targetType: 'POST', targetId: post.id, reason: 'Quảng cáo, nghi lừa đảo' } });
+  await reporter.close();
+}
+
 for (const p of PAGES) {
   test(`chụp ${p.name}`, async ({ page }) => {
     mkdirSync(DIR, { recursive: true });
     if (p.auth) await loginDemo(page, p.as);
     if (p.name === 'feed') await seedFeedPosts(page);
+    if (p.name === 'moderation') await seedReport(page);
     await page.goto(p.path);
     await page.waitForLoadState('networkidle');
     await page.screenshot({ path: join(DIR, `${p.name}.png`), fullPage: true });

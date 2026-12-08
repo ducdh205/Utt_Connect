@@ -19,6 +19,7 @@ import { AppError } from '../common/errors';
 import { paginate } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
 import { Prisma } from '../generated/prisma/client';
+import { SafetyService } from '../moderation/safety.service';
 import { UsersService } from '../users/users.service';
 
 export const FEED_DEFAULT_LIMIT = 20;
@@ -102,6 +103,7 @@ export class FeedService implements PostAccess, OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly users: UsersService,
     private readonly attachments: AttachmentsService,
+    private readonly safety: SafetyService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -119,6 +121,7 @@ export class FeedService implements PostAccess, OnModuleInit {
   }
 
   async createPost(authorId: string, input: CreatePostInput): Promise<PostDto> {
+    await this.safety.assertNotRestricted(authorId, 'POST');
     if (input.pageId) await this.assertCanPostAsPage(authorId, input.pageId);
     const data = parse(postSchema, { topic: input.topic, body: input.body, departmentId: input.departmentId, imageIds: input.imageIds });
     const imageIds = [...new Set(data.imageIds ?? [])];
@@ -174,6 +177,7 @@ export class FeedService implements PostAccess, OnModuleInit {
   }
 
   async comment(userId: string, postId: string, body: unknown): Promise<CommentDto> {
+    await this.safety.assertNotRestricted(userId, 'POST');
     const data = parse(commentSchema, { body });
     await this.requireVisible(postId);
     const row = await this.prisma.comment.create({ data: { postId, authorId: userId, body: data.body } });
@@ -204,6 +208,36 @@ export class FeedService implements PostAccess, OnModuleInit {
       throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền ẩn bài viết.');
     }
     await this.setHidden(postId);
+  }
+
+  /** Thông tin tối thiểu của bài cho hàng đợi báo cáo; không kiểm quyền. */
+  async getPostBrief(postId: string) {
+    const p = await this.prisma.post.findUnique({ where: { id: postId }, select: { id: true, body: true, authorId: true, hiddenAt: true } });
+    if (!p) return null;
+    const author = await this.users.findById(p.authorId);
+    return { id: p.id, body: p.body, authorId: p.authorId, authorName: author?.name ?? null, hidden: p.hiddenAt !== null };
+  }
+
+  /** Bình luận chưa ẩn nằm trong bài chưa ẩn mới "thấy được". */
+  async getCommentBrief(commentId: string) {
+    const c = await this.prisma.comment.findUnique({
+      where: { id: commentId },
+      select: { id: true, body: true, authorId: true, hiddenAt: true, post: { select: { hiddenAt: true } } },
+    });
+    if (!c) return null;
+    const author = await this.users.findById(c.authorId);
+    return { id: c.id, body: c.body, authorId: c.authorId, authorName: author?.name ?? null, hidden: c.hiddenAt !== null || c.post.hiddenAt !== null };
+  }
+
+  /** Việc 8 gọi: kiểm duyệt viên hoặc quản trị ẩn bình luận. Ẩn lại là không đổi gì. */
+  async hideComment(actorId: string, commentId: string): Promise<void> {
+    const actor = await this.users.findById(actorId);
+    if (!actor || (actor.role !== 'MODERATOR' && actor.role !== 'ADMIN')) {
+      throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền ẩn bình luận.');
+    }
+    const c = await this.prisma.comment.findUnique({ where: { id: commentId }, select: { id: true } });
+    if (!c) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy bình luận này.');
+    await this.prisma.comment.updateMany({ where: { id: commentId, hiddenAt: null }, data: { hiddenAt: this.clock.now() } });
   }
 
   /** Tác giả xóa bài của mình (ẩn mềm bằng hiddenAt); kiểm duyệt viên và quản trị xóa được mọi bài. */

@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
+import { UsersModule } from '../users/users.module';
 import { AdminController } from './admin.controller';
+import { AdminService } from './admin.service';
 
-@Module({ controllers: [AdminController] })
+/** ClassesService, ModerationService, SafetyService đến từ module toàn cục. */
+@Module({ imports: [UsersModule], controllers: [AdminController], providers: [AdminService] })
 export class AdminModule {}

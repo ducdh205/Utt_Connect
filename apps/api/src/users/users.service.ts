@@ -5,6 +5,7 @@ import { PrismaService } from '../common/prisma.service';
 import { AppError } from '../common/errors';
 import { escapeLike } from '../common/sql';
 import { Prisma, type Role, type User } from '../generated/prisma/client';
+import { SafetyService } from '../moderation/safety.service';
 import { SECTION_RELATIONS, type SectionRelations } from './section-relations';
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -33,6 +34,7 @@ export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(SECTION_RELATIONS) private readonly relations: SectionRelations,
+    private readonly safety: SafetyService,
   ) {}
 
   findById(id: string): Promise<User | null> {
@@ -144,9 +146,29 @@ export class UsersService {
       .map((u) => ({ id: u.id, name: u.name, role: u.role, studentCode: u.studentCode, department: u.department?.name ?? null }));
   }
 
+  /** Tài khoản chờ duyệt, cũ nhất trước (quản trị duyệt). */
+  listPending(limit = 100): Promise<User[]> {
+    return this.prisma.user.findMany({ where: { status: 'PENDING' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: limit });
+  }
+
+  /** PENDING → ACTIVE. Không có người dùng → 404; đã duyệt rồi → 409. */
+  async activate(id: string): Promise<User> {
+    const user = await this.findById(id);
+    if (!user) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy người dùng này.');
+    const r = await this.prisma.user.updateMany({ where: { id, status: 'PENDING' }, data: { status: 'ACTIVE' } });
+    if (r.count === 0) throw new AppError(409, 'CONFLICT', 'Tài khoản này đã được duyệt.');
+    return this.prisma.user.findUniqueOrThrow({ where: { id } });
+  }
+
+  async setRole(id: string, role: Role): Promise<User> {
+    if (!(await this.findById(id))) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy người dùng này.');
+    return this.prisma.user.update({ where: { id }, data: { role } });
+  }
+
   async canMessage(fromId: string, toId: string): Promise<boolean> {
     const to = await this.findById(toId);
     if (!to) return false;
+    if (await this.safety.isBlocked(fromId, toId)) return false;
     if (await this.relations.teachesStudent(fromId, toId)) return true;
     switch (to.messagePolicy) {
       case 'EVERYONE':
@@ -172,7 +194,9 @@ export class UsersService {
 
   async getProfile(viewerId: string, id: string) {
     const user = await this.prisma.user.findUnique({ where: { id }, include: { department: true } });
-    if (!user) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy người dùng này.');
+    if (!user || (viewerId !== id && (await this.safety.isBlocked(viewerId, id)))) {
+      throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy người dùng này.');
+    }
     if (!(await this.canViewProfile(viewerId, user))) {
       throw new AppError(403, 'FORBIDDEN', 'Người dùng này không cho phép xem hồ sơ.');
     }

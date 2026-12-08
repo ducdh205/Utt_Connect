@@ -1,0 +1,84 @@
+import type { MessageDto } from './chat';
+
+export const REPORT_TARGET_TYPES = ['POST', 'COMMENT', 'MESSAGE', 'USER', 'LISTING', 'DOCUMENT'] as const;
+export type ReportTargetType = (typeof REPORT_TARGET_TYPES)[number];
+
+export const RESTRICTION_FEATURES = ['POST', 'CHAT', 'SELL'] as const;
+export type RestrictionFeature = (typeof RESTRICTION_FEATURES)[number];
+
+export const RESTRICTION_LABELS: Record<RestrictionFeature, string> = {
+  POST: 'đăng bài',
+  CHAT: 'nhắn tin',
+  SELL: 'bán hàng',
+};
+
+export const REPORT_REASON_MAX = 500;
+
+export type ReportStatus = 'OPEN' | 'RESOLVED' | 'DISMISSED';
+
+export interface ReportTargetPreview {
+  /** Đoạn trích nội dung bị báo cáo (nhãn tiếng Việt nếu nội dung đã bị ẩn hoặc gỡ). */
+  summary: string;
+  authorId: string | null;
+  authorName: string | null;
+}
+
+export interface ReportDto {
+  id: string;
+  createdAt: string;
+  targetType: ReportTargetType;
+  targetId: string;
+  reason: string;
+  status: ReportStatus;
+  reporter: { id: string; name: string };
+  target: ReportTargetPreview;
+  resolvedAt: string | null;
+  note: string | null;
+}
+
+export interface ReportContextDto {
+  message: MessageDto;
+  before: MessageDto[];
+}
+
+export interface BlockedUserDto {
+  userId: string;
+  name: string;
+  createdAt: string;
+}
+
+export interface AdminStatsDto {
+  weeklyActiveUsers: number;
+  sections: number;
+  pendingReports: number;
+}
+
+export interface AuditLogDto {
+  id: string;
+  createdAt: string;
+  actor: { id: string; name: string };
+  action: string;
+  targetType: string;
+  targetId: string;
+  meta: Record<string, unknown> | null;
+}
+
+export interface PendingUserDto {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  createdAt: string;
+}
+
+/** Sự kiện nội bộ: một tin nhắn bị kiểm duyệt ẩn; gateway phát `message:updated`. */
+export interface MessageHiddenEvent {
+  conversationId: string;
+  messageId: string;
+}
+
+export interface MessageUpdatedPayload {
+  id: string;
+  conversationId: string;
+  hidden: true;
+}

@@ -7,6 +7,7 @@ export const ERROR_CODES = [
   'FILE_TOO_LARGE',
   'CLIENT_ID_CONFLICT',
   'RATE_LIMITED',
+  'RESTRICTED',
   'SERVICE_UNAVAILABLE',
   'INTERNAL',
 ] as const;

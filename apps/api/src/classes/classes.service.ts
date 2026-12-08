@@ -28,6 +28,11 @@ export class ClassesService implements SectionRelations {
   }
 
   /** Thành viên = sinh viên có Enrollment ACTIVE. Giảng viên không phải thành viên (dùng isSectionLecturer). */
+  /** Số lớp học phần chưa lưu trữ (thống kê quản trị). */
+  countOpenSections(): Promise<number> {
+    return this.prisma.classSection.count({ where: { status: { not: 'ARCHIVED' } } });
+  }
+
   async isSectionMember(userId: string, sectionId: string): Promise<boolean> {
     return (await this.prisma.enrollment.count({ where: { userId, sectionId, status: ACTIVE } })) > 0;
   }

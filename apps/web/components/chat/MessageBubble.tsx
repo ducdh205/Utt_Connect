@@ -2,6 +2,7 @@
 
 import type { MessageDto } from '@utt/shared';
 import { Paperclip, Reply } from 'lucide-react';
+import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { formatTime } from '@/lib/time';
 
 export interface BubbleProps {
@@ -43,6 +44,7 @@ export function MessageBubble({ message, mine, showSender, replyTo, onReply }: B
           )}
         </div>
         {!mine && <ReplyButton onClick={() => onReply(message)} />}
+        {!mine && <SafetyMenu targetType="MESSAGE" targetId={message.id} noun="tin nhắn" block={{ userId: message.sender.id, name: message.sender.name }} />}
       </div>
       <span className="px-1 text-sm text-muted">{mine ? `đã gửi ✓ ${formatTime(message.createdAt)}` : formatTime(message.createdAt)}</span>
     </div>

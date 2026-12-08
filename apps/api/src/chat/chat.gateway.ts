@@ -9,6 +9,8 @@ import {
   type ChatMessageCreatedEvent,
   type ErrorCode,
   type MessageDto,
+  type MessageHiddenEvent,
+  type MessageUpdatedPayload,
 } from '@utt/shared';
 import type { Server, Socket } from 'socket.io';
 import { AUTH_LOGOUT_EVENT, SessionService, type AuthLogoutEvent, type SessionUser } from '../auth/session.service';
@@ -145,6 +147,16 @@ export class ChatGateway implements OnGatewayInit, OnModuleDestroy {
   @OnEvent(CHAT_EVENTS.messageCreated)
   onMessageCreated({ message }: ChatMessageCreatedEvent) {
     this.emitToConversation(message.conversationId, SOCKET_EVENTS.serverToClient.messageNew, message);
+  }
+
+  /** Tin bị kiểm duyệt ẩn: báo cho mọi client trong phòng để bỏ tin khỏi màn hình. */
+  @OnEvent(CHAT_EVENTS.messageHidden)
+  onMessageHidden({ conversationId, messageId }: MessageHiddenEvent) {
+    this.emitToConversation(conversationId, SOCKET_EVENTS.serverToClient.messageUpdated, {
+      id: messageId,
+      conversationId,
+      hidden: true,
+    } satisfies MessageUpdatedPayload);
   }
 
   /** Hội thoại mới hoặc mới vào lại: đưa các socket đang nối của người đó vào phòng, rồi báo để client nạp lại danh sách. */

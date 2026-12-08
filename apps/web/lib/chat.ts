@@ -34,6 +34,13 @@ export function addToThread(qc: QueryClient, message: MessageDto) {
   );
 }
 
+/** Tin bị kiểm duyệt ẩn (message:updated): bỏ khỏi màn hình đang mở. */
+export function removeFromThread(qc: QueryClient, conversationId: string, messageId: string) {
+  qc.setQueryData<ThreadData>(threadKey(conversationId), (old) =>
+    old ? { ...old, messages: old.messages.filter((m) => m.id !== messageId) } : old,
+  );
+}
+
 /** Lấy lại tin bị lỡ: after=<tin cuối thật> rồi after=<nextCursor> tới khi null, gộp theo id. */
 export async function syncThread(qc: QueryClient, conversationId: string): Promise<void> {
   const data = qc.getQueryData<ThreadData>(threadKey(conversationId));
@@ -92,7 +99,7 @@ export function markReadOnServer(conversationId: string, messageId: string) {
 
 /** Tài khoản hiện tại (dùng chung một cache cho mọi nơi cần biết "tôi là ai"). */
 export function useMe() {
-  return useQuery({ queryKey: meKey, queryFn: () => apiFetch<{ id: string; role: string }>('/me'), staleTime: Infinity });
+  return useQuery({ queryKey: meKey, queryFn: () => apiFetch<{ id: string; role: string; status: 'PENDING' | 'ACTIVE' }>('/me'), staleTime: Infinity });
 }
 
 /** Sau khi nối lại: lấy tin bị lỡ cho mọi hội thoại đã có trong cache, không chỉ hội thoại đang mở. */

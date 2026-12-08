@@ -56,6 +56,7 @@ export function FeedView() {
         <PostCard
           key={p.id}
           post={p}
+          viewerId={me?.id}
           canDelete={!!me && (me.id === p.author.id || me.role === 'MODERATOR' || me.role === 'ADMIN')}
           onComments={setCommenting}
           onDeleted={(id) => setRemoved((s) => new Set(s).add(id))}

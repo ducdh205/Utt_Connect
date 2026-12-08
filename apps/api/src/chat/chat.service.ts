@@ -7,6 +7,7 @@ import {
   type ReadersDto,
   type ChatMemberAddedEvent,
   type ChatMessageCreatedEvent,
+  type MessageHiddenEvent,
   type ConversationDto,
   type MessageDto,
   type Page,
@@ -16,6 +17,7 @@ import { ClassesService } from '../classes/classes.service';
 import { AppError } from '../common/errors';
 import { paginate } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
+import { SafetyService } from '../moderation/safety.service';
 import type { Attachment, Conversation, Message } from '../generated/prisma/client';
 import { UsersService } from '../users/users.service';
 
@@ -64,6 +66,7 @@ export class ChatService {
     private readonly users: UsersService,
     private readonly events: EventEmitter2,
     private readonly classes: ClassesService,
+    private readonly safety: SafetyService,
   ) {}
 
   /** Thành viên hiện tại (chưa leftAt) mới được đọc và gửi. Không phải thành viên (hoặc hội thoại không có) → 403. */
@@ -97,11 +100,19 @@ export class ChatService {
 
   /**
    * Gửi tin: phải là thành viên hiện tại. Kênh ANNOUNCEMENT chỉ giảng viên của lớp đăng (403).
-   * Lớp ARCHIVED chỉ đọc (409); CLOSING vẫn gửi được. Việc 8 thêm kiểm tra bị hạn chế.
+   * Lớp ARCHIVED chỉ đọc (409); CLOSING vẫn gửi được. Hội thoại DIRECT: hai bên đã chặn nhau thì 403
+   * (chặn không ảnh hưởng nhóm lớp chung). Kiểm tra bị hạn chế nằm ở sendMessage.
    */
   async assertCanPost(userId: string, conversationId: string): Promise<void> {
     await this.assertMember(userId, conversationId);
     const conv = await this.prisma.conversation.findUnique({ where: { id: conversationId }, select: { type: true, sectionId: true } });
+    if (conv?.type === 'DIRECT') {
+      for (const peerId of (await this.listActiveMemberIds(conversationId)).filter((id) => id !== userId)) {
+        if (await this.safety.isBlocked(userId, peerId)) {
+          throw new AppError(403, 'FORBIDDEN', 'Bạn không thể nhắn tin cho người này.');
+        }
+      }
+    }
     if (!conv?.sectionId) return;
     const section = await this.classes.getSectionBrief(conv.sectionId);
     if (conv.type === 'ANNOUNCEMENT' && section.lecturerId !== userId) {
@@ -189,6 +200,7 @@ export class ChatService {
     if (!body && attachmentIds.length === 0) throw new AppError(422, 'VALIDATION', 'Tin nhắn không được để trống.');
 
     await this.assertCanPost(senderId, conversationId);
+    await this.safety.assertNotRestricted(senderId, 'CHAT');
 
     const existing = await this.findByClientId(senderId, clientId);
     if (existing) return this.replayOf(existing, conversationId);
@@ -314,6 +326,62 @@ export class ChatService {
     return { items: await this.toMessageDtos(page.items), nextCursor: page.nextCursor };
   }
 
+  // ---------- kiểm duyệt (Việc 8) ----------
+
+  /** Thông tin tối thiểu của một tin để hàng đợi báo cáo hiển thị; không kiểm quyền. */
+  async getMessageBrief(messageId: string) {
+    const m = await this.prisma.message.findUnique({
+      where: { id: messageId },
+      select: { id: true, conversationId: true, body: true, senderId: true, hiddenAt: true, _count: { select: { attachments: true } } },
+    });
+    if (!m) return null;
+    const sender = await this.users.findById(m.senderId);
+    return {
+      id: m.id,
+      conversationId: m.conversationId,
+      body: m.body,
+      senderId: m.senderId,
+      senderName: sender?.name ?? null,
+      hidden: m.hiddenAt !== null,
+      attachmentCount: m._count.attachments,
+    };
+  }
+
+  /** true nếu người dùng đọc được hội thoại (cùng quy tắc assertCanRead). */
+  async canReadConversation(userId: string, conversationId: string): Promise<boolean> {
+    try {
+      await this.assertCanRead(userId, conversationId);
+      return true;
+    } catch (e) {
+      if (e instanceof AppError) return false;
+      throw e;
+    }
+  }
+
+  /** Ẩn một tin (kiểm duyệt). true nếu vừa ẩn; phát chat.message.hidden để gateway báo client ẩn tin. */
+  async hideMessage(messageId: string): Promise<boolean> {
+    const m = await this.prisma.message.findUnique({ where: { id: messageId }, select: { conversationId: true } });
+    if (!m) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin nhắn.');
+    const r = await this.prisma.message.updateMany({ where: { id: messageId, hiddenAt: null }, data: { hiddenAt: new Date() } });
+    if (r.count === 0) return false;
+    this.events.emit(CHAT_EVENTS.messageHidden, { conversationId: m.conversationId, messageId } satisfies MessageHiddenEvent);
+    return true;
+  }
+
+  /** Tin bị báo cáo cùng `before` tin liền trước nó (bỏ tin đã ẩn) theo (createdAt, id), cũ đến mới. Không kiểm tư cách thành viên. */
+  async getMessageContext(messageId: string, before = 5): Promise<{ message: MessageDto; before: MessageDto[] }> {
+    const target = await this.prisma.message.findUnique({ where: { id: messageId }, include: { attachments: true } });
+    if (!target) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin nhắn.');
+    const prev = await this.prisma.message.findMany({
+      where: { conversationId: target.conversationId, hiddenAt: null, ...beforeAnchor(target) },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: before,
+      include: { attachments: true },
+    });
+    const [message, ...rest] = await this.toMessageDtos([target, ...prev.reverse()]);
+    return { message, before: rest };
+  }
+
   /** Đánh dấu đã đọc đến messageId (chỉ tiến, không lùi). */
   async markRead(userId: string, conversationId: string, messageId: string): Promise<void> {
     await this.assertMember(userId, conversationId);
@@ -336,6 +404,7 @@ export class ChatService {
     if (fromId === toId) throw new AppError(422, 'VALIDATION', 'Bạn không thể nhắn tin cho chính mình.');
     const to = await this.users.findById(toId);
     if (!to || to.status !== 'ACTIVE') throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy người dùng này.');
+    if (await this.safety.isBlocked(fromId, toId)) throw new AppError(403, 'FORBIDDEN', 'Bạn không thể nhắn tin cho người này.');
     if (!opts.bypassPolicy && !(await this.users.canMessage(fromId, toId))) {
       throw new AppError(403, 'FORBIDDEN', 'Người này không nhận tin nhắn từ bạn.');
     }

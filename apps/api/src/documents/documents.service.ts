@@ -64,6 +64,14 @@ export class DocumentsService {
     return this.canRead(userId, role, doc);
   }
 
+  /** Thông tin tối thiểu cho hàng đợi báo cáo; không kiểm quyền. */
+  async getDocumentBrief(documentId: string) {
+    const doc = await this.prisma.document.findUnique({ where: { id: documentId } });
+    if (!doc) return null;
+    const uploader = await this.users.findById(doc.uploaderId);
+    return { id: doc.id, title: doc.title, uploaderId: doc.uploaderId, uploaderName: uploader?.name ?? null, removed: doc.removedAt !== null };
+  }
+
   /** Tài liệu chưa gỡ, không thì 404; người không đọc được thì 403. */
   private async readable(userId: string, documentId: string): Promise<Document> {
     const doc = await this.prisma.document.findUnique({ where: { id: documentId } });

@@ -1,0 +1,195 @@
+'use client';
+
+import { REPORT_REASON_MAX, type ReportTargetType } from '@utt/shared';
+import { Ban, Flag, MoreHorizontal } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ErrorNote } from '@/components/ui/ErrorNote';
+import { ApiError, apiFetch } from '@/lib/api';
+
+export interface SafetyMenuProps {
+  targetType: ReportTargetType;
+  targetId: string;
+  /** Nhãn đọc cho trình đọc màn hình, ví dụ "bài viết", "tin nhắn". */
+  noun: string;
+  /** Có thì thêm mục "Chặn <tên>". */
+  block?: { userId: string; name: string };
+  onBlocked?: () => void;
+  className?: string;
+}
+
+/** Menu "⋯" nhỏ: Báo cáo và Chặn. Dùng cho bài, bình luận, tin nhắn và hồ sơ. */
+export function SafetyMenu({ targetType, targetId, noun, block, onBlocked, className = '' }: SafetyMenuProps) {
+  const [open, setOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (e.target instanceof Node && root.current?.contains(e.target)) return;
+      setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  async function doBlock() {
+    setOpen(false);
+    if (!block || !window.confirm(`Chặn ${block.name}? Hai bên sẽ không nhắn riêng hay xem hồ sơ của nhau.`)) return;
+    try {
+      await apiFetch('/blocks', { method: 'POST', body: JSON.stringify({ userId: block.userId }) });
+      setNotice(`Đã chặn ${block.name}. Bỏ chặn tại mục Cá nhân.`);
+      onBlocked?.();
+    } catch (e) {
+      setNotice(e instanceof ApiError ? e.message : 'Không chặn được người này.');
+    }
+  }
+
+  return (
+    <div ref={root} className={`relative ${className}`}>
+      <button
+        type="button"
+        aria-label={`Tùy chọn cho ${noun}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-11 w-11 items-center justify-center text-muted"
+      >
+        <MoreHorizontal size={20} aria-hidden />
+      </button>
+      {open && (
+        <ul role="menu" className="absolute top-full right-0 z-30 w-48 rounded-lg border border-line bg-surface py-1 shadow-lg">
+          <li role="none">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                setReporting(true);
+              }}
+              className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-ink"
+            >
+              <Flag size={18} aria-hidden /> Báo cáo
+            </button>
+          </li>
+          {block && (
+            <li role="none">
+              <button type="button" role="menuitem" onClick={() => void doBlock()} className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-ink">
+                <Ban size={18} aria-hidden /> Chặn {block.name}
+              </button>
+            </li>
+          )}
+        </ul>
+      )}
+      <ReportDialog
+        open={reporting}
+        targetType={targetType}
+        targetId={targetId}
+        noun={noun}
+        onClose={() => setReporting(false)}
+        onSent={() => setNotice('Đã gửi báo cáo. Cảm ơn bạn.')}
+      />
+      {notice && (
+        <p role="status" data-testid="safety-notice" className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-lg border border-line bg-surface p-3 text-ink shadow-lg">
+          {notice}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ReportDialog({
+  open,
+  targetType,
+  targetId,
+  noun,
+  onClose,
+  onSent,
+}: {
+  open: boolean;
+  targetType: ReportTargetType;
+  targetId: string;
+  noun: string;
+  onClose: () => void;
+  onSent: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) {
+      setReason('');
+      setError(null);
+      d.showModal();
+    }
+    if (!open && d.open) d.close();
+  }, [open]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy || !reason.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await apiFetch('/reports', { method: 'POST', body: JSON.stringify({ targetType, targetId, reason: reason.trim() }) });
+      onSent();
+      onClose();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Không gửi được báo cáo.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <dialog
+      ref={ref}
+      aria-label={`Báo cáo ${noun}`}
+      onClose={onClose}
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface p-4 text-ink backdrop:bg-ink/50"
+    >
+      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
+        <h2 className="text-lg font-bold text-brand">Báo cáo {noun}</h2>
+        <label className="flex flex-col gap-1">
+          <span>Lý do báo cáo</span>
+          <textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            maxLength={REPORT_REASON_MAX}
+            rows={4}
+            required
+            className="rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink"
+          />
+          <span className="text-sm text-muted">
+            {reason.length}/{REPORT_REASON_MAX}
+          </span>
+        </label>
+        {error && <ErrorNote>{error}</ErrorNote>}
+        <div className="flex gap-2">
+          <button type="button" onClick={onClose} className="min-h-11 flex-1 rounded-lg border border-brand bg-surface px-4 font-bold text-brand">
+            Hủy
+          </button>
+          <button type="submit" disabled={busy || !reason.trim()} className="min-h-11 flex-1 rounded-lg bg-accent px-4 font-bold text-brand disabled:opacity-50">
+            Gửi báo cáo
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}

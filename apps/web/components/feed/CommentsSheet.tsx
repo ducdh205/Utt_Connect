@@ -4,14 +4,17 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { COMMENT_BODY_MAX, type CommentDto, type Page, type PostDto } from '@utt/shared';
 import { Send, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { ApiError, apiFetch } from '@/lib/api';
+import { useMe } from '@/lib/chat';
 import { formatRelative } from '@/lib/time';
 
 /** Bình luận của một bài, mở trong bảng trượt từ dưới lên (dialog gốc). */
 export function CommentsSheet({ post, onClose, onCommented }: { post: PostDto | null; onClose: () => void; onCommented: (postId: string) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const qc = useQueryClient();
+  const { data: me } = useMe();
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -75,10 +78,21 @@ export function CommentsSheet({ post, onClose, onCommented }: { post: PostDto | 
           {q.isSuccess && comments.length === 0 && <li className="text-muted">Chưa có bình luận nào.</li>}
           {comments.map((c) => (
             <li key={c.id} data-testid="comment">
-              <p className="flex items-baseline gap-2">
-                <span className="font-bold text-ink">{c.author.name}</span>
-                <span className="text-sm text-muted">{formatRelative(c.createdAt)}</span>
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="flex items-baseline gap-2">
+                  <span className="font-bold text-ink">{c.author.name}</span>
+                  <span className="text-sm text-muted">{formatRelative(c.createdAt)}</span>
+                </p>
+                {me && me.id !== c.author.id && (
+                  <SafetyMenu
+                    targetType="COMMENT"
+                    targetId={c.id}
+                    noun="bình luận"
+                    block={{ userId: c.author.id, name: c.author.name }}
+                    onBlocked={() => void qc.resetQueries({ queryKey: ['comments', postId] })}
+                  />
+                )}
+              </div>
               <p className="break-words whitespace-pre-wrap text-base text-ink">{c.body}</p>
             </li>
           ))}

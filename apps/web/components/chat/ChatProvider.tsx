@@ -1,11 +1,11 @@
 'use client';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { SOCKET_EVENTS, type MessageDto } from '@utt/shared';
+import { SOCKET_EVENTS, type MessageDto, type MessageUpdatedPayload } from '@utt/shared';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
-import { addToThread, conversationsKey, meKey, syncAllThreads, threadKey } from '@/lib/chat';
+import { addToThread, conversationsKey, meKey, removeFromThread, syncAllThreads, threadKey } from '@/lib/chat';
 import { onDelivered, startOutbox, stopOutbox } from '@/lib/outbox';
 import { notificationsKey } from '@/lib/notifications';
 import { registerServiceWorker } from '@/lib/push';
@@ -22,6 +22,10 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       addToThread(qc, m);
       void qc.invalidateQueries({ queryKey: conversationsKey });
     };
+    const onUpdated = (u: MessageUpdatedPayload) => {
+      if (u.hidden) removeFromThread(qc, u.conversationId, u.id);
+      void qc.invalidateQueries({ queryKey: conversationsKey });
+    };
     const onRemoved = ({ conversationId }: { conversationId: string }) => {
       qc.removeQueries({ queryKey: threadKey(conversationId) });
       void qc.invalidateQueries({ queryKey: conversationsKey });
@@ -35,6 +39,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       void syncAllThreads(qc);
     };
     socket.on(SOCKET_EVENTS.serverToClient.messageNew, onNew);
+    socket.on(SOCKET_EVENTS.serverToClient.messageUpdated, onUpdated);
     socket.on(SOCKET_EVENTS.serverToClient.conversationRemoved, onRemoved);
     socket.on(SOCKET_EVENTS.serverToClient.conversationNew, onConversationNew);
     socket.on(SOCKET_EVENTS.serverToClient.notificationNew, onNotification);
@@ -47,7 +52,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     let alive = true;
     // Hàng đợi gửi lại gắn với người dùng hiện tại; biết "tôi là ai" rồi mới nạp.
     void qc
-      .fetchQuery({ queryKey: meKey, queryFn: () => apiFetch<{ id: string; role: string }>('/me'), staleTime: Infinity })
+      .fetchQuery({ queryKey: meKey, queryFn: () => apiFetch<{ id: string; role: string; status: string }>('/me'), staleTime: Infinity })
       .then((me) => {
         if (alive) void startOutbox(me.id);
       })
@@ -55,6 +60,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     return () => {
       alive = false;
       socket.off(SOCKET_EVENTS.serverToClient.messageNew, onNew);
+      socket.off(SOCKET_EVENTS.serverToClient.messageUpdated, onUpdated);
       socket.off(SOCKET_EVENTS.serverToClient.conversationRemoved, onRemoved);
       socket.off(SOCKET_EVENTS.serverToClient.conversationNew, onConversationNew);
       socket.off(SOCKET_EVENTS.serverToClient.notificationNew, onNotification);

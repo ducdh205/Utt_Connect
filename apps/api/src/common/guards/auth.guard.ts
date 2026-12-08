@@ -4,6 +4,7 @@ import type { Request } from 'express';
 import { SessionService, type SessionUser } from '../../auth/session.service';
 import { ALLOW_PENDING } from '../decorators/allow-pending';
 import { IS_PUBLIC } from '../decorators/public';
+import { SafetyService } from '../../moderation/safety.service';
 import { AppError } from '../errors';
 
 export const SESSION_COOKIE = 'sid';
@@ -13,6 +14,7 @@ export class AuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly sessions: SessionService,
+    private readonly safety: SafetyService,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -28,6 +30,7 @@ export class AuthGuard implements CanActivate {
       throw new AppError(403, 'FORBIDDEN', 'Tài khoản của bạn đang chờ quản trị viên duyệt.');
     }
     req.user = user;
+    await this.safety.recordActivity(user.id);
     return true;
   }
 }
