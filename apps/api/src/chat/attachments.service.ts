@@ -8,6 +8,10 @@ import { PrismaService } from '../common/prisma.service';
 import { StorageService } from '../common/storage.service';
 import { ChatService } from './chat.service';
 import { INLINE_MIMES, contentDisposition, sniffMime } from '../common/mime';
+import type { Prisma } from '../generated/prisma/client';
+import type { PostAccess } from './post-access';
+
+const POST_IMAGE_MIMES = new Set(['image/png', 'image/jpeg']);
 
 export interface AttachmentContent {
   stream: Readable;
@@ -24,6 +28,13 @@ export class AttachmentsService {
     private readonly chat: ChatService,
   ) {}
 
+  private posts?: PostAccess;
+
+  /** Module feed đăng ký cổng quyền xem ảnh bài đăng lúc khởi động (tránh phụ thuộc vòng chat ↔ feed). */
+  registerPostAccess(access: PostAccess): void {
+    this.posts = access;
+  }
+
   async upload(userId: string, file: UploadedFileInfo | undefined): Promise<AttachmentDto> {
     if (!file) throw new AppError(422, 'VALIDATION', 'Chưa chọn tệp để tải lên.');
     if (file.buffer.length === 0) throw new AppError(422, 'VALIDATION', 'Tệp rỗng.');
@@ -37,11 +48,33 @@ export class AttachmentsService {
     return { id: row.id, name: row.name, mime: row.mime, size: row.size };
   }
 
-  /** Tệp đã gửi: thành viên hiện tại của hội thoại. Chưa gửi: chỉ người tải lên. */
+  /** Ảnh cho bài đăng: của chính người đăng, chưa dùng ở đâu, đúng png/jpeg (theo nội dung). Sai → 422. */
+  async assertPostImages(userId: string, ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    const rows = await this.prisma.attachment.findMany({ where: { id: { in: ids } } });
+    const ok =
+      rows.length === ids.length &&
+      rows.every((r) => r.uploaderId === userId && r.messageId === null && r.postId === null && POST_IMAGE_MIMES.has(r.mime));
+    if (!ok) throw new AppError(422, 'VALIDATION', 'Ảnh đính kèm không hợp lệ: chỉ nhận ảnh PNG hoặc JPEG do bạn tải lên và chưa dùng.');
+  }
+
+  /** Gắn ảnh vào bài trong giao dịch của người gọi; cập nhật có điều kiện nên hai lần đăng song song không cùng chiếm một ảnh. */
+  async claimForPost(tx: Prisma.TransactionClient, userId: string, postId: string, ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    const claimed = await tx.attachment.updateMany({
+      where: { id: { in: ids }, uploaderId: userId, messageId: null, postId: null },
+      data: { postId },
+    });
+    if (claimed.count !== ids.length) throw new AppError(422, 'VALIDATION', 'Ảnh đính kèm đã được dùng cho bài khác.');
+  }
+
+  /** Tệp đã gửi: thành viên hiện tại của hội thoại. Ảnh bài đăng: mọi người dùng đăng nhập khi bài chưa ẩn. Chưa gửi: chỉ người tải lên. */
   private async findAccessible(userId: string, id: string) {
     const att = await this.prisma.attachment.findUnique({ where: { id } });
     if (!att) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tệp này.');
-    if (att.messageId) {
+    if (att.postId) {
+      if (!(await this.posts?.isPostVisible(att.postId))) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tệp này.');
+    } else if (att.messageId) {
       const msg = await this.prisma.message.findUnique({ where: { id: att.messageId }, select: { conversationId: true } });
       if (!msg) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tệp này.');
       await this.chat.assertMember(userId, msg.conversationId);

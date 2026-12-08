@@ -360,6 +360,7 @@ model Attachment {
   id         String   @id @default(uuid())
   createdAt  DateTime @default(now())
   messageId  String?
+  postId     String?
   uploaderId String
   storageKey String
   name       String
@@ -367,8 +368,10 @@ model Attachment {
   size       Int
 
   message Message? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  post    Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
 
   @@index([messageId])
+  @@index([postId])
   @@index([uploaderId])
 }
 
@@ -493,6 +496,7 @@ model Post {
   department Department? @relation(fields: [departmentId], references: [id])
   comments   Comment[]
   reactions  Reaction[]
+  images     Attachment[]
 
   @@index([createdAt, id])
 }

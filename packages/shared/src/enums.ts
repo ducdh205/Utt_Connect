@@ -12,3 +12,15 @@ export type SectionStatus = (typeof SECTION_STATUSES)[number];
 
 export const CONVERSATION_TYPES = ['DIRECT', 'GROUP', 'SECTION', 'ANNOUNCEMENT', 'ASSIGNMENT'] as const;
 export type ConversationType = (typeof CONVERSATION_TYPES)[number];
+
+export const TOPICS = ['STUDY', 'LIFE', 'QA', 'EVENT', 'OTHER'] as const;
+export type Topic = (typeof TOPICS)[number];
+
+/** Nhãn hiển thị của chủ đề bảng tin. */
+export const TOPIC_LABELS: Record<Topic, string> = {
+  STUDY: 'Học tập',
+  LIFE: 'Đời sống',
+  QA: 'Hỏi đáp',
+  EVENT: 'Sự kiện',
+  OTHER: 'Khác',
+};

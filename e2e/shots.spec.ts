@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { loginDemo } from './helpers';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,10 +15,27 @@ const DIR = join(__dirname, 'screenshots');
 
 test.use({ viewport: { width: 375, height: 800 } });
 
+/** Bài mẫu cho ảnh chụp bảng tin (chỉ tạo khi bảng tin chưa có bài mẫu). */
+async function seedFeedPosts(page: Page) {
+  const marker = 'Chào các bạn K66';
+  const cur = (await (await page.request.get('/api/feed?limit=50')).json()) as { items: { body: string }[] };
+  if (cur.items.some((p) => p.body.startsWith(marker))) return;
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64');
+  const up = await page.request.post('/api/uploads', { multipart: { file: { name: 'anh.png', mimeType: 'image/png', buffer: png } } });
+  const img = (await up.json()) as { id: string };
+  const posts = [
+    { topic: 'QA', body: 'Bài 3 môn Cơ sở dữ liệu nộp ở đâu vậy mọi người?' },
+    { topic: 'EVENT', body: 'Thứ Bảy này khoa tổ chức ngày hội việc làm tại hội trường A.\nAi đi thì đăng ký nhé!', imageIds: [img.id] },
+    { topic: 'STUDY', body: marker + ', mình lập nhóm ôn thi giữa kỳ, bạn nào cần thì nhắn mình.' },
+  ];
+  for (const post of posts) await page.request.post('/api/posts', { data: post });
+}
+
 for (const p of PAGES) {
   test(`chụp ${p.name}`, async ({ page }) => {
     mkdirSync(DIR, { recursive: true });
     if (p.auth) await loginDemo(page, p.as);
+    if (p.name === 'feed') await seedFeedPosts(page);
     await page.goto(p.path);
     await page.waitForLoadState('networkidle');
     await page.screenshot({ path: join(DIR, `${p.name}.png`), fullPage: true });

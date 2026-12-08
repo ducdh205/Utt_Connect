@@ -43,6 +43,10 @@ export class UsersService {
     return this.prisma.user.findUnique({ where: { email: email.toLowerCase() } });
   }
 
+  async departmentExists(id: string): Promise<boolean> {
+    return (await this.prisma.department.count({ where: { id } })) > 0;
+  }
+
   findByIds(ids: string[]): Promise<User[]> {
     return this.prisma.user.findMany({ where: { id: { in: ids } } });
   }

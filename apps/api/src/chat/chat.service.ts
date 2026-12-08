@@ -206,7 +206,7 @@ export class ChatService {
         });
         if (attachmentIds.length > 0) {
           const claimed = await tx.attachment.updateMany({
-            where: { id: { in: attachmentIds }, uploaderId: senderId, messageId: null },
+            where: { id: { in: attachmentIds }, uploaderId: senderId, messageId: null, postId: null },
             data: { messageId: created.id },
           });
           if (claimed.count !== attachmentIds.length) {
