@@ -9,6 +9,9 @@ import { DocumentsService } from './documents.service';
 const UUID = new ParseUUIDPipe({
   exceptionFactory: () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy tài liệu này.'),
 });
+const COURSE_UUID = new ParseUUIDPipe({
+  exceptionFactory: () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy môn học này.'),
+});
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
 @Controller()
@@ -16,7 +19,7 @@ export class DocumentsController {
   constructor(private readonly documents: DocumentsService) {}
 
   @Get('courses/:id/documents')
-  list(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string, @Query('sectionId') sectionId?: string) {
+  list(@CurrentUser() user: SessionUser, @Param('id', COURSE_UUID) id: string, @Query('sectionId') sectionId?: string) {
     return this.documents.listForCourse(user.id, id, sectionId || undefined);
   }
 

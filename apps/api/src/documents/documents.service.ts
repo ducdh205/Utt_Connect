@@ -97,14 +97,25 @@ export class DocumentsService {
       }
     }
 
+    if (sectionId && (await this.classes.getSectionBrief(sectionId)).status === 'ARCHIVED') {
+      throw new AppError(409, 'CONFLICT', 'Lớp đã lưu trữ, không thể tải tài liệu lên');
+    }
+
     const mime = await sniffDocumentMime(file.buffer);
     if (!mime) throw new AppError(422, 'VALIDATION', 'Loại tệp không được hỗ trợ');
 
     const storageKey = `documents/${randomUUID()}`;
     await this.storage.put(storageKey, file.buffer, mime);
-    const doc = await this.prisma.document.create({
-      data: { courseId: input.courseId, sectionId, uploaderId: userId, title, storageKey, mime, size: file.buffer.length, visibility: input.visibility },
-    });
+    let doc: Document;
+    try {
+      doc = await this.prisma.document.create({
+        data: { courseId: input.courseId, sectionId, uploaderId: userId, title, storageKey, mime, size: file.buffer.length, visibility: input.visibility },
+      });
+    } catch (e) {
+      // Không để lại đối tượng mồ côi trong kho khi ghi CSDL lỗi.
+      await this.storage.remove(storageKey).catch(() => undefined);
+      throw e;
+    }
     this.emit(DOCUMENT_EVENTS.uploaded, doc.id);
     return doc;
   }
@@ -122,12 +133,20 @@ export class DocumentsService {
       include: { uploader: { select: { id: true, name: true } }, ratings: { select: { userId: true, stars: true } } },
     });
     const allowed = new Map<string, boolean>();
+    const sectionLecturer = new Map<string, boolean>();
+    const courseLecturer = await this.classes.isCourseLecturer(userId, courseId);
+    const canManageAll = isStaff(role) || courseLecturer;
     const items: DocumentDto[] = [];
     for (const d of rows) {
       if (d.visibility === 'SECTION') {
         const key = d.sectionId ?? '';
         if (!allowed.has(key)) allowed.set(key, await this.canRead(userId, role, d));
         if (!allowed.get(key)) continue;
+      }
+      let canChangeVisibility = courseLecturer;
+      if (d.sectionId) {
+        if (!sectionLecturer.has(d.sectionId)) sectionLecturer.set(d.sectionId, await this.classes.isSectionLecturer(userId, d.sectionId));
+        canChangeVisibility = sectionLecturer.get(d.sectionId) as boolean;
       }
       const stars = d.ratings.map((r) => r.stars);
       items.push({
@@ -143,6 +162,8 @@ export class DocumentsService {
         avgStars: stars.length ? Math.round((stars.reduce((a, b) => a + b, 0) / stars.length) * 10) / 10 : null,
         ratingCount: stars.length,
         myStars: d.ratings.find((r) => r.userId === userId)?.stars ?? null,
+        canRemove: d.uploaderId === userId || canManageAll,
+        canChangeVisibility,
       });
     }
     return { items, nextCursor: null };

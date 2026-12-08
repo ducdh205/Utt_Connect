@@ -3,6 +3,8 @@ import { DOCUMENT_EVENTS } from '@utt/shared';
 import JSZip from 'jszip';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { StorageService } from '../src/common/storage.service';
+import { sniffDocumentMime } from '../src/documents/doc-mime';
 import { DocumentsService } from '../src/documents/documents.service';
 import { makeFactories } from './factories';
 import { bootApp, loginAs, resetDb, type Ctx } from './helpers';
@@ -243,6 +245,68 @@ describe('documents: kho tài liệu', () => {
     expect(r.status).toBe(200);
     expect(r.body.visibility).toBe('SECTION');
     expect((await agent.patch(`/api/documents/${doc.id}`).send({ visibility: 'X' })).status).toBe(422);
+  });
+
+  it('ghi CSDL lỗi sau khi lưu tệp → xóa đối tượng đã lưu rồi ném lại lỗi', async () => {
+    const { sv1, section, courseId } = await setup();
+    const storage = ctx.app.get(StorageService);
+    const removeSpy = jest.spyOn(storage, 'remove');
+    const createSpy = jest.spyOn(ctx.prisma.document, 'create').mockRejectedValueOnce(new Error('db down'));
+    try {
+      await expect(upload(sv1.id, courseId, section.id)).rejects.toThrow('db down');
+      expect(removeSpy).toHaveBeenCalledTimes(1);
+      expect(removeSpy.mock.calls[0][0]).toMatch(/^documents\/[0-9a-f-]{36}$/);
+    } finally {
+      createSpy.mockRestore();
+      removeSpy.mockRestore();
+    }
+  });
+
+  it('tải lên lớp ARCHIVED → 409 CONFLICT', async () => {
+    const { sv1, section, courseId } = await setup();
+    await ctx.prisma.classSection.update({ where: { id: section.id }, data: { status: 'ARCHIVED', archivedAt: new Date() } });
+    const agent = await loginAs(ctx, 'sv1@demo.test');
+    const res = await agent
+      .post('/api/documents')
+      .field('courseId', courseId)
+      .field('sectionId', section.id)
+      .field('visibility', 'COURSE')
+      .field('title', 'T')
+      .attach('file', PDF, 'a.pdf');
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ code: 'CONFLICT', message: 'Lớp đã lưu trữ, không thể tải tài liệu lên' });
+    expect(await ctx.prisma.document.count({ where: { uploaderId: sv1.id } })).toBe(0);
+  });
+
+  it('danh sách có canRemove và canChangeVisibility theo từng người xem; zip quá nhiều mục bị từ chối', async () => {
+    const { sv1, sv2, section, courseId } = await setup();
+    await f.user({ role: 'LECTURER', email: 'gv2@demo.test' });
+    const doc = await upload(sv1.id, courseId, section.id, 'COURSE');
+    const flags = async (email: string) => {
+      const r = await (await loginAs(ctx, email)).get(`/api/courses/${courseId}/documents`);
+      const { canRemove, canChangeVisibility } = r.body.items[0];
+      return { canRemove, canChangeVisibility };
+    };
+    expect(await flags('sv1@demo.test')).toEqual({ canRemove: true, canChangeVisibility: false });
+    expect(await flags('sv2@demo.test')).toEqual({ canRemove: false, canChangeVisibility: false });
+    expect(await flags('gv@demo.test')).toEqual({ canRemove: true, canChangeVisibility: true });
+    expect(await flags('mod@demo.test')).toEqual({ canRemove: true, canChangeVisibility: false });
+    expect(await flags('gv2@demo.test')).toEqual({ canRemove: false, canChangeVisibility: false });
+    void sv2;
+    void doc;
+
+    const many = new JSZip();
+    many.file('[Content_Types].xml', '<Types/>');
+    many.file('word/document.xml', '<x/>');
+    for (let i = 0; i < 10_000; i++) many.file(`junk/${i}.txt`, '');
+    await expect(sniffDocumentMime(await many.generateAsync({ type: 'nodebuffer' }))).resolves.toBeNull();
+  });
+
+  it('id môn không hợp lệ ở danh sách tài liệu → 404 "Không tìm thấy môn học này."', async () => {
+    await setup();
+    const r = await (await loginAs(ctx, 'sv1@demo.test')).get('/api/courses/not-a-uuid/documents');
+    expect(r.status).toBe(404);
+    expect(r.body.message).toBe('Không tìm thấy môn học này.');
   });
 
   it('GET /api/courses/:id trả {id, code, name}; không có → 404', async () => {

@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DocumentDto } from '@utt/shared';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { ApiError, apiFetch } from '@/lib/api';
-import { useMe } from '@/lib/chat';
 import { formatDate } from '@/lib/time';
 
 const TYPE_LABEL: Record<string, string> = {
@@ -51,15 +50,11 @@ export function DocumentsPanel({
   courseId,
   sectionId,
   canUpload = false,
-  canManage = false,
 }: {
   courseId: string;
   sectionId?: string;
   canUpload?: boolean;
-  /** Giảng viên của lớp hoặc ADMIN: được gỡ mọi tài liệu (API vẫn kiểm lại). */
-  canManage?: boolean;
 }) {
-  const { data: me } = useMe();
   const [docs, setDocs] = useState<DocumentDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -133,7 +128,19 @@ export function DocumentsPanel({
     }
   }
 
-  const canRemove = (d: DocumentDto) => !!me && (d.uploader.id === me.id || canManage || me.role === 'ADMIN' || me.role === 'MODERATOR');
+  async function setVisibility(doc: DocumentDto, visibility: 'SECTION' | 'COURSE') {
+    if (doc.visibility === visibility) return;
+    setBusyId(doc.id);
+    setError(null);
+    try {
+      await apiFetch(`/documents/${doc.id}`, { method: 'PATCH', body: JSON.stringify({ visibility }) });
+      await load();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Không đổi được phạm vi chia sẻ.');
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -169,6 +176,22 @@ export function DocumentsPanel({
                 </p>
               </div>
             </div>
+            {d.canChangeVisibility && (
+              <div role="group" aria-label="Phạm vi chia sẻ" data-testid="visibility-toggle" className="flex overflow-hidden rounded-lg border border-brand">
+                {(['SECTION', 'COURSE'] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    disabled={busyId === d.id}
+                    aria-pressed={d.visibility === v}
+                    onClick={() => void setVisibility(d, v)}
+                    className={`min-h-11 flex-1 px-3 font-semibold disabled:opacity-60 ${d.visibility === v ? 'bg-brand text-surface' : 'bg-surface text-brand'}`}
+                  >
+                    {v === 'SECTION' ? 'Lớp' : 'Cả môn'}
+                  </button>
+                ))}
+              </div>
+            )}
             <Stars doc={d} busy={busyId === d.id} onRate={(n) => void rate(d, n)} />
             <div className="flex gap-2">
               <a
@@ -180,7 +203,7 @@ export function DocumentsPanel({
                 <Download size={20} aria-hidden />
                 Mở
               </a>
-              {canRemove(d) && (
+              {d.canRemove && (
                 <button
                   type="button"
                   disabled={busyId === d.id}

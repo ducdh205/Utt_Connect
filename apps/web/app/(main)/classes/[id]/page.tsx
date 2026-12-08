@@ -172,7 +172,7 @@ function SectionView() {
           ))}
         {tab === 'members' && <MembersTab sectionId={id} canManage={canManage && !archived} />}
         {tab === 'documents' && (
-          section && <DocumentsPanel courseId={section.course.id} sectionId={id} canUpload={!archived} canManage={canManage} />
+          section && <DocumentsPanel courseId={section.course.id} sectionId={id} canUpload={!archived} />
         )}
         {tab === 'deadlines' && (
           <>

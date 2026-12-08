@@ -13,6 +13,10 @@ export interface DocumentDto {
   avgStars: number | null;
   ratingCount: number;
   myStars: number | null;
+  /** Người xem được gỡ tài liệu này (cùng quy tắc với removeDocument). */
+  canRemove: boolean;
+  /** Người xem được đổi phạm vi chia sẻ (giảng viên của lớp, hoặc của môn nếu không gắn lớp). */
+  canChangeVisibility: boolean;
 }
 
 export interface CourseBriefDto {

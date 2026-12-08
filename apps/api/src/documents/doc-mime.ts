@@ -5,6 +5,9 @@ const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.doc
 const PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
+/** Tệp Office thật có vài trăm mục; zip nhiều hơn mức này bị coi là không hỗ trợ. */
+const MAX_ZIP_ENTRIES = 10_000;
+
 export const DOCUMENT_EXT: Record<string, string> = {
   'application/pdf': 'pdf',
   'image/png': 'png',
@@ -31,6 +34,7 @@ export async function sniffDocumentMime(buf: Buffer): Promise<string | null> {
   } catch {
     return null;
   }
+  if (names.length > MAX_ZIP_ENTRIES) return null;
   if (!names.includes('[Content_Types].xml')) return null;
   const has = (dir: string) => names.some((n) => n.startsWith(dir));
   if (has('word/')) return DOCX;
