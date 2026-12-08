@@ -17,7 +17,10 @@ test.describe('khung giao diện', () => {
     expect(fg).toBe('rgb(255, 255, 255)');
     const topbarHeight = await page.getByTestId('topbar').evaluate((el) => el.getBoundingClientRect().height);
     expect(topbarHeight).toBe(56);
-    await expect(bottom.getByRole('link', { name: 'Bảng tin' })).toHaveAttribute('aria-current', 'page');
+    const active = bottom.getByRole('link', { name: 'Bảng tin' });
+    await expect(active).toHaveAttribute('aria-current', 'page');
+    expect(await active.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(38, 34, 98)');
+    expect(await active.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe('rgb(247, 148, 33)');
   });
 
   test('1280px: thấy SideNav, không thấy thanh dưới, nội dung tối đa 680px', async ({ page }) => {

@@ -21,10 +21,10 @@ export function BottomNav() {
                 href={href}
                 aria-current={active ? 'page' : undefined}
                 className={`flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-4 text-xs font-medium ${
-                  active ? 'border-accent text-accent' : 'border-transparent text-ink'
+                  active ? 'border-accent font-bold text-brand' : 'border-transparent text-ink'
                 }`}
               >
-                <Icon size={22} aria-hidden />
+                <Icon size={22} aria-hidden className={active ? 'text-accent' : undefined} />
                 <span>{label}</span>
               </Link>
             </li>
