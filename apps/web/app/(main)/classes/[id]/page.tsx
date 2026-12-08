@@ -1,110 +1,83 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { compareVnName, toSearch } from '@utt/shared';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { CLOSING_DAYS } from '@utt/shared';
+import { AnnouncementsTab } from '@/components/classes/AnnouncementsTab';
+import { MembersTab } from '@/components/classes/MembersTab';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { ApiError, apiFetch } from '@/lib/api';
+import { useConversations, useMe } from '@/lib/chat';
+import { formatShort } from '@/lib/time';
 
-interface Member {
-  id: string;
-  name: string;
-  studentCode: string | null;
-  isLeader: boolean;
-}
+type Status = 'ACTIVE' | 'CLOSING' | 'ARCHIVED';
 interface SectionDetail {
   id: string;
   code: string;
+  status: Status;
+  closingAt: string | null;
   course: { code: string; name: string };
   semester: { name: string };
   lecturer: { id: string; name: string };
 }
-interface Me {
-  id: string;
-  role: string;
-}
 
-export default function SectionPage() {
+const TABS = [
+  { key: 'chat', label: 'Trò chuyện' },
+  { key: 'announcements', label: 'Thông báo' },
+  { key: 'members', label: 'Thành viên' },
+  { key: 'documents', label: 'Tài liệu' },
+  { key: 'deadlines', label: 'Hạn nộp' },
+] as const;
+type TabKey = (typeof TABS)[number]['key'];
+const isTab = (v: string | null): v is TabKey => TABS.some((t) => t.key === v);
+
+function SectionView() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const search = useSearchParams();
+  const tab: TabKey = isTab(search.get('tab')) ? (search.get('tab') as TabKey) : 'chat';
   const [section, setSection] = useState<SectionDetail | null>(null);
-  const [members, setMembers] = useState<Member[] | null>(null);
-  const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<Member | null>(null);
-  const [sheetError, setSheetError] = useState<string | null>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeRef = useRef<HTMLDialogElement>(null);
+  const { data: me } = useMe();
+  const { data: conversations } = useConversations();
 
-  const fail = (e: unknown) => setError(e instanceof ApiError ? e.message : 'Không tải được thông tin lớp.');
-
-  const loadMembers = useCallback(
-    () => apiFetch<{ items: Member[] }>(`/sections/${id}/members`).then((r) => setMembers(r.items)),
+  const load = useCallback(
+    () =>
+      apiFetch<SectionDetail>(`/sections/${id}`)
+        .then(setSection)
+        .catch((e: unknown) => setError(e instanceof ApiError ? e.message : 'Không tải được thông tin lớp.')),
     [id],
   );
-
   useEffect(() => {
-    apiFetch<SectionDetail>(`/sections/${id}`).then(setSection).catch(fail);
-    loadMembers().catch(fail);
-    apiFetch<Me>('/me').then(setMe).catch(() => undefined);
-  }, [id, loadMembers]);
+    void load();
+  }, [load]);
 
-  const canManage = !!me && !!section && (me.role === 'ADMIN' || me.id === section.lecturer.id);
+  const isLecturer = !!me && !!section && me.id === section.lecturer.id;
+  const canManage = !!me && !!section && (me.role === 'ADMIN' || isLecturer);
+  const archived = section?.status === 'ARCHIVED';
+  const chatConv = conversations?.find((c) => c.sectionId === id && c.type === 'SECTION');
+  const annConv = conversations?.find((c) => c.sectionId === id && c.type === 'ANNOUNCEMENT');
 
-  // Lớp trưởng lên đầu, còn lại theo thứ tự Việt Nam (tên trước, rồi họ đệm).
-  const sorted = useMemo(
-    () =>
-      [...(members ?? [])].sort(
-        (a, b) => Number(b.isLeader) - Number(a.isLeader) || compareVnName(a.name, b.name),
-      ),
-    [members],
-  );
-  const visible = useMemo(() => {
-    const q = toSearch(query);
-    if (!q) return sorted;
-    return sorted.filter((m) => toSearch(m.name).includes(q) || toSearch(m.studentCode ?? '').includes(q));
-  }, [sorted, query]);
-
-  // Dialog gốc: showModal() lo focus ban đầu, bẫy focus, Escape và trả focus về dòng đã bấm.
-  useEffect(() => {
-    const d = dialogRef.current;
-    if (!d) return;
-    if (selected && !d.open) d.showModal();
-    if (!selected && d.open) d.close();
-  }, [selected]);
-
-  const closeSheet = () => {
-    if (!busy) dialogRef.current?.close();
-  };
-
-  async function toggle(m: Member) {
+  async function act(path: 'close' | 'reopen') {
     setBusy(true);
-    setSheetError(null);
+    setActionError(null);
     try {
-      await apiFetch(`/sections/${id}/leader`, {
-        method: 'PATCH',
-        body: JSON.stringify({ userId: m.id, isLeader: !m.isLeader }),
-      });
-      await loadMembers();
-      dialogRef.current?.close();
+      await apiFetch(`/sections/${id}/${path}`, { method: 'POST' });
+      closeRef.current?.close();
+      await load();
     } catch (e) {
-      setSheetError(e instanceof ApiError ? e.message : 'Không cập nhật được lớp trưởng.');
+      closeRef.current?.close();
+      setActionError(e instanceof ApiError ? e.message : 'Không thực hiện được thao tác.');
     } finally {
       setBusy(false);
     }
   }
 
-  const rowContent = (m: Member) => (
-    <>
-      <span className="min-w-0 flex-1 truncate font-semibold text-ink">{m.name}</span>
-      {m.studentCode && <span className="shrink-0 text-sm text-muted">{m.studentCode}</span>}
-      {m.isLeader && (
-        <span className="shrink-0 rounded-lg bg-accent px-2 py-0.5 text-sm font-semibold text-brand">Lớp trưởng</span>
-      )}
-    </>
-  );
-  const rowClass = 'flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left';
+  const closingUntil = section?.closingAt ? new Date(new Date(section.closingAt).getTime() + CLOSING_DAYS * 86_400_000).toISOString() : null;
 
   return (
     <section className="flex flex-col gap-4">
@@ -120,78 +93,135 @@ export default function SectionPage() {
           <p className="text-muted">Giảng viên: {section.lecturer.name}</p>
         </header>
       )}
-      <h2 className="text-lg font-bold text-brand">Thành viên</h2>
-      {members === null && !error && <p className="text-muted">Đang tải...</p>}
-      {members && (
-        <>
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tìm theo tên hoặc mã SV"
-            aria-label="Tìm thành viên"
-            className="min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-ink"
-          />
-          <p className="text-sm text-muted" data-testid="member-count">
-            {query.trim() ? `${visible.length} / ${members.length} kết quả` : `${members.length} thành viên`}
-          </p>
-          <ul className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface">
-            {visible.map((m) => (
-              <li key={m.id} data-testid="member-row" className="border-b border-line last:border-b-0">
-                {canManage ? (
-                  <button type="button" onClick={() => setSelected(m)} className={rowClass}>
-                    {rowContent(m)}
-                  </button>
-                ) : (
-                  <div className={rowClass}>{rowContent(m)}</div>
-                )}
-              </li>
-            ))}
-          </ul>
-        </>
+      {archived && (
+        <p data-testid="archived-banner" className="rounded-lg border-l-4 border-accent bg-surface p-3 font-semibold text-ink">
+          Lớp đã lưu trữ, chỉ đọc
+        </p>
+      )}
+      {section?.status === 'CLOSING' && (
+        <p data-testid="closing-banner" className="rounded-lg border-l-4 border-accent bg-surface p-3 text-ink">
+          Môn đã kết thúc. Lớp vẫn nhắn tin được{closingUntil ? ` đến ${formatShort(closingUntil)}` : ''}, sau đó chuyển sang chỉ đọc.
+        </p>
+      )}
+      {actionError && <ErrorNote>{actionError}</ErrorNote>}
+      {isLecturer && section?.status === 'ACTIVE' && (
+        <button
+          type="button"
+          onClick={() => closeRef.current?.showModal()}
+          className="min-h-11 rounded-lg border border-brand bg-surface px-4 font-bold text-brand"
+        >
+          Kết thúc môn
+        </button>
+      )}
+      {isLecturer && section?.status === 'CLOSING' && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void act('reopen')}
+          className="min-h-11 rounded-lg bg-accent px-4 font-bold text-brand disabled:opacity-60"
+        >
+          Mở lại
+        </button>
       )}
 
+      <div role="tablist" aria-label="Nội dung lớp" className="flex gap-1 overflow-x-auto border-b border-line">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            id={`tab-${t.key}`}
+            aria-selected={tab === t.key}
+            aria-controls="tabpanel"
+            onClick={() => router.replace(`/classes/${id}?tab=${t.key}`, { scroll: false })}
+            className={`min-h-11 shrink-0 border-b-4 px-3 font-semibold ${tab === t.key ? 'border-accent text-brand' : 'border-transparent text-ink'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <div role="tabpanel" id="tabpanel" aria-labelledby={`tab-${tab}`} className="flex flex-col gap-4">
+        {tab === 'chat' && (
+          <>
+            <h2 className="text-lg font-bold text-brand">Trò chuyện</h2>
+            {chatConv ? (
+              <Link
+                href={`/chat/${chatConv.id}`}
+                className="flex min-h-11 items-center rounded-lg bg-accent px-4 font-bold text-brand"
+                data-testid="open-chat"
+              >
+                Mở nhóm chat của lớp
+              </Link>
+            ) : (
+              <p className="text-muted">{conversations ? 'Bạn không thuộc nhóm chat của lớp này.' : 'Đang tải...'}</p>
+            )}
+          </>
+        )}
+        {tab === 'announcements' &&
+          (annConv ? (
+            <AnnouncementsTab conversationId={annConv.id} isLecturer={isLecturer} archived={!!archived} meId={me?.id} />
+          ) : (
+            <>
+              <h2 className="text-lg font-bold text-brand">Thông báo của lớp</h2>
+              <p className="text-muted">{conversations ? 'Bạn không thuộc kênh thông báo của lớp này.' : 'Đang tải...'}</p>
+            </>
+          ))}
+        {tab === 'members' && <MembersTab sectionId={id} canManage={canManage && !archived} />}
+        {tab === 'documents' && (
+          <>
+            <h2 className="text-lg font-bold text-brand">Tài liệu</h2>
+            <p className="text-muted">Sắp có</p>
+          </>
+        )}
+        {tab === 'deadlines' && (
+          <>
+            <h2 className="text-lg font-bold text-brand">Hạn nộp</h2>
+            <p className="text-muted">Sắp có</p>
+          </>
+        )}
+      </div>
+
       <dialog
-        ref={dialogRef}
-        aria-label={selected?.name}
-        onClose={() => {
-          setSelected(null);
-          setSheetError(null);
-        }}
+        ref={closeRef}
+        aria-label="Xác nhận kết thúc môn"
         onCancel={(e) => {
           if (busy) e.preventDefault();
         }}
-        onClick={(e) => {
-          if (e.target === dialogRef.current) closeSheet();
-        }}
         className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-ink/50 lg:m-auto lg:max-w-md lg:rounded-2xl"
       >
-        {selected && (
-          <div className="flex flex-col gap-3 p-4">
-            <div>
-              <p className="text-lg font-bold text-ink">{selected.name}</p>
-              {selected.studentCode && <p className="text-sm text-muted">{selected.studentCode}</p>}
-            </div>
-            {sheetError && <ErrorNote>{sheetError}</ErrorNote>}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void toggle(selected)}
-              className="min-h-11 rounded-lg bg-accent px-3 font-semibold text-brand disabled:opacity-60"
-            >
-              {selected.isLeader ? 'Bỏ lớp trưởng' : 'Gán lớp trưởng'}
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={closeSheet}
-              className="min-h-11 rounded-lg border border-brand px-3 font-semibold text-brand disabled:opacity-60"
-            >
-              Đóng
-            </button>
-          </div>
-        )}
+        <div className="flex flex-col gap-3 p-4">
+          <p className="text-lg font-bold text-brand">Kết thúc môn?</p>
+          <p>
+            Cả lớp sẽ nhận thông báo. Trong {CLOSING_DAYS} ngày tới lớp vẫn nhắn tin được và bạn có thể mở lại. Sau {CLOSING_DAYS} ngày, lớp
+            chuyển sang lưu trữ: chỉ đọc và không mở lại được.
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void act('close')}
+            className="min-h-11 rounded-lg bg-accent px-3 font-semibold text-brand disabled:opacity-60"
+          >
+            Kết thúc môn
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => closeRef.current?.close()}
+            className="min-h-11 rounded-lg border border-brand px-3 font-semibold text-brand disabled:opacity-60"
+          >
+            Hủy
+          </button>
+        </div>
       </dialog>
     </section>
+  );
+}
+
+export default function SectionPage() {
+  return (
+    <Suspense fallback={<p className="text-muted">Đang tải...</p>}>
+      <SectionView />
+    </Suspense>
   );
 }

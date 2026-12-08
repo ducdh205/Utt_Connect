@@ -15,6 +15,6 @@ import { UploadsController } from './uploads.controller';
   imports: [UsersModule, AuthModule],
   controllers: [ChatController, UploadsController, SearchController],
   providers: [ChatService, ChatGateway, MembershipService, AttachmentsService, SearchService],
-  exports: [ChatService, MembershipService],
+  exports: [ChatService, MembershipService, ChatGateway],
 })
 export class ChatModule {}

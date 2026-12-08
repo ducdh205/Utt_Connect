@@ -3,7 +3,7 @@ import { loginDemo } from './helpers';
 
 async function openFirstSection(page: Page) {
   const { items } = (await (await page.request.get('/api/sections')).json()) as { items: { id: string }[] };
-  await page.goto(`/classes/${items[0].id}`);
+  await page.goto(`/classes/${items[0].id}?tab=members`);
   await expect(page.getByRole('heading', { name: 'Thành viên' })).toBeVisible();
   await expect(page.getByTestId('member-row').first()).toBeVisible();
 }

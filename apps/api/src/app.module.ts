@@ -4,6 +4,9 @@ import { AdminModule } from './admin/admin.module';
 import { AuthModule } from './auth/auth.module';
 import { ChatModule } from './chat/chat.module';
 import { ClassesModule } from './classes/classes.module';
+import { DevModule } from './dev/dev.module';
+import { JobsModule } from './jobs/jobs.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { UsersModule } from './users/users.module';
 import { CommonModule } from './common/common.module';
 import { ENV, type Env } from './config/env';
@@ -14,7 +17,7 @@ export class AppModule {
     return {
       module: AppModule,
       global: true,
-      imports: [EventEmitterModule.forRoot(), CommonModule, UsersModule, ClassesModule, ChatModule, AuthModule, AdminModule],
+      imports: [EventEmitterModule.forRoot(), CommonModule, JobsModule, UsersModule, ClassesModule, ChatModule, NotificationsModule, AuthModule, AdminModule, DevModule.register(env.DEMO_MODE)],
       providers: [{ provide: ENV, useValue: env }],
       exports: [ENV],
     };

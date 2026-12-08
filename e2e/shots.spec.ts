@@ -48,3 +48,17 @@ test('chụp chat và chat-thread', async ({ page }) => {
   await expect(page.getByTestId('message').first()).toBeVisible();
   await page.screenshot({ path: join(DIR, 'chat-thread.png') });
 });
+
+test('chụp notifications và class-announcements', async ({ page }) => {
+  mkdirSync(DIR, { recursive: true });
+  await loginDemo(page, 'sv1@demo.test');
+  await page.goto('/notifications');
+  await page.waitForLoadState('networkidle');
+  await page.screenshot({ path: join(DIR, 'notifications.png'), fullPage: true });
+  const { items } = (await (await page.request.get('/api/conversations?limit=100')).json()) as { items: { id: string; type: string; sectionId: string }[] };
+  const ann = items.find((c) => c.type === 'ANNOUNCEMENT');
+  if (!ann) throw new Error('Không có kênh thông báo để chụp.');
+  await page.goto(`/classes/${ann.sectionId}?tab=announcements`);
+  await page.waitForLoadState('networkidle');
+  await page.screenshot({ path: join(DIR, 'class-announcements.png'), fullPage: true });
+});

@@ -29,6 +29,10 @@ export interface ConversationDto {
   peer: { id: string; name: string } | null;
   lastMessage: MessageDto | null;
   unreadCount: number;
+  /** Người dùng này không gửi được ở đây: lớp ARCHIVED, hoặc kênh ANNOUNCEMENT mà họ không phải giảng viên. */
+  readOnly: boolean;
+  /** Trạng thái lớp (hội thoại SECTION/ANNOUNCEMENT), null với hội thoại khác. */
+  sectionStatus: 'ACTIVE' | 'CLOSING' | 'ARCHIVED' | null;
   createdAt: string;
 }
 

@@ -7,6 +7,8 @@ import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import { addToThread, conversationsKey, meKey, syncAllThreads, threadKey } from '@/lib/chat';
 import { onDelivered, startOutbox, stopOutbox } from '@/lib/outbox';
+import { notificationsKey } from '@/lib/notifications';
+import { registerServiceWorker } from '@/lib/push';
 import { ensureConnected } from '@/lib/socket';
 
 /** QueryClient + socket + hàng đợi gửi lại cho toàn bộ khu vực đã đăng nhập. */
@@ -26,14 +28,18 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       if (window.location.pathname === `/chat/${conversationId}`) router.replace('/chat');
     };
     const onConversationNew = () => void qc.invalidateQueries({ queryKey: conversationsKey });
+    const onNotification = () => void qc.invalidateQueries({ queryKey: notificationsKey });
     const onConnect = () => {
+      void qc.invalidateQueries({ queryKey: notificationsKey });
       void qc.invalidateQueries({ queryKey: conversationsKey });
       void syncAllThreads(qc);
     };
     socket.on(SOCKET_EVENTS.serverToClient.messageNew, onNew);
     socket.on(SOCKET_EVENTS.serverToClient.conversationRemoved, onRemoved);
     socket.on(SOCKET_EVENTS.serverToClient.conversationNew, onConversationNew);
+    socket.on(SOCKET_EVENTS.serverToClient.notificationNew, onNotification);
     socket.on('connect', onConnect);
+    registerServiceWorker();
     const offDelivered = onDelivered((m) => {
       addToThread(qc, m);
       void qc.invalidateQueries({ queryKey: conversationsKey });
@@ -42,13 +48,16 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     // Hàng đợi gửi lại gắn với người dùng hiện tại; biết "tôi là ai" rồi mới nạp.
     void qc
       .fetchQuery({ queryKey: meKey, queryFn: () => apiFetch<{ id: string; role: string }>('/me'), staleTime: Infinity })
-      .then((me) => alive && startOutbox(me.id))
+      .then((me) => {
+        if (alive) void startOutbox(me.id);
+      })
       .catch(() => undefined);
     return () => {
       alive = false;
       socket.off(SOCKET_EVENTS.serverToClient.messageNew, onNew);
       socket.off(SOCKET_EVENTS.serverToClient.conversationRemoved, onRemoved);
       socket.off(SOCKET_EVENTS.serverToClient.conversationNew, onConversationNew);
+      socket.off(SOCKET_EVENTS.serverToClient.notificationNew, onNotification);
       socket.off('connect', onConnect);
       offDelivered();
       stopOutbox();

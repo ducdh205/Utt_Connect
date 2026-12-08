@@ -15,3 +15,8 @@ export const CHAT_EVENTS = {
   memberAdded: 'chat.member.added',
   messageCreated: 'chat.message.created',
 } as const;
+
+/** Sự kiện nội bộ về vòng đời lớp (Việc 10 nghe `section.archived`). */
+export const LIFECYCLE_EVENTS = {
+  sectionArchived: 'section.archived',
+} as const;

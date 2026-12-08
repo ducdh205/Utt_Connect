@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError, apiFetch } from '@/lib/api';
+import { PushToggle } from '@/components/settings/PushToggle';
 import { logout as endSession } from '@/lib/session';
 
 type Policy = 'EVERYONE' | 'CLASSMATES' | 'NOBODY';
@@ -123,6 +124,7 @@ export default function SettingsPage() {
           </button>
         </form>
       )}
+      <PushToggle />
       <button
         type="button"
         onClick={logout}

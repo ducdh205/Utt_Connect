@@ -17,6 +17,7 @@ import { CurrentUser } from '../common/decorators/current-user';
 import { Roles } from '../common/decorators/roles';
 import { AppError } from '../common/errors';
 import { ClassesService } from './classes.service';
+import { LifecycleService } from './lifecycle.service';
 import { RosterService } from './roster.service';
 import { buildRosterTemplate } from './roster.template';
 
@@ -56,7 +57,24 @@ export class RostersController {
 
 @Controller('sections')
 export class SectionsController {
-  constructor(private readonly classes: ClassesService) {}
+  constructor(
+    private readonly classes: ClassesService,
+    private readonly lifecycle: LifecycleService,
+  ) {}
+
+  @Post(':id/close')
+  @HttpCode(200)
+  async close(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string) {
+    await this.lifecycle.closeSection(id, user.id);
+    return { ok: true, status: 'CLOSING' };
+  }
+
+  @Post(':id/reopen')
+  @HttpCode(200)
+  async reopen(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string) {
+    await this.lifecycle.reopenSection(id, user.id);
+    return { ok: true, status: 'ACTIVE' };
+  }
 
   @Get()
   list(@CurrentUser() user: SessionUser) {

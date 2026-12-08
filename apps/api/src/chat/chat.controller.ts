@@ -41,6 +41,11 @@ export class ChatController {
     return this.chat.listMessages(user.id, id, { cursor: cursor || undefined, after: after || undefined, limit: parseLimit(limit) });
   }
 
+  @Get(':id/messages/:mid/reads')
+  reads(@CurrentUser() user: SessionUser, @Param('id') id: string, @Param('mid') mid: string) {
+    return this.chat.listReaders(user.id, id, mid);
+  }
+
   @Post(':id/messages')
   send(@CurrentUser() user: SessionUser, @Param('id') id: string, @Body() body: Omit<SendMessageInput, 'conversationId'>) {
     return this.chat.sendMessage(user.id, { ...(body ?? {}), conversationId: id });

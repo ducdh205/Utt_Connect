@@ -2,10 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Bell } from 'lucide-react';
+import { useNotifications } from '@/lib/notifications';
 import { NAV_ITEMS, isActive } from './nav-items';
 
 export function SideNav() {
   const pathname = usePathname();
+  const unread = useNotifications().data?.unreadCount ?? 0;
   return (
     <aside
       data-testid="side-nav"
@@ -31,6 +34,19 @@ export function SideNav() {
               </li>
             );
           })}
+          <li>
+            <Link
+              href="/notifications"
+              aria-current={pathname === '/notifications' ? 'page' : undefined}
+              className={`flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium ${pathname === '/notifications' ? 'text-accent' : 'text-surface'}`}
+            >
+              <Bell size={22} aria-hidden />
+              <span>Thông báo</span>
+              {unread > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-xs font-bold text-brand">{unread}</span>
+              )}
+            </Link>
+          </li>
         </ul>
       </nav>
     </aside>

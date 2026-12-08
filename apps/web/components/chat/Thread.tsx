@@ -124,7 +124,13 @@ export function Thread({ id }: { id: string }) {
           </div>
         ))}
       </div>
-      <Composer conversationId={id} replyTo={replyTo} onClearReply={() => setReplyTo(null)} />
+      {conv?.readOnly ? (
+        <p data-testid="readonly-note" className="border-t border-line bg-surface p-3 text-center text-ink">
+          {conv.sectionStatus === 'ARCHIVED' ? 'Lớp đã lưu trữ, chỉ đọc.' : 'Chỉ giảng viên của lớp đăng được ở kênh này.'}
+        </p>
+      ) : (
+        <Composer conversationId={id} replyTo={replyTo} onClearReply={() => setReplyTo(null)} />
+      )}
     </section>
   );
 }

@@ -3,6 +3,8 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   CHAT_EVENTS,
   SYNC_OVERLAP_MS,
+  compareVnName,
+  type ReadersDto,
   type ChatMemberAddedEvent,
   type ChatMessageCreatedEvent,
   type ConversationDto,
@@ -10,6 +12,7 @@ import {
   type Page,
 } from '@utt/shared';
 import { z } from 'zod';
+import { ClassesService } from '../classes/classes.service';
 import { AppError } from '../common/errors';
 import { paginate } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
@@ -60,6 +63,7 @@ export class ChatService {
     private readonly prisma: PrismaService,
     private readonly users: UsersService,
     private readonly events: EventEmitter2,
+    private readonly classes: ClassesService,
   ) {}
 
   /** Thành viên hiện tại (chưa leftAt) mới được đọc và gửi. Không phải thành viên (hoặc hội thoại không có) → 403. */
@@ -74,9 +78,78 @@ export class ChatService {
     return rows.map((r) => r.conversationId);
   }
 
-  /** Việc 5 thêm kiểm tra trạng thái lớp và ANNOUNCEMENT, Việc 8 thêm kiểm tra bị hạn chế. */
+  /**
+   * Đọc tin: thành viên hiện tại; riêng lớp ARCHIVED còn cho thành viên cũ nếu họ còn trong hội thoại lúc lưu trữ
+   * (leftAt rỗng hoặc leftAt >= archivedAt). Người chưa từng là thành viên → 403.
+   */
+  async assertCanRead(userId: string, conversationId: string): Promise<void> {
+    const m = await this.prisma.conversationMember.findUnique({ where: { conversationId_userId: { conversationId, userId } } });
+    if (m && !m.leftAt) return;
+    if (m?.leftAt) {
+      const conv = await this.prisma.conversation.findUnique({ where: { id: conversationId }, select: { sectionId: true } });
+      if (conv?.sectionId) {
+        const section = await this.classes.getSectionBrief(conv.sectionId);
+        if (section.status === 'ARCHIVED' && section.archivedAt && m.leftAt >= section.archivedAt) return;
+      }
+    }
+    throw new AppError(403, 'FORBIDDEN', 'Bạn không còn trong hội thoại này.');
+  }
+
+  /**
+   * Gửi tin: phải là thành viên hiện tại. Kênh ANNOUNCEMENT chỉ giảng viên của lớp đăng (403).
+   * Lớp ARCHIVED chỉ đọc (409); CLOSING vẫn gửi được. Việc 8 thêm kiểm tra bị hạn chế.
+   */
   async assertCanPost(userId: string, conversationId: string): Promise<void> {
     await this.assertMember(userId, conversationId);
+    const conv = await this.prisma.conversation.findUnique({ where: { id: conversationId }, select: { type: true, sectionId: true } });
+    if (!conv?.sectionId) return;
+    const section = await this.classes.getSectionBrief(conv.sectionId);
+    if (conv.type === 'ANNOUNCEMENT' && section.lecturerId !== userId) {
+      throw new AppError(403, 'FORBIDDEN', 'Chỉ giảng viên của lớp mới đăng được thông báo.');
+    }
+    if (section.status === 'ARCHIVED') throw new AppError(409, 'CONFLICT', 'Lớp đã lưu trữ, chỉ đọc.');
+  }
+
+  async getConversationInfo(conversationId: string) {
+    return this.prisma.conversation.findUnique({ where: { id: conversationId }, select: { id: true, type: true, sectionId: true, title: true } });
+  }
+
+  /** Id thành viên hiện tại (leftAt rỗng) của hội thoại. */
+  async listActiveMemberIds(conversationId: string): Promise<string[]> {
+    const rows = await this.prisma.conversationMember.findMany({ where: { conversationId, leftAt: null }, select: { userId: true } });
+    return rows.map((r) => r.userId);
+  }
+
+  /**
+   * Ai đã đọc tin `messageId` của kênh lớp (SECTION hoặc ANNOUNCEMENT). Chỉ giảng viên của lớp (403).
+   * "Đã đọc" = lastReadMessageId của thành viên trỏ tới tin ở hoặc sau messageId theo (createdAt, id).
+   * Bỏ giảng viên và người gửi tin khỏi hai danh sách.
+   */
+  async listReaders(userId: string, conversationId: string, messageId: string): Promise<ReadersDto> {
+    const conv = await this.prisma.conversation.findUnique({ where: { id: conversationId }, select: { sectionId: true } });
+    if (!conv) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy hội thoại.');
+    if (!conv.sectionId || !(await this.classes.isSectionLecturer(userId, conv.sectionId))) {
+      throw new AppError(403, 'FORBIDDEN', 'Chỉ giảng viên của lớp mới xem được danh sách đã đọc.');
+    }
+    const target = await this.prisma.message.findFirst({ where: { id: messageId, conversationId } });
+    if (!target) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin nhắn.');
+    const members = await this.prisma.conversationMember.findMany({
+      where: { conversationId, leftAt: null, userId: { notIn: [userId, target.senderId] } },
+    });
+    const lastIds = members.flatMap((m) => (m.lastReadMessageId ? [m.lastReadMessageId] : []));
+    const lastRead = new Map((await this.prisma.message.findMany({ where: { id: { in: lastIds } } })).map((m) => [m.id, m]));
+    const users = new Map((await this.users.findByIds(members.map((m) => m.userId))).map((u) => [u.id, u]));
+    const out: ReadersDto = { read: [], unread: [] };
+    for (const m of members) {
+      const u = users.get(m.userId);
+      if (!u) continue;
+      const lr = m.lastReadMessageId ? lastRead.get(m.lastReadMessageId) : undefined;
+      const hasRead = !!lr && (lr.createdAt > target.createdAt || (lr.createdAt.getTime() === target.createdAt.getTime() && lr.id >= target.id));
+      (hasRead ? out.read : out.unread).push({ id: u.id, name: u.name, studentCode: u.studentCode });
+    }
+    out.read.sort((a, b) => compareVnName(a.name, b.name));
+    out.unread.sort((a, b) => compareVnName(a.name, b.name));
+    return out;
   }
 
   // ---------- DTO ----------
@@ -194,7 +267,7 @@ export class ChatService {
    * Client lặp `after=nextCursor` tới khi null, nên mỗi trang tiến thêm đúng `limit` tin.
    */
   async listMessages(userId: string, conversationId: string, opts: ListMessagesOptions = {}): Promise<Page<MessageDto>> {
-    await this.assertMember(userId, conversationId);
+    await this.assertCanRead(userId, conversationId);
     const limit = clampLimit(opts.limit);
     const base = { conversationId, hiddenAt: null };
 
@@ -324,8 +397,12 @@ export class ChatService {
       ]),
     );
 
+    const sectionIds = [...new Set(convs.flatMap((c) => (c.sectionId ? [c.sectionId] : [])))];
+    const sections = new Map(await Promise.all(sectionIds.map(async (id) => [id, await this.classes.getSectionBrief(id)] as const)));
+
     return Promise.all(
       convs.map(async (c) => {
+        const section = c.sectionId ? sections.get(c.sectionId) : undefined;
         const last = await this.prisma.message.findFirst({
           where: { conversationId: c.id, hiddenAt: null },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -345,6 +422,8 @@ export class ChatService {
           peer: c.type === 'DIRECT' && peerUser ? { id: peerUser.id, name: peerUser.name } : null,
           lastMessage: last ? (await this.toMessageDtos([last]))[0] : null,
           unreadCount,
+          readOnly: !!section && (section.status === 'ARCHIVED' || (c.type === 'ANNOUNCEMENT' && section.lecturerId !== userId)),
+          sectionStatus: section?.status ?? null,
           createdAt: c.createdAt.toISOString(),
         };
       }),

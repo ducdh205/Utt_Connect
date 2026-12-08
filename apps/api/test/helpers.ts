@@ -8,12 +8,20 @@ import { CLOCK, type Clock } from '../src/common/clock';
 import { PrismaService } from '../src/common/prisma.service';
 import { loadEnv } from '../src/config/env';
 import { configureApp } from '../src/main';
+import { WEB_PUSH_SENDER, type PushSender } from '../src/notifications/push.service';
 import { IDENTITY_KEYS } from '../src/auth/identity-keys';
 import { RedisService } from '../src/common/redis.service';
 import { testIdentityKeys } from './fixtures/keys';
 
 export class FakeClock implements Clock {
-  constructor(private current = new Date('2026-12-08T03:00:00Z')) {}
+  private readonly baseline: Date;
+  constructor(private current = new Date('2026-12-08T03:00:00Z')) {
+    this.baseline = new Date(current);
+  }
+  /** Giống OffsetClock của chế độ demo: giờ = mốc ban đầu + n ngày. */
+  setOffsetDays(n: number) {
+    this.current = new Date(this.baseline.getTime() + n * 86_400_000);
+  }
   now(): Date {
     return new Date(this.current);
   }
@@ -25,11 +33,22 @@ export class FakeClock implements Clock {
   }
 }
 
+/** Bộ gửi Web Push giả: ghi lại, không chạm mạng. `failWith` làm mọi lần gửi sau ném lỗi `{statusCode}`. */
+export class FakePushSender implements PushSender {
+  sent: { endpoint: string; payload: string }[] = [];
+  failWith: number | null = null;
+  async send(subscription: { endpoint: string }, payload: string): Promise<void> {
+    if (this.failWith !== null) throw Object.assign(new Error(`push ${this.failWith}`), { statusCode: this.failWith });
+    this.sent.push({ endpoint: subscription.endpoint, payload });
+  }
+}
+
 export interface Ctx {
   app: NestExpressApplication;
   prisma: PrismaService;
   http(): ReturnType<typeof request.agent>;
   clock: FakeClock;
+  push: FakePushSender;
   close(): Promise<void>;
 }
 
@@ -37,9 +56,12 @@ export interface Ctx {
 export async function bootApp(overrides: Record<string, string> = {}): Promise<Ctx> {
   const env = loadEnv({ ...process.env, ...overrides });
   const clock = new FakeClock();
+  const push = new FakePushSender();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(env)] })
     .overrideProvider(CLOCK)
     .useValue(clock)
+    .overrideProvider(WEB_PUSH_SENDER)
+    .useValue(push)
     .overrideProvider(IDENTITY_KEYS)
     .useValue(await testIdentityKeys())
     .compile();
@@ -53,6 +75,7 @@ export async function bootApp(overrides: Record<string, string> = {}): Promise<C
     prisma: app.get(PrismaService),
     http: () => request.agent(app.getHttpServer()),
     clock,
+    push,
     close: () => app.close(),
   };
 }

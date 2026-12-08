@@ -40,10 +40,10 @@ export class ClassesService implements SectionRelations {
   async getSectionBrief(sectionId: string) {
     const s = await this.prisma.classSection.findUnique({
       where: { id: sectionId },
-      select: { id: true, code: true, status: true, lecturerId: true, course: { select: { code: true, name: true } } },
+      select: { id: true, code: true, status: true, lecturerId: true, closingAt: true, archivedAt: true, course: { select: { code: true, name: true } } },
     });
     if (!s) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy lớp học phần này.');
-    return { id: s.id, code: s.code, status: s.status, lecturerId: s.lecturerId, courseCode: s.course.code, courseName: s.course.name };
+    return { id: s.id, code: s.code, status: s.status, lecturerId: s.lecturerId, closingAt: s.closingAt, archivedAt: s.archivedAt, courseCode: s.course.code, courseName: s.course.name };
   }
 
   /** Mã người dùng của sinh viên ACTIVE và giảng viên của lớp (không trùng). */
@@ -138,6 +138,8 @@ export class ClassesService implements SectionRelations {
       id: s.id,
       code: s.code,
       status: s.status,
+      closingAt: s.closingAt,
+      archivedAt: s.archivedAt,
       course: s.course,
       semester: s.semester,
       lecturer: s.lecturer,

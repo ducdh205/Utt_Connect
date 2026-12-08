@@ -270,10 +270,11 @@ describe('chat: hội thoại, gửi tin, thành viên', () => {
   });
 
   it('cùng clientId nhưng hội thoại khác → 409 CLIENT_ID_CONFLICT', async () => {
-    const { sv1, conv, section } = await setup();
+    // Giảng viên là người duy nhất đăng được ở ANNOUNCEMENT (Việc 5), nên dùng giảng viên gửi ở hai hội thoại.
+    const { lecturer, conv, section } = await setup();
     const ann = await ctx.prisma.conversation.findFirstOrThrow({ where: { sectionId: section.id, type: 'ANNOUNCEMENT' } });
-    await chat.sendMessage(sv1.id, { conversationId: conv.id, clientId: 'same', body: 'a' });
-    await expect(chat.sendMessage(sv1.id, { conversationId: ann.id, clientId: 'same', body: 'b' })).rejects.toMatchObject({
+    await chat.sendMessage(lecturer.id, { conversationId: conv.id, clientId: 'same', body: 'a' });
+    await expect(chat.sendMessage(lecturer.id, { conversationId: ann.id, clientId: 'same', body: 'b' })).rejects.toMatchObject({
       status: 409,
       code: 'CLIENT_ID_CONFLICT',
       message: 'Mã tin nhắn đã được dùng ở hội thoại khác',
@@ -325,12 +326,12 @@ describe('chat: hội thoại, gửi tin, thành viên', () => {
   });
 
   it('trả lời tin: replyToId phải cùng hội thoại; nội dung rỗng hoặc clientId rỗng → 422', async () => {
-    const { sv1, conv, section } = await setup();
+    const { sv1, lecturer, conv, section } = await setup();
     const m = await chat.sendMessage(sv1.id, { conversationId: conv.id, clientId: 'a', body: 'gốc' });
     const reply = await chat.sendMessage(sv1.id, { conversationId: conv.id, clientId: 'b', body: 'trả lời', replyToId: m.id });
     expect(reply.replyToId).toBe(m.id);
     const ann = await ctx.prisma.conversation.findFirstOrThrow({ where: { sectionId: section.id, type: 'ANNOUNCEMENT' } });
-    await expect(chat.sendMessage(sv1.id, { conversationId: ann.id, clientId: 'c', body: 'x', replyToId: m.id })).rejects.toMatchObject({
+    await expect(chat.sendMessage(lecturer.id, { conversationId: ann.id, clientId: 'c', body: 'x', replyToId: m.id })).rejects.toMatchObject({
       status: 422,
     });
     await expect(chat.sendMessage(sv1.id, { conversationId: conv.id, clientId: 'd', body: '   ' })).rejects.toMatchObject({ status: 422 });
