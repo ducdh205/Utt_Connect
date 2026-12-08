@@ -197,7 +197,8 @@ export class DocumentsService {
   /** Người đọc được tài liệu mới đánh giá; mỗi người một đánh giá, lần sau ghi đè. */
   async rate(userId: string, documentId: string, stars: number): Promise<{ avgStars: number; ratingCount: number }> {
     if (!Number.isInteger(stars) || stars < 1 || stars > 5) throw new AppError(422, 'VALIDATION', 'Số sao phải là số nguyên từ 1 đến 5.');
-    await this.readable(userId, documentId);
+    const doc = await this.readable(userId, documentId);
+    if (doc.uploaderId === userId) throw new AppError(403, 'FORBIDDEN', 'Bạn không thể tự đánh giá tài liệu của mình.');
     await this.prisma.documentRating.upsert({
       where: { documentId_userId: { documentId, userId } },
       create: { documentId, userId, stars },
@@ -206,6 +207,14 @@ export class DocumentsService {
     const agg = await this.prisma.documentRating.aggregate({ where: { documentId }, _avg: { stars: true }, _count: true });
     this.emit(DOCUMENT_EVENTS.rated, documentId);
     return { avgStars: Math.round((agg._avg.stars ?? stars) * 10) / 10, ratingCount: agg._count };
+  }
+
+  /** Tóm tắt đánh giá cho điểm uy tín: người tải, điểm trung bình (chưa làm tròn), số đánh giá, đã gỡ chưa. */
+  async getRatingSummary(documentId: string): Promise<{ uploaderId: string; avg: number; count: number; removed: boolean } | null> {
+    const doc = await this.prisma.document.findUnique({ where: { id: documentId }, select: { uploaderId: true, removedAt: true } });
+    if (!doc) return null;
+    const agg = await this.prisma.documentRating.aggregate({ where: { documentId }, _avg: { stars: true }, _count: true });
+    return { uploaderId: doc.uploaderId, avg: agg._avg.stars ?? 0, count: agg._count, removed: doc.removedAt !== null };
   }
 
   /** Giảng viên của lớp chứa tài liệu (hoặc của môn nếu tài liệu không gắn lớp). */

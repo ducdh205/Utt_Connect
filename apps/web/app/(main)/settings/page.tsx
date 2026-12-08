@@ -168,6 +168,11 @@ export default function SettingsPage() {
           </button>
         </form>
       )}
+      <nav aria-label="Cộng đồng" className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4">
+        <Link href="/community" className="flex min-h-11 items-center text-lg font-bold text-brand underline">
+          Cộng đồng: bạn học, gia sư, rao vặt
+        </Link>
+      </nav>
       <PushToggle />
       {me && (me.role === 'MODERATOR' || me.role === 'ADMIN') && (
         <nav aria-label="Công cụ quản trị" className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4">

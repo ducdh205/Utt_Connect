@@ -15,6 +15,8 @@ const TARGET_LABELS: Record<ReportTargetType, string> = {
   USER: 'Người dùng',
   LISTING: 'Tin rao bán',
   DOCUMENT: 'Tài liệu',
+  STUDY_POST: 'Bài bạn học, gia sư',
+  CLASSIFIED: 'Tin rao vặt',
 };
 const DURATIONS = [
   { label: '1 giờ', hours: 1 },

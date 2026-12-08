@@ -2,6 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { BadgeChips } from '@/components/community/BadgeChips';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { ApiError, apiFetch } from '@/lib/api';
 import { useMe } from '@/lib/chat';
@@ -47,6 +48,7 @@ export default function ProfilePage() {
         <h1 className="text-2xl font-bold text-brand">{profile.name}</h1>
         <p>{ROLE_LABELS[profile.role]}</p>
         {profile.department && <p className="text-sm text-muted">{profile.department.name}</p>}
+        <BadgeChips userId={profile.id} />
         {blocked && <p role="status">Bạn đã chặn người này.</p>}
       </div>
       {me && me.id !== profile.id && !blocked && (

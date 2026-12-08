@@ -1,6 +1,6 @@
 import type { MessageDto } from './chat';
 
-export const REPORT_TARGET_TYPES = ['POST', 'COMMENT', 'MESSAGE', 'USER', 'LISTING', 'DOCUMENT'] as const;
+export const REPORT_TARGET_TYPES = ['POST', 'COMMENT', 'MESSAGE', 'USER', 'LISTING', 'DOCUMENT', 'STUDY_POST', 'CLASSIFIED'] as const;
 export type ReportTargetType = (typeof REPORT_TARGET_TYPES)[number];
 
 export const RESTRICTION_FEATURES = ['POST', 'CHAT', 'SELL'] as const;

@@ -33,8 +33,8 @@ test.describe('khung giao diện', () => {
     await page.goto('/');
     const side = page.getByTestId('side-nav');
     await expect(side).toBeVisible();
-    // 6 mục điều hướng + liên kết Thông báo (Việc 5)
-    await expect(side.getByRole('link')).toHaveCount(7);
+    // 6 mục điều hướng + Cộng đồng (Việc 12) + Thông báo (Việc 5)
+    await expect(side.getByRole('link')).toHaveCount(8);
     await expect(page.getByTestId('bottom-nav')).toBeHidden();
     const width = await page.locator('main').evaluate((el) => el.getBoundingClientRect().width);
     expect(width).toBeLessThanOrEqual(680);

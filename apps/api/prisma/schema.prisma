@@ -77,6 +77,8 @@ enum ReportTargetType {
   DOCUMENT
   QUESTION
   ANSWER
+  STUDY_POST
+  CLASSIFIED
 }
 
 enum RestrictionFeature {
@@ -700,11 +702,14 @@ model StudyPost {
   createdAt DateTime  @default(now())
   authorId  String
   kind      StudyKind
-  courseId  String
+  courseId  String?
   body      String
+  hiddenAt  DateTime?
 
-  author User   @relation(fields: [authorId], references: [id])
-  course Course @relation(fields: [courseId], references: [id])
+  author User    @relation(fields: [authorId], references: [id])
+  course Course? @relation(fields: [courseId], references: [id])
+
+  @@index([createdAt, id])
 }
 
 model Classified {
@@ -714,8 +719,11 @@ model Classified {
   kind      ClassifiedKind
   title     String
   body      String
+  hiddenAt  DateTime?
 
   author User @relation(fields: [authorId], references: [id])
+
+  @@index([createdAt, id])
 }
 
 model PointEntry {
@@ -728,7 +736,8 @@ model PointEntry {
 
   user User @relation(fields: [userId], references: [id])
 
-  @@unique([userId, reason, sourceId])
+  @@unique([reason, sourceId])
+  @@index([userId])
 }
 
 // ---------- ai ----------

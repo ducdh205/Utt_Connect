@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Bell } from 'lucide-react';
+import { Bell, Users } from 'lucide-react';
 import { useNotifications } from '@/lib/notifications';
 import { NAV_ITEMS, isActive } from './nav-items';
 
@@ -34,6 +34,16 @@ export function SideNav() {
               </li>
             );
           })}
+          <li>
+            <Link
+              href="/community"
+              aria-current={isActive(pathname, '/community') ? 'page' : undefined}
+              className={`flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium ${isActive(pathname, '/community') ? 'text-accent' : 'text-surface'}`}
+            >
+              <Users size={22} aria-hidden />
+              <span>Cộng đồng</span>
+            </Link>
+          </li>
           <li>
             <Link
               href="/notifications"
