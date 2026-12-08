@@ -51,8 +51,15 @@ export interface ChatMessageCreatedEvent {
 }
 
 /**
- * Khoảng gối của `GET /conversations/:id/messages?after=<id>`: server trả các tin có
- * createdAt >= (createdAt của tin mốc - SYNC_OVERLAP_MS), trừ chính tin mốc, tăng dần theo (createdAt, id).
- * Có thể gồm tin client đã có (client tự khử trùng theo id); bù cho tin có createdAt sớm hơn nhưng commit muộn hơn tin mốc.
+ * Hợp đồng của `GET /conversations/:id/messages?after=...` (lấy lại tin bị lỡ). `items` luôn tăng dần theo (createdAt, id).
+ *
+ * 1. `after=<id tin>` (mốc của client): items = tiền tố gối rồi tới tin mới.
+ *    - Tiền tố gối: tối đa 200 tin có createdAt trong [mốc - SYNC_OVERLAP_MS, mốc], trừ chính tin mốc, KHÔNG tính vào `limit`.
+ *      Có thể là tin client đã có: client PHẢI khử trùng theo id.
+ *    - Tin mới: tối đa `limit` tin nằm sau mốc theo (createdAt, id).
+ * 2. `after=<nextCursor>` (chuỗi mờ, đừng tự phân tích): chỉ gồm tối đa `limit` tin nằm sau vị trí đó, KHÔNG có gối.
+ *
+ * `nextCursor` là chuỗi mờ trỏ tới tin mới nhất trong phần tin mới; null khi không còn tin nào nằm sau phần đã trả.
+ * Client lặp lại với `after=nextCursor` cho tới khi null.
  */
 export const SYNC_OVERLAP_MS = 5000;

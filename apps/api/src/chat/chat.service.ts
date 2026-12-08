@@ -40,6 +40,14 @@ type MessageRow = Message & { attachments: Attachment[] };
 type Anchor = { createdAt: Date; id: string };
 
 export const clampLimit = (n: number | undefined) => Math.min(MAX_LIMIT, Math.max(1, Math.floor(n ?? DEFAULT_LIMIT)));
+const OVERLAP_PREFIX_MAX = 200;
+/** Cursor mờ của after=: base64url("s:<createdAt ISO>|<id>"). Id tin là uuid nên không bao giờ giống dạng này. */
+const encodeContinuation = (m: Anchor) => Buffer.from(`s:${m.createdAt.toISOString()}|${m.id}`).toString('base64url');
+function decodeContinuation(raw: string): Anchor | null {
+  const match = /^s:(.+)\|(.+)$/.exec(Buffer.from(raw, 'base64url').toString('utf8'));
+  const createdAt = match ? new Date(match[1]) : null;
+  return match && createdAt && !Number.isNaN(createdAt.getTime()) ? { createdAt, id: match[2] } : null;
+}
 const isUniqueViolation = (e: unknown) => (e as { code?: string } | null)?.code === 'P2002';
 /** Tin nằm sau anchor theo (createdAt, id). */
 const afterAnchor = (a: Anchor) => ({ OR: [{ createdAt: { gt: a.createdAt } }, { createdAt: a.createdAt, id: { gt: a.id } }] });
@@ -168,30 +176,57 @@ export class ChatService {
 
   /**
    * Không có `after`: mới nhất trước, `cursor` = id tin cũ nhất của trang trước.
-   * Có `after`: lấy lại tin bị lỡ. Trả các tin có createdAt >= createdAt(tin mốc) - SYNC_OVERLAP_MS (5 giây), trừ chính tin mốc,
-   * tăng dần theo (createdAt, id). CÓ THỂ gồm tin client đã có (client khử trùng theo id): khoảng gối bù cho tin có createdAt
-   * sớm hơn nhưng commit muộn hơn tin mốc. `nextCursor` = id tin cuối, dùng làm `after` tiếp
-   * (nếu quá `limit` tin nằm trong một khoảng 5 giây thì trang sau có thể lặp lại; vẫn an toàn vì khử trùng).
+   *
+   * Có `after` (lấy lại tin bị lỡ), items luôn tăng dần theo (createdAt, id), hai chế độ:
+   * - `after=<id tin>` (mốc của client): items = TIỀN TỐ GỐI rồi tới các tin MỚI.
+   *   Tiền tố gồm tối đa 200 tin có createdAt trong [mốc - SYNC_OVERLAP_MS, mốc], trừ chính tin mốc, KHÔNG tính vào `limit`;
+   *   chúng có thể đã có ở client (khử trùng theo id), bù cho tin createdAt sớm hơn nhưng commit muộn hơn mốc.
+   *   Sau đó tối đa `limit` tin nằm sau mốc theo (createdAt, id).
+   * - `after=<nextCursor>` (chuỗi mờ do server trả): chỉ gồm tối đa `limit` tin nằm sau vị trí đó, KHÔNG có gối.
+   * `nextCursor` luôn là chuỗi mờ trỏ tới tin mới nhất trong phần MỚI; null nếu không còn tin nào nằm sau phần đã trả.
+   * Client lặp `after=nextCursor` tới khi null, nên mỗi trang tiến thêm đúng `limit` tin.
    */
   async listMessages(userId: string, conversationId: string, opts: ListMessagesOptions = {}): Promise<Page<MessageDto>> {
     await this.assertMember(userId, conversationId);
     const limit = clampLimit(opts.limit);
     const base = { conversationId, hiddenAt: null };
-    const anchorId = opts.after ?? opts.cursor;
-    const anchor = anchorId ? await this.prisma.message.findFirst({ where: { id: anchorId, conversationId } }) : null;
-    if (anchorId && !anchor) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin nhắn mốc.');
 
-    const forward = Boolean(opts.after);
+    if (opts.after) {
+      const continuation = decodeContinuation(opts.after);
+      const anchor = continuation ?? (await this.prisma.message.findFirst({ where: { id: opts.after, conversationId } }));
+      if (!anchor) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin nhắn mốc.');
+
+      let prefix: MessageRow[] = [];
+      if (!continuation) {
+        const lo = new Date(anchor.createdAt.getTime() - SYNC_OVERLAP_MS);
+        prefix = (
+          await this.prisma.message.findMany({
+            where: {
+              ...base,
+              OR: [{ createdAt: { gte: lo, lt: anchor.createdAt } }, { createdAt: anchor.createdAt, id: { lt: anchor.id } }],
+            },
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            take: OVERLAP_PREFIX_MAX,
+            include: { attachments: true },
+          })
+        ).reverse();
+      }
+      const newer = await this.prisma.message.findMany({
+        where: { ...base, ...afterAnchor(anchor) },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take: limit + 1,
+        include: { attachments: true },
+      });
+      const items = newer.slice(0, limit);
+      const nextCursor = newer.length > limit ? encodeContinuation(items[items.length - 1]) : null;
+      return { items: await this.toMessageDtos([...prefix, ...items]), nextCursor };
+    }
+
+    const anchor = opts.cursor ? await this.prisma.message.findFirst({ where: { id: opts.cursor, conversationId } }) : null;
+    if (opts.cursor && !anchor) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin nhắn mốc.');
     const rows = await this.prisma.message.findMany({
-      where: {
-        ...base,
-        ...(anchor
-          ? forward
-            ? { createdAt: { gte: new Date(anchor.createdAt.getTime() - SYNC_OVERLAP_MS) }, id: { not: anchor.id } }
-            : beforeAnchor(anchor)
-          : {}),
-      },
-      orderBy: forward ? [{ createdAt: 'asc' }, { id: 'asc' }] : [{ createdAt: 'desc' }, { id: 'desc' }],
+      where: { ...base, ...(anchor ? beforeAnchor(anchor) : {}) },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
       include: { attachments: true },
     });

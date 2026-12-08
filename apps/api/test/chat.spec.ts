@@ -197,7 +197,12 @@ describe('chat: hội thoại, gửi tin, thành viên', () => {
 
     const small = await agent.get(`/api/conversations/${conv.id}/messages?after=${sent[0].id}&limit=2`);
     expect(small.body.items.map((m: MessageDto) => m.body)).toEqual(['tin 1', 'tin 2']);
-    expect(small.body.nextCursor).toBe(sent[2].id);
+    expect(small.body.nextCursor).toEqual(expect.any(String));
+    expect(small.body.nextCursor).not.toBe(sent[2].id);
+    // Trang tiếp theo từ cursor mờ: không có gối, chỉ tin sau vị trí đó.
+    const cont = await agent.get(`/api/conversations/${conv.id}/messages?after=${small.body.nextCursor}&limit=2`);
+    expect(cont.body.items.map((m: MessageDto) => m.body)).toEqual(['tin 3', 'tin 4']);
+    expect(cont.body.nextCursor).toBeNull();
 
     const p1 = await agent.get(`/api/conversations/${conv.id}/messages?limit=2`);
     expect(p1.body.items.map((m: MessageDto) => m.body)).toEqual(['tin 4', 'tin 3']);
@@ -224,6 +229,44 @@ describe('chat: hội thoại, gửi tin, thành viên', () => {
     const agent = await loginAs(ctx, 'sv1@demo.test');
     const res = await agent.get(`/api/conversations/${conv.id}/messages?after=${anchor.id}`);
     expect(res.body.items.map((m: MessageDto) => m.body)).toEqual(['late-commit', 'later']);
+  });
+
+  it('after= tiến đều khi nhiều tin nằm trong khoảng gối: ceil(mới/limit)+1 yêu cầu, đủ mọi id, trang tiếp không có gối', async () => {
+    const { sv1, conv } = await setup();
+    const limit = 5;
+    const anchor = await chat.sendMessage(sv1.id, { conversationId: conv.id, clientId: 'anchor', body: 'mốc' });
+    const t = new Date(anchor.createdAt).getTime();
+    const mk = async (i: number, offset: number) =>
+      (await ctx.prisma.message.create({ data: { conversationId: conv.id, senderId: sv1.id, clientId: `b${i}`, body: `b${i}`, createdAt: new Date(t + offset) } })).id;
+    const older: string[] = [];
+    const newer: string[] = [];
+    for (let i = 0; i < 3 * limit; i++) older.push(await mk(i, -4000 + i * 10));
+    for (let i = 0; i < 3 * limit; i++) newer.push(await mk(100 + i, 100 + i * 10));
+    const tooOld = await mk(999, -6000);
+
+    const agent = await loginAs(ctx, 'sv1@demo.test');
+    const seen: string[] = [];
+    let after: string | null = anchor.id;
+    let requests = 0;
+    let firstPage: MessageDto[] = [];
+    while (after) {
+      requests++;
+      expect(requests).toBeLessThanOrEqual(Math.ceil(newer.length / limit) + 1);
+      const res: { body: { items: MessageDto[]; nextCursor: string | null } } = await agent.get(
+        `/api/conversations/${conv.id}/messages?limit=${limit}&after=${after}`,
+      );
+      if (requests === 1) firstPage = res.body.items;
+      else expect(res.body.items.every((m) => newer.includes(m.id))).toBe(true); // trang tiếp theo không có hàng gối
+      seen.push(...res.body.items.map((m) => m.id));
+      after = res.body.nextCursor;
+    }
+    expect(requests).toBe(Math.ceil(newer.length / limit));
+    // Tiền tố gối (không tính vào limit) + limit tin mới ở trang đầu.
+    expect(firstPage).toHaveLength(older.length + limit);
+    expect(firstPage.slice(0, older.length).map((m) => m.id)).toEqual(older);
+    expect(seen).toEqual([...older, ...newer]);
+    expect(seen).not.toContain(tooOld);
+    expect(seen[seen.length - 1]).toBe(newer[newer.length - 1]);
   });
 
   it('cùng clientId nhưng hội thoại khác → 409 CLIENT_ID_CONFLICT', async () => {
