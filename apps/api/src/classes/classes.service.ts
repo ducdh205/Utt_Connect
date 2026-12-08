@@ -36,6 +36,38 @@ export class ClassesService implements SectionRelations {
     return (await this.prisma.classSection.count({ where: { id: sectionId, lecturerId: userId } })) > 0;
   }
 
+  /** Thông tin tóm tắt của lớp (dùng đặt tên hội thoại). 404 nếu không có. */
+  async getSectionBrief(sectionId: string) {
+    const s = await this.prisma.classSection.findUnique({
+      where: { id: sectionId },
+      select: { id: true, code: true, status: true, lecturerId: true, course: { select: { code: true, name: true } } },
+    });
+    if (!s) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy lớp học phần này.');
+    return { id: s.id, code: s.code, status: s.status, lecturerId: s.lecturerId, courseCode: s.course.code, courseName: s.course.name };
+  }
+
+  /** Mã người dùng của sinh viên ACTIVE và giảng viên của lớp (không trùng). */
+  async listParticipantIds(sectionId: string): Promise<string[]> {
+    const s = await this.prisma.classSection.findUnique({
+      where: { id: sectionId },
+      select: { lecturerId: true, enrollments: { where: { status: ACTIVE }, select: { userId: true } } },
+    });
+    if (!s) return [];
+    return [...new Set([s.lecturerId, ...s.enrollments.map((e) => e.userId)])];
+  }
+
+  /** Người (sinh viên ACTIVE và giảng viên) thuộc các lớp có mã lớp học phần hoặc mã môn khớp q (không phân biệt hoa thường). */
+  async listUserIdsBySectionCode(q: string): Promise<string[]> {
+    const sections = await this.prisma.classSection.findMany({
+      where: {
+        OR: [{ code: { equals: q, mode: 'insensitive' } }, { course: { code: { equals: q, mode: 'insensitive' } } }],
+      },
+      select: { lecturerId: true, enrollments: { where: { status: ACTIVE }, select: { userId: true } } },
+      take: 50,
+    });
+    return [...new Set(sections.flatMap((s) => [s.lecturerId, ...s.enrollments.map((e) => e.userId)]))];
+  }
+
   /** Cùng là thành viên ACTIVE của một lớp, hoặc một người là giảng viên lớp và người kia là thành viên ACTIVE. */
   async sharesSection(a: string, b: string): Promise<boolean> {
     const member = (userId: string) => ({ enrollments: { some: { userId, status: ACTIVE } } });

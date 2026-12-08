@@ -1,9 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { toSearch } from '@utt/shared';
+import { compareVnName, toSearch, type PersonDto } from '@utt/shared';
 import { z } from 'zod';
 import { PrismaService } from '../common/prisma.service';
 import { AppError } from '../common/errors';
-import type { Prisma, Role, User } from '../generated/prisma/client';
+import { escapeLike } from '../common/sql';
+import { Prisma, type Role, type User } from '../generated/prisma/client';
 import { SECTION_RELATIONS, type SectionRelations } from './section-relations';
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -103,6 +104,40 @@ export class UsersService {
         status: 'PENDING',
       },
     });
+  }
+
+  /**
+   * Tìm người (chỉ ACTIVE, trừ chính mình): tên (không dấu), mã SV đúng, tên khoa, hoặc nằm trong includeIds
+   * (người gọi tra sẵn theo mã lớp). Sắp theo thứ tự tên Việt.
+   */
+  async searchPeople(q: string, opts: { excludeUserId: string; includeIds?: string[]; limit?: number }): Promise<PersonDto[]> {
+    const needle = toSearch(q);
+    if (!needle) return [];
+    const pattern = `%${escapeLike(needle)}%`;
+    // Toán tử contains của Prisma không thoát % và _, nên khớp tên và khoa bằng LIKE có tham số trong SQL thô.
+    const byNameOrDept = await this.prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT u."id" FROM "User" u
+      WHERE u."nameSearch" LIKE ${pattern}
+         OR u."departmentId" IN (
+              SELECT d."id" FROM "Department" d WHERE replace(unaccent(lower(d."name")), 'đ', 'd') LIKE ${pattern})
+      LIMIT 500`);
+    const rows = await this.prisma.user.findMany({
+      where: {
+        status: 'ACTIVE',
+        id: { not: opts.excludeUserId },
+        OR: [
+          { id: { in: byNameOrDept.map((r) => r.id) } },
+          { studentCode: { equals: q.trim(), mode: 'insensitive' } },
+          { id: { in: opts.includeIds ?? [] } },
+        ],
+      },
+      include: { department: { select: { name: true } } },
+      take: 200,
+    });
+    return rows
+      .sort((a, b) => compareVnName(a.name, b.name))
+      .slice(0, opts.limit ?? 20)
+      .map((u) => ({ id: u.id, name: u.name, role: u.role, studentCode: u.studentCode, department: u.department?.name ?? null }));
   }
 
   async canMessage(fromId: string, toId: string): Promise<boolean> {

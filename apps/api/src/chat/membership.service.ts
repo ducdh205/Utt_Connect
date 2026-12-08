@@ -1,0 +1,78 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
+import { CHAT_EVENTS, type ChatMemberRemovedEvent } from '@utt/shared';
+import { ClassesService } from '../classes/classes.service';
+import { ROSTER_APPLIED, type RosterAppliedEvent } from '../classes/roster.service';
+import { CLOCK, type Clock } from '../common/clock';
+import { PrismaService } from '../common/prisma.service';
+
+const SECTION_TYPES = ['SECTION', 'ANNOUNCEMENT'] as const;
+
+@Injectable()
+export class MembershipService {
+  private readonly logger = new Logger(MembershipService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly classes: ClassesService,
+    private readonly events: EventEmitter2,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {}
+
+  @OnEvent(ROSTER_APPLIED)
+  async onRosterApplied(event: RosterAppliedEvent): Promise<void> {
+    const ids = new Set([...event.sectionIds, ...event.removed.map((r) => r.sectionId)]);
+    for (const sectionId of ids) {
+      try {
+        await this.syncSectionMembers(sectionId);
+      } catch (e) {
+        this.logger.error(`Đồng bộ thành viên lớp ${sectionId} lỗi: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
+      }
+    }
+  }
+
+  /**
+   * Bảo đảm lớp có một hội thoại SECTION và một ANNOUNCEMENT, thành viên = sinh viên ACTIVE + giảng viên.
+   * Người không còn thuộc lớp bị đặt leftAt và phát `chat.member.removed` (mỗi hội thoại một lần).
+   */
+  async syncSectionMembers(sectionId: string): Promise<{ added: string[]; removed: string[] }> {
+    const brief = await this.classes.getSectionBrief(sectionId);
+    const desired = new Set(await this.classes.listParticipantIds(sectionId));
+    const titles = { SECTION: `${brief.courseName} (${brief.code})`, ANNOUNCEMENT: `Thông báo: ${brief.courseName} (${brief.code})` };
+    const now = this.clock.now();
+
+    const { added, removed } = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`section:${sectionId}`}))`;
+      const added = new Set<string>();
+      const removed: ChatMemberRemovedEvent[] = [];
+      for (const type of SECTION_TYPES) {
+        const conv =
+          (await tx.conversation.findFirst({ where: { sectionId, type }, orderBy: { createdAt: 'asc' } })) ??
+          (await tx.conversation.create({ data: { type, sectionId, title: titles[type] } }));
+        const rows = await tx.conversationMember.findMany({ where: { conversationId: conv.id } });
+        const byUser = new Map(rows.map((r) => [r.userId, r]));
+
+        for (const userId of desired) {
+          const row = byUser.get(userId);
+          if (!row) {
+            await tx.conversationMember.create({ data: { conversationId: conv.id, userId } });
+            added.add(userId);
+          } else if (row.leftAt) {
+            await tx.conversationMember.update({ where: { id: row.id }, data: { leftAt: null } });
+            added.add(userId);
+          }
+        }
+        for (const row of rows) {
+          if (!row.leftAt && !desired.has(row.userId)) {
+            await tx.conversationMember.update({ where: { id: row.id }, data: { leftAt: now } });
+            removed.push({ conversationId: conv.id, userId: row.userId });
+          }
+        }
+      }
+      return { added: [...added], removed };
+    });
+
+    for (const e of removed) this.events.emit(CHAT_EVENTS.memberRemoved, e satisfies ChatMemberRemovedEvent);
+    return { added, removed: [...new Set(removed.map((r) => r.userId))] };
+  }
+}

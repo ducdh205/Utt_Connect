@@ -8,6 +8,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Inject, Injectable } from '@nestjs/common';
+import type { Readable } from 'node:stream';
 import { ENV, type Env } from '../config/env';
 
 export const SIGNED_URL_TTL_SECONDS = 300;
@@ -51,6 +52,12 @@ export class StorageService {
     return getSignedUrl(this.s3, new GetObjectCommand({ Bucket: this.bucket, Key: key }), {
       expiresIn: SIGNED_URL_TTL_SECONDS,
     });
+  }
+
+  /** Luồng nội dung đối tượng, để API tự phát lại cho trình duyệt (không đưa URL MinIO nội bộ ra ngoài). */
+  async getStream(key: string): Promise<Readable> {
+    const res = await this.s3.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+    return res.Body as Readable;
   }
 
   async remove(key: string): Promise<void> {

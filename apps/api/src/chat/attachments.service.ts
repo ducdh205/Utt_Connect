@@ -1,0 +1,68 @@
+import { Injectable } from '@nestjs/common';
+import type { AttachmentDto } from '@utt/shared';
+import { randomUUID } from 'node:crypto';
+import type { Readable } from 'node:stream';
+import { AppError } from '../common/errors';
+import type { UploadedFileInfo } from '../common/file-upload';
+import { PrismaService } from '../common/prisma.service';
+import { StorageService } from '../common/storage.service';
+import { ChatService } from './chat.service';
+import { INLINE_MIMES, contentDisposition, sniffMime } from './mime';
+
+export interface AttachmentContent {
+  stream: Readable;
+  mime: string;
+  size: number;
+  disposition: string;
+}
+
+@Injectable()
+export class AttachmentsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+    private readonly chat: ChatService,
+  ) {}
+
+  async upload(userId: string, file: UploadedFileInfo | undefined): Promise<AttachmentDto> {
+    if (!file) throw new AppError(422, 'VALIDATION', 'Chưa chọn tệp để tải lên.');
+    if (file.buffer.length === 0) throw new AppError(422, 'VALIDATION', 'Tệp rỗng.');
+    const name = (file.originalname.normalize('NFC').split(/[\\/]/).pop() ?? '').trim().slice(0, 200) || 'tệp';
+    const mime = sniffMime(file.buffer, name);
+    const storageKey = `chat/${userId}/${randomUUID()}`;
+    await this.storage.put(storageKey, file.buffer, mime);
+    const row = await this.prisma.attachment.create({
+      data: { uploaderId: userId, storageKey, name, mime, size: file.buffer.length },
+    });
+    return { id: row.id, name: row.name, mime: row.mime, size: row.size };
+  }
+
+  /** Tệp đã gửi: thành viên hiện tại của hội thoại. Chưa gửi: chỉ người tải lên. */
+  private async findAccessible(userId: string, id: string) {
+    const att = await this.prisma.attachment.findUnique({ where: { id } });
+    if (!att) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tệp này.');
+    if (att.messageId) {
+      const msg = await this.prisma.message.findUnique({ where: { id: att.messageId }, select: { conversationId: true } });
+      if (!msg) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tệp này.');
+      await this.chat.assertMember(userId, msg.conversationId);
+    } else if (att.uploaderId !== userId) {
+      throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền xem tệp này.');
+    }
+    return att;
+  }
+
+  async urlFor(userId: string, id: string): Promise<{ url: string }> {
+    const att = await this.findAccessible(userId, id);
+    return { url: `/api/attachments/${att.id}/content` };
+  }
+
+  async open(userId: string, id: string): Promise<AttachmentContent> {
+    const att = await this.findAccessible(userId, id);
+    return {
+      stream: await this.storage.getStream(att.storageKey),
+      mime: att.mime,
+      size: att.size,
+      disposition: contentDisposition(INLINE_MIMES.has(att.mime) ? 'inline' : 'attachment', att.name),
+    };
+  }
+}

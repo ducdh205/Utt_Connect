@@ -360,6 +360,7 @@ model Attachment {
   id         String   @id @default(uuid())
   createdAt  DateTime @default(now())
   messageId  String?
+  uploaderId String
   storageKey String
   name       String
   mime       String
@@ -368,6 +369,7 @@ model Attachment {
   message Message? @relation(fields: [messageId], references: [id], onDelete: Cascade)
 
   @@index([messageId])
+  @@index([uploaderId])
 }
 
 model Poll {
