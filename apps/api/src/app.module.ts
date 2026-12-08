@@ -1,5 +1,6 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { AiModule } from './ai/ai.module';
 import { AdminModule } from './admin/admin.module';
 import { AuthModule } from './auth/auth.module';
 import { ChatModule } from './chat/chat.module';
@@ -23,7 +24,7 @@ export class AppModule {
     return {
       module: AppModule,
       global: true,
-      imports: [EventEmitterModule.forRoot(), CommonModule, JobsModule, UsersModule, ClassesModule, ChatModule, DocumentsModule, LearningModule, FeedModule, MarketModule, CommunityModule, NotificationsModule, ModerationModule, AuthModule, AdminModule, DevModule.register(env.DEMO_MODE)],
+      imports: [EventEmitterModule.forRoot(), CommonModule, JobsModule, UsersModule, ClassesModule, ChatModule, DocumentsModule, AiModule, LearningModule, FeedModule, MarketModule, CommunityModule, NotificationsModule, ModerationModule, AuthModule, AdminModule, DevModule.register(env.DEMO_MODE)],
       providers: [{ provide: ENV, useValue: env }],
       exports: [ENV],
     };

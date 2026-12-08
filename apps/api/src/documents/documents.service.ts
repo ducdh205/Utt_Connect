@@ -64,6 +64,18 @@ export class DocumentsService {
     return this.canRead(userId, role, doc);
   }
 
+  /** Thông tin để trợ lý AI nạp nội dung; không kiểm quyền. */
+  async getIngestInfo(documentId: string): Promise<{ id: string; title: string; mime: string; storageKey: string; removed: boolean } | null> {
+    const d = await this.prisma.document.findUnique({ where: { id: documentId }, select: { id: true, title: true, mime: true, storageKey: true, removedAt: true } });
+    return d ? { id: d.id, title: d.title, mime: d.mime, storageKey: d.storageKey, removed: d.removedAt !== null } : null;
+  }
+
+  /** Mã các tài liệu chưa gỡ thuộc loại đọc được chữ (dùng nạp bù cho trợ lý AI). */
+  async listActiveDocumentIds(mimes: string[]): Promise<string[]> {
+    const rows = await this.prisma.document.findMany({ where: { removedAt: null, mime: { in: mimes } }, select: { id: true }, orderBy: { createdAt: 'asc' } });
+    return rows.map((r) => r.id);
+  }
+
   /** Thông tin tối thiểu cho hàng đợi báo cáo; không kiểm quyền. */
   async getDocumentBrief(documentId: string) {
     const doc = await this.prisma.document.findUnique({ where: { id: documentId } });

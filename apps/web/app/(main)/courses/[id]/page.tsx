@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import type { CourseBriefDto } from '@utt/shared';
+import { AssistantPanel } from '@/components/ai/AssistantPanel';
 import { DocumentsPanel } from '@/components/documents/DocumentsPanel';
 import { ExperiencePanel } from '@/components/learning/ExperiencePanel';
 import { QaPanel } from '@/components/learning/QaPanel';
@@ -71,10 +72,7 @@ function CourseView() {
         ) : tab === 'experience' ? (
           <ExperiencePanel courseId={id} />
         ) : (
-          <>
-            <h2 className="text-lg font-bold text-brand">{TABS.find((t) => t.key === tab)?.label}</h2>
-            <p className="text-muted">Sắp có</p>
-          </>
+          <AssistantPanel courseId={id} />
         )}
       </div>
     </section>

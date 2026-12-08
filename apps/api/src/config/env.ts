@@ -30,6 +30,8 @@ const schema = z.object({
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().optional(),
   AI_PROVIDER: z.string().default('fake'),
+  /** Ngưỡng độ giống (1 − cosine distance) tối thiểu để một đoạn tài liệu được dùng trả lời. */
+  AI_MIN_SIMILARITY: z.coerce.number().min(0).max(1).default(0.35),
 });
 
 export type Env = z.infer<typeof schema>;
