@@ -13,9 +13,12 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: `http://localhost:${PROXY_PORT}`,
-    ...devices['Pixel 5'],
-    viewport: { width: 375, height: 800 },
   },
+  projects: [
+    // Mặc định mọi kiểm thử chạy ở 375px (Pixel 5). demo.spec.ts chạy thêm ở 1280px.
+    { name: 'mobile-375', use: { ...devices['Pixel 5'], viewport: { width: 375, height: 800 } } },
+    { name: 'desktop-1280', testMatch: 'demo.spec.ts', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
+  ],
   // Dùng lại server đang chạy nếu có; không thì tự bật. Mọi truy cập đi qua proxy Caddy (docker compose up).
   webServer: [
     {

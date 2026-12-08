@@ -1,0 +1,81 @@
+# Hướng dẫn dùng thử UTT Connect
+
+UTT Connect là mạng xã hội nội bộ của trường: bảng tin, nhắn tin theo lớp, tài liệu môn học, hỏi đáp, trợ lý AI, chợ sinh viên. Đây là **bản dùng thử**: toàn bộ dữ liệu là dữ liệu giả và sẽ bị xóa khi người vận hành đặt lại. **Đừng nhập thông tin cá nhân thật.**
+
+## 1. Mở link
+
+Người vận hành gửi cho bạn một link dạng `https://....` và một **mã truy cập**. Mở link bằng điện thoại (Chrome trên Android, Safari trên iPhone). Màn hình đăng nhập có hai ô:
+
+- **Email**: một trong các tài khoản ở mục 4.
+- **Mã truy cập**: mã người vận hành gửi cho bạn (không phải mật khẩu cá nhân).
+
+> Nếu đăng nhập xong mà bị đưa về màn hình đăng nhập, hãy báo người vận hành: có thể cấu hình địa chỉ (`APP_ORIGIN`) chưa khớp với link đang dùng.
+
+## 2. Cài lên màn hình chính
+
+Cài app giúp mở như một ứng dụng thật (toàn màn hình, có biểu tượng "UC") và là **điều kiện để nhận thông báo đẩy trên iPhone**.
+
+### Android (Chrome)
+
+1. Mở link bằng **Chrome**.
+2. Bấm nút menu **⋮** ở góc trên bên phải.
+3. Chọn **Cài đặt ứng dụng** (một số máy ghi **Thêm vào Màn hình chính**).
+4. Bấm **Cài đặt** rồi **Thêm** để xác nhận.
+5. Biểu tượng "UC" nền xanh tím xuất hiện trên màn hình chính. Mở app từ biểu tượng đó.
+
+> **[Ảnh chụp màn hình sẽ bổ sung]** `docs/images/android-1-menu.png`, `android-2-cai-dat.png`, `android-3-man-hinh-chinh.png`. Phần mềm tự động không chụp được màn hình điện thoại thật nên các ảnh này chưa có; người vận hành chụp trên máy thật rồi đặt vào `docs/images/`.
+
+### iPhone (Safari, iOS 16.4 trở lên)
+
+1. Mở link bằng **Safari** (các trình duyệt khác trên iPhone không cài được).
+2. Bấm nút **Chia sẻ** (hình vuông có mũi tên hướng lên) ở thanh dưới.
+3. Kéo xuống và chọn **Thêm vào Màn hình chính**.
+4. Giữ nguyên tên "UTT Connect", bấm **Thêm** ở góc trên bên phải.
+5. Mở app từ biểu tượng mới trên màn hình chính, không mở lại từ Safari.
+
+> **[Ảnh chụp màn hình sẽ bổ sung]** `docs/images/iphone-1-chia-se.png`, `iphone-2-them-vao-man-hinh-chinh.png`, `iphone-3-man-hinh-chinh.png`.
+
+Máy iPhone dưới iOS 16.4 vẫn dùng được app trên trình duyệt nhưng không nhận được thông báo đẩy.
+
+## 3. Bật thông báo
+
+1. Đăng nhập, mở tab **Cá nhân** ở thanh dưới.
+2. Bấm **Bật thông báo** và chọn **Cho phép** khi điện thoại hỏi.
+3. Trên **iPhone**, nút này chỉ hoạt động khi bạn đang mở app **từ biểu tượng trên màn hình chính** (xem mục 2). Mở bằng Safari thường sẽ thấy dòng nhắc thêm vào màn hình chính.
+
+Bạn sẽ nhận thông báo khi giảng viên đăng thông báo lớp, khi có hạn nộp bài sắp tới và khi lớp thay đổi trạng thái. Có giờ yên lặng (22:00 đến 06:00 giờ Việt Nam): trong khoảng đó thông báo vẫn vào danh sách nhưng không đẩy lên điện thoại.
+
+## 4. Tài khoản demo
+
+| Vai trò | Email | Mã truy cập |
+| --- | --- | --- |
+| Sinh viên | `sv3@demo.test` đến `sv30@demo.test` (còn lại đến `sv120`) | mã người vận hành gửi |
+| Giảng viên | `gv2@demo.test` đến `gv5@demo.test` | mã người vận hành gửi |
+| Điều hành viên, quản trị viên | `mod@demo.test`, `admin@demo.test` | chỉ người vận hành giữ |
+
+`sv1`, `sv2` và `gv1` dành cho phần trình bày của người vận hành; bạn nên dùng các tài khoản khác để không đè lên nhau. Mỗi người nên dùng một tài khoản riêng. Tên hiển thị là tên giả theo kiểu Việt; mở trang Tìm người (`/people`) để thấy tên của từng tài khoản.
+
+## 5. Nên thử gì
+
+Sinh viên (`sv3`...):
+
+- **Bảng tin**: xem bài, bấm thích, bình luận, bấm **Đăng bài** để viết bài mới.
+- **Tin nhắn**: mở nhóm lớp của bạn và nhắn thử; hai người dùng hai máy sẽ thấy tin của nhau ngay.
+- **Lớp học**: vào một lớp, xem thông báo, nhóm bài tập, hạn nộp; vào trang môn xem **Tài liệu** và tab **Trợ lý** (hỏi một câu về nội dung tài liệu, trợ lý trả lời kèm nguồn).
+- **Chợ**: xem các tin bán, mục **Gợi ý cho bạn** ưu tiên giáo trình của môn bạn đang học; bấm **Nhắn người bán**.
+- Thấy bài hoặc tin không phù hợp thì dùng menu **⋯** chọn **Báo cáo**.
+
+Giảng viên (`gv2`...): đăng thông báo cho lớp, chia nhóm bài tập, đặt hạn nộp, tải tài liệu lên môn.
+
+## 6. Lưu ý
+
+- Dữ liệu có thể bị **xóa bất kỳ lúc nào** khi người vận hành đặt lại bản dùng thử.
+- Link công khai: không chia sẻ mã truy cập ra ngoài nhóm thử nghiệm.
+- Gặp lỗi: chụp màn hình, ghi rõ bạn đang dùng tài khoản nào và thao tác gì, gửi cho người vận hành.
+
+## Dành cho người vận hành
+
+- Chuẩn bị: `npm run demo`, rồi `npm run tunnel`, đặt `APP_ORIGIN` trong `.env` bằng link tunnel và khởi động lại API (xem `README.md`). Giữ cửa sổ terminal WSL mở trong lúc người dùng thử.
+- Phát cho người dùng thử: link, `DEMO_PASSCODE`, danh sách `sv3`...`sv30` và `gv2`...`gv5`. Giữ riêng `DEMO_STAFF_PASSCODE`.
+- Đặt lại giữa các nhóm thử: `npm run demo:reset`.
+- Chụp ảnh các bước cài đặt trên máy Android và iPhone thật, lưu vào `docs/images/` theo tên ở mục 2.

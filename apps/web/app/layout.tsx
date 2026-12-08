@@ -4,6 +4,9 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'UTT Connect',
   description: 'Mạng xã hội nội bộ dành cho sinh viên và giảng viên UTT',
+  manifest: '/manifest.webmanifest',
+  icons: { icon: '/icons/icon-192.png', apple: '/icons/apple-touch-icon.png' },
+  appleWebApp: { capable: true, title: 'UTT Connect', statusBarStyle: 'default' },
 };
 
 export const viewport: Viewport = {

@@ -12,6 +12,8 @@ const PAGES: { name: string; path: string; auth: boolean; as?: string }[] = [
   { name: 'admin', path: '/admin', auth: true, as: 'admin@demo.test' },
   { name: 'settings', path: '/settings', auth: true },
   { name: 'moderation', path: '/moderation', auth: true, as: 'mod@demo.test' },
+  { name: 'market', path: '/market', auth: true, as: 'sv2@demo.test' },
+  { name: 'community', path: '/community', auth: true },
 ];
 const DIR = join(__dirname, 'screenshots');
 
@@ -123,4 +125,16 @@ test('chụp course-documents và class-documents', async ({ page }) => {
   await page.goto(`/classes/${items[0].id}?tab=documents`);
   await expect(page.getByTestId('document-item').first()).toBeVisible();
   await page.screenshot({ path: join(DIR, 'class-documents.png'), fullPage: true });
+});
+
+test('chụp course-assistant (trợ lý AI trả lời từ tài liệu đã seed)', async ({ page }) => {
+  mkdirSync(DIR, { recursive: true });
+  await loginDemo(page, 'sv1@demo.test');
+  const { items } = (await (await page.request.get('/api/sections')).json()) as { items: { course: { id: string; code: string } }[] };
+  const course = items.find((s) => s.course.code === 'INT1340')!.course;
+  await page.goto(`/courses/${course.id}?tab=assistant`);
+  await page.getByLabel('Câu hỏi của bạn').fill('Mô hình thác nước gồm những giai đoạn nào?');
+  await page.getByRole('button', { name: 'Hỏi' }).click();
+  await expect(page.getByTestId('assistant-source').first()).toBeVisible({ timeout: 20_000 });
+  await page.screenshot({ path: join(DIR, 'course-assistant.png'), fullPage: true });
 });

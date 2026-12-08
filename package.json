@@ -17,6 +17,7 @@
     "e2e": "playwright test -c e2e",
     "shots": "playwright test -c e2e shots.spec.ts",
     "demo": "tsx scripts/demo.ts",
+    "demo:reset": "tsx scripts/demo.ts reset",
     "tunnel": "bash scripts/tunnel.sh"
   },
   "devDependencies": {

@@ -10,3 +10,4 @@ e2e/playwright-report/
 apps/api/src/generated/
 *.tsbuildinfo
 next-env.d.ts
+dist-seed/
