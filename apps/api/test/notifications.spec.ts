@@ -174,12 +174,40 @@ describe('thông báo, kênh Thông báo của lớp, Web Push', () => {
     const key = (await a.get('/api/push/vapid-key').expect(200)).body;
     expect(key.publicKey).toBe(process.env.VAPID_PUBLIC_KEY);
     expect((await a.post('/api/push/subscribe').send({ endpoint: 'nope' })).status).toBe(422);
-    const sub = { endpoint: 'https://push.example/abc', keys: { p256dh: 'p', auth: 'a' } };
+    const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'p', auth: 'a' } };
     await a.post('/api/push/subscribe').send(sub).expect(200);
     await a.post('/api/push/subscribe').send(sub).expect(200); // idempotent
     expect(await ctx.prisma.pushSubscription.count()).toBe(1);
     await a.delete('/api/push/subscribe').send({ endpoint: sub.endpoint }).expect(200);
     expect(await ctx.prisma.pushSubscription.count()).toBe(0);
+  });
+
+  it('endpoint phải là https tới dịch vụ đẩy đã biết (chặn SSRF tới mạng nội bộ)', async () => {
+    await setup();
+    const a = await loginAs(ctx, 'sv1@demo.test');
+    const keys = { p256dh: 'p', auth: 'a' };
+    for (const endpoint of [
+      'http://fcm.googleapis.com/fcm/send/x',
+      'https://localhost:9000/bucket',
+      'https://172.17.0.1:4000/api',
+      'https://push.example/abc',
+      'https://fcm.googleapis.com.evil.example/x',
+      'https://evilfcm.googleapis.com.example/x',
+      'https://notfcm.googleapis.com/x',
+    ]) {
+      const res = await a.post('/api/push/subscribe').send({ endpoint, keys });
+      expect([endpoint, res.status]).toEqual([endpoint, 422]);
+      expect(res.body.message).toMatch(/\S/);
+    }
+    for (const endpoint of [
+      'https://fcm.googleapis.com/fcm/send/x',
+      'https://updates.push.services.mozilla.com/wpush/v2/x',
+      'https://db5p.notify.windows.com/w/?token=x',
+      'https://web.push.apple.com/x',
+      'https://api.push.apple.com/x',
+    ]) {
+      expect([endpoint, (await a.post('/api/push/subscribe').send({ endpoint, keys })).status]).toEqual([endpoint, 200]);
+    }
   });
 
   it('PushProcessor gửi payload tới mọi subscription của người nhận', async () => {
