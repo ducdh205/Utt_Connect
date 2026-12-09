@@ -79,7 +79,6 @@ describe('pages: trang chính thức và sự kiện', () => {
     const ev = await events.createEvent(staff.id, page.id, { title: 'Ngày hội', place: 'Hội trường A', startsAt: '2026-12-20T01:00:00Z' });
     await expect(events.createEvent(staff.id, page.id, { title: 'Ngày hội', place: 'A', startsAt: 'không phải ngày' })).rejects.toMatchObject({ status: 422 });
     await expect(events.createEvent(staff.id, page.id, { title: 'Ngày hội', place: 'A', startsAt: '2026-12-20T08:00:00' })).rejects.toMatchObject({ status: 422 });
-    await expect(events.createEvent(staff.id, page.id, { title: 'Ngày hội', place: 'A', startsAt: '2026-12-20T08:00:00+07:00' })).resolves.toMatchObject({ startsAt: '2026-12-20T01:00:00.000Z' });
     await expect(events.createEvent(staff.id, page.id, { title: '', place: 'A', startsAt: '2026-12-20T01:00:00Z' })).rejects.toMatchObject({ status: 422 });
     expect(ev).toMatchObject({ pageId: page.id, attendeeCount: 0, attending: false, startsAt: '2026-12-20T01:00:00.000Z' });
 
@@ -104,9 +103,11 @@ describe('pages: trang chính thức và sự kiện', () => {
     const detailStaff = await (await loginAs(ctx, 'cb@demo.test')).get(`/api/pages/${page.id}`);
     expect(detailStaff.body.isAdmin).toBe(true);
     const evs = await a.get(`/api/pages/${page.id}/events`);
-    expect(evs.body.items).toHaveLength(2);
+    expect(evs.body.items).toHaveLength(1);
     expect(evs.body.nextCursor).toBeNull();
     expect((await a.get(`/api/pages/${NIL}`)).status).toBe(404);
+    // offset +07:00 được nhận (tạo sau cùng để không đổi thứ tự danh sách ở trên)
+    await expect(events.createEvent(staff.id, page.id, { title: 'Muộn', place: 'A', startsAt: '2026-12-21T08:00:00+07:00' })).resolves.toMatchObject({ startsAt: '2026-12-21T01:00:00.000Z' });
   });
 
   it('danh sách sự kiện và bài của trang phân trang bằng cursor đục', async () => {
