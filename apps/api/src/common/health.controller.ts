@@ -1,5 +1,7 @@
-import { Controller, Get, Res } from '@nestjs/common';
+import { Controller, Get, Inject, Res } from '@nestjs/common';
 import type { Response } from 'express';
+import { ENV, type Env } from '../config/env';
+import { CLOCK, isOffsettable, type Clock } from './clock';
 import { Public } from './decorators/public';
 import { PrismaService } from './prisma.service';
 import { RedisService } from './redis.service';
@@ -34,6 +36,8 @@ export class HealthController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   @Public()
@@ -44,6 +48,8 @@ export class HealthController {
       probe(() => this.redis.client.ping()),
     ]);
     if (db !== 'ok' || redis !== 'ok') res.status(503);
+    // DEMO_MODE: báo số ngày đang tua đồng hồ (POST /api/dev/clock) để người vận hành thấy ngay khi quên đặt lại.
+    if (this.env.DEMO_MODE) return { db, redis, clockOffsetDays: isOffsettable(this.clock) ? this.clock.getOffsetDays() : 0 };
     return { db, redis };
   }
 }

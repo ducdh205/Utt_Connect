@@ -13,16 +13,21 @@ export class SystemClock implements Clock {
 /** Đồng hồ cho phép tua giờ (chỉ dùng khi DEMO_MODE): giờ = giờ hệ thống + offsetDays ngày. */
 export interface OffsettableClock extends Clock {
   setOffsetDays(days: number): void;
+  getOffsetDays(): number;
 }
 
-export const isOffsettable = (c: Clock): c is OffsettableClock => typeof (c as Partial<OffsettableClock>).setOffsetDays === 'function';
+export const isOffsettable = (c: Clock): c is OffsettableClock =>
+  typeof (c as Partial<OffsettableClock>).setOffsetDays === 'function' && typeof (c as Partial<OffsettableClock>).getOffsetDays === 'function';
 
 export class OffsetClock implements OffsettableClock {
-  private offsetMs = 0;
+  private offsetDays = 0;
   now(): Date {
-    return new Date(Date.now() + this.offsetMs);
+    return new Date(Date.now() + this.offsetDays * 86_400_000);
   }
   setOffsetDays(days: number): void {
-    this.offsetMs = days * 86_400_000;
+    this.offsetDays = days;
+  }
+  getOffsetDays(): number {
+    return this.offsetDays;
   }
 }

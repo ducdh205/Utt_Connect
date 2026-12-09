@@ -1,7 +1,9 @@
-// Xóa sạch dữ liệu ứng dụng (mọi bảng, trừ bảng migrate) và Redis của .env để seed lại từ đầu. Dùng cho `npm run demo:reset`.
+// Xóa sạch dữ liệu ứng dụng (mọi bảng, trừ bảng migrate) và các khóa Redis của ứng dụng để seed lại từ đầu. Dùng cho `npm run demo:reset`.
+// Giữ khóa BullMQ (`bull:*`): API đang chạy không mất lịch lưu trữ lớp và nhắc hạn. Xóa cả lệch đồng hồ demo (API tự về giờ thật sau vài giây).
 import { config } from 'dotenv';
 import Redis from 'ioredis';
 import { resolve } from 'node:path';
+import { clearAppRedisKeys } from '../src/common/demo-clock';
 import { createPrisma } from '../src/common/prisma.service';
 
 config({ path: resolve(__dirname, '../../../.env'), quiet: true });
@@ -19,8 +21,8 @@ async function main() {
     if (rows.length > 0) {
       await prisma.$executeRawUnsafe(`TRUNCATE ${rows.map((r) => `"public"."${r.tablename}"`).join(', ')} RESTART IDENTITY CASCADE`);
     }
-    await redis.flushdb();
-    console.log(`Đã xóa dữ liệu ${rows.length} bảng và Redis.`);
+    const keys = await clearAppRedisKeys(redis);
+    console.log(`Đã xóa dữ liệu ${rows.length} bảng và ${keys} khóa Redis (giữ lịch BullMQ, đồng hồ demo về giờ thật).`);
   } finally {
     redis.disconnect();
     await prisma.$disconnect();
