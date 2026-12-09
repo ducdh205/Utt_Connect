@@ -19,9 +19,9 @@ export function TopBar() {
     >
       <span className="text-xl font-bold">UTT Connect</span>
       <div className="flex items-center">
-        <button type="button" aria-label="Tìm kiếm" className="flex h-11 w-11 items-center justify-center">
+        <Link href="/people" aria-label="Tìm người" className="flex h-11 w-11 items-center justify-center">
           <Search size={22} aria-hidden />
-        </button>
+        </Link>
         <Link
           href="/notifications"
           aria-label={unread > 0 ? `Thông báo, ${unread} chưa đọc` : 'Thông báo'}
