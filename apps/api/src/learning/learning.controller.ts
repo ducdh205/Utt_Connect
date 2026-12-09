@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import type { SessionUser } from '../auth/session.service';
 import { CurrentUser } from '../common/decorators/current-user';
 import { AppError } from '../common/errors';
@@ -10,6 +10,7 @@ const QUESTION = uuid('câu hỏi');
 const ANSWER = uuid('câu trả lời');
 const MESSAGE = uuid('tin nhắn');
 const ATTACHMENT = uuid('tệp');
+const REVIEW = uuid('bài kinh nghiệm');
 const num = (v: string | undefined) => (v === undefined || v === '' ? undefined : Number(v));
 
 @Controller()
@@ -31,9 +32,24 @@ export class LearningController {
     return this.learning.getQuestion(user.id, id);
   }
 
+  /** Tác giả xóa câu hỏi của mình; MODERATOR/ADMIN xóa được mọi câu (ghi nhật ký). */
+  @Delete('questions/:id')
+  @HttpCode(200)
+  async deleteQuestion(@CurrentUser() user: SessionUser, @Param('id', QUESTION) id: string) {
+    await this.learning.deleteQuestion(user.id, id);
+    return { ok: true };
+  }
+
   @Post('questions/:id/answers')
   answer(@CurrentUser() user: SessionUser, @Param('id', QUESTION) id: string, @Body() b: { body?: unknown }) {
     return this.learning.answer(user.id, id, b?.body);
+  }
+
+  @Delete('answers/:id')
+  @HttpCode(200)
+  async deleteAnswer(@CurrentUser() user: SessionUser, @Param('id', ANSWER) id: string) {
+    await this.learning.deleteAnswer(user.id, id);
+    return { ok: true };
   }
 
   @Post('answers/:id/accept')
@@ -65,5 +81,12 @@ export class LearningController {
   @Post('courses/:id/reviews')
   writeReview(@CurrentUser() user: SessionUser, @Param('id', COURSE) id: string, @Body() b: { body?: unknown; difficulty?: unknown }) {
     return this.learning.writeCourseReview(user.id, { courseId: id, body: b?.body, difficulty: b?.difficulty });
+  }
+
+  @Delete('reviews/:id')
+  @HttpCode(200)
+  async deleteReview(@CurrentUser() user: SessionUser, @Param('id', REVIEW) id: string) {
+    await this.learning.deleteReview(user.id, id);
+    return { ok: true };
   }
 }

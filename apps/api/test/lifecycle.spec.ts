@@ -182,6 +182,24 @@ describe('vòng đời lớp', () => {
     expect((await (await loginAs(ctx, 'sv2@demo.test')).get(`/api/conversations/${chat.id}/messages`)).status).toBe(403);
   });
 
+  it('ARCHIVED: thành viên cũ (rời sau khi lưu trữ) đọc được cả tin lẫn tệp đính kèm; người rời trước thì không', async () => {
+    const { lecturer, sv1, sv2, section, chat } = await setup();
+    const a1 = await loginAs(ctx, 'sv1@demo.test');
+    const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+    const file = (await a1.post('/api/uploads').attach('file', png, { filename: 'a.png', contentType: 'image/png' })).body;
+    await ctx.app.get(ChatService).sendMessage(sv1.id, { conversationId: chat.id, clientId: 'att-1', body: 'ảnh', attachmentIds: [file.id] });
+    await life.closeSection(section.id, lecturer.id);
+    ctx.clock.advance(14 * DAY);
+    await life.archiveDueSections(ctx.clock.now());
+    const archivedAt = (await ctx.prisma.classSection.findUniqueOrThrow({ where: { id: section.id } })).archivedAt!;
+    await ctx.prisma.conversationMember.updateMany({ where: { conversationId: chat.id, userId: sv2.id }, data: { leftAt: new Date(archivedAt.getTime() + DAY) } });
+
+    const sv = await loginAs(ctx, 'sv2@demo.test');
+    expect((await sv.get(`/api/conversations/${chat.id}/messages`)).status).toBe(200);
+    expect((await sv.get(`/api/attachments/${file.id}/content`)).status).toBe(200);
+    expect((await (await loginAs(ctx, 'la@demo.test')).get(`/api/attachments/${file.id}/content`)).status).toBe(403);
+  });
+
   describe('POST /api/dev/clock', () => {
     it('ADMIN trong DEMO_MODE đặt giờ, lớp tới hạn được lưu trữ ngay', async () => {
       const { lecturer, section } = await setup();

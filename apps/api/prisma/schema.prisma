@@ -79,6 +79,7 @@ enum ReportTargetType {
   ANSWER
   STUDY_POST
   CLASSIFIED
+  COURSE_REVIEW
 }
 
 enum RestrictionFeature {
@@ -626,6 +627,7 @@ model Question {
   body             String
   sourceMessageId  String?
   acceptedAnswerId String?  @unique
+  hiddenAt         DateTime?
 
   course         Course   @relation(fields: [courseId], references: [id])
   author         User     @relation(fields: [authorId], references: [id])
@@ -641,6 +643,7 @@ model Answer {
   questionId String
   authorId   String
   body       String
+  hiddenAt   DateTime?
 
   question   Question  @relation("QuestionAnswers", fields: [questionId], references: [id], onDelete: Cascade)
   author     User      @relation(fields: [authorId], references: [id])
@@ -654,6 +657,7 @@ model CourseReview {
   userId     String
   body       String
   difficulty Int
+  hiddenAt   DateTime?
 
   course Course @relation(fields: [courseId], references: [id])
   user   User   @relation(fields: [userId], references: [id])

@@ -17,6 +17,9 @@ const TARGET_LABELS: Record<ReportTargetType, string> = {
   DOCUMENT: 'Tài liệu',
   STUDY_POST: 'Bài bạn học, gia sư',
   CLASSIFIED: 'Tin rao vặt',
+  QUESTION: 'Câu hỏi môn học',
+  ANSWER: 'Câu trả lời',
+  COURSE_REVIEW: 'Kinh nghiệm môn học',
 };
 const DURATIONS = [
   { label: '1 giờ', hours: 1 },

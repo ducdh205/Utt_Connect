@@ -362,10 +362,9 @@ export class ModerationService {
       },
     });
     this.registerTarget('USER', {
-      canSee: async (userId, id) => {
-        const u = await this.users.findById(id);
-        return !!u && u.status === 'ACTIVE' && !(await this.safety.isBlocked(userId, id)) && (await this.users.canViewProfile(userId, u));
-      },
+      // Báo cáo người dùng không phụ thuộc quyền xem hồ sơ hay việc đã chặn: người quấy rối thường đặt hồ sơ riêng tư,
+      // và người bị quấy rối thường chặn trước rồi mới báo. Chỉ cần tài khoản tồn tại (tự báo cáo bị chặn ở report()).
+      canSee: async (_userId, id) => !!(await this.users.findById(id)),
       preview: async (id) => {
         const u = await this.users.findById(id);
         return u && { summary: u.name, authorId: u.id, authorName: u.name };

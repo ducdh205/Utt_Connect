@@ -94,7 +94,7 @@ export class AttachmentsService {
     if (claimed.count !== ids.length) throw new AppError(422, 'VALIDATION', 'Ảnh đính kèm đã được dùng cho tin khác.');
   }
 
-  /** Tệp đã gửi: thành viên hiện tại của hội thoại. Ảnh bài đăng: mọi người dùng đăng nhập khi bài chưa ẩn. Chưa gửi: chỉ người tải lên. */
+  /** Tệp đã gửi: ai đọc được hội thoại (cùng quy tắc với tin nhắn, kể cả cựu thành viên lớp đã lưu trữ). Ảnh bài đăng: mọi người dùng đăng nhập khi bài chưa ẩn. Chưa gửi: chỉ người tải lên. */
   private async findAccessible(userId: string, id: string) {
     const att = await this.prisma.attachment.findUnique({ where: { id } });
     if (!att) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tệp này.');
@@ -105,7 +105,7 @@ export class AttachmentsService {
     } else if (att.messageId) {
       const msg = await this.prisma.message.findUnique({ where: { id: att.messageId }, select: { conversationId: true, hiddenAt: true } });
       if (!msg || msg.hiddenAt) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tệp này.');
-      await this.chat.assertMember(userId, msg.conversationId);
+      await this.chat.assertCanRead(userId, msg.conversationId);
     } else if (att.uploaderId !== userId) {
       throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền xem tệp này.');
     }

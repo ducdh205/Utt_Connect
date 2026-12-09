@@ -242,3 +242,129 @@ describe('learning: hỏi đáp và kinh nghiệm môn học', () => {
     expect(rows[0].payload).toMatchObject({ url: expect.stringContaining(`/courses/${section.courseId}?tab=experience`) });
   });
 });
+
+describe('learning: kiểm duyệt câu hỏi, câu trả lời, kinh nghiệm môn', () => {
+  let ctx: Ctx;
+  let f: ReturnType<typeof makeFactories>;
+  let learning: LearningService;
+
+  beforeAll(async () => {
+    ctx = await bootApp();
+    f = makeFactories(ctx.prisma);
+    learning = ctx.app.get(LearningService);
+  });
+  afterAll(() => ctx.close());
+  beforeEach(() => resetDb(ctx.prisma));
+
+  async function world() {
+    const gv = await f.user({ role: 'LECTURER', email: 'gv@demo.test', name: 'Giảng Viên' });
+    const mod = await f.user({ role: 'MODERATOR', email: 'mod@demo.test', name: 'Điều Hành' });
+    const sv1 = await f.user({ email: 'sv1@demo.test', name: 'Sinh Viên Một' });
+    const sv2 = await f.user({ email: 'sv2@demo.test', name: 'Sinh Viên Hai' });
+    const section = await f.section({ lecturerId: gv.id, status: 'ARCHIVED' });
+    await ctx.prisma.classSection.update({ where: { id: section.id }, data: { archivedAt: new Date() } });
+    await f.enroll(sv1.id, section.id);
+    await f.enroll(sv2.id, section.id);
+    return { gv, mod, sv1, sv2, courseId: section.courseId };
+  }
+  const audits = (action: string) => ctx.prisma.auditLog.findMany({ where: { action } });
+  const report = (agent: Awaited<ReturnType<typeof loginAs>>, targetType: string, targetId: string) =>
+    agent.post('/api/reports').send({ targetType, targetId, reason: 'Nội dung xúc phạm' });
+
+  it('báo cáo QUESTION → ẩn có nhật ký; câu hỏi biến khỏi danh sách và chi tiết; không trả lời hay báo cáo lại được', async () => {
+    const w = await world();
+    const q = await learning.askQuestion(w.sv1.id, { courseId: w.courseId, title: 'Câu hỏi xấu', body: 'nội dung xấu' });
+    const keep = await learning.askQuestion(w.sv1.id, { courseId: w.courseId, title: 'Câu hỏi tốt', body: 'ok' });
+    const sv2 = await loginAs(ctx, 'sv2@demo.test');
+    const rep = await report(sv2, 'QUESTION', q.id);
+    expect(rep.status).toBe(201);
+    expect(rep.body.target).toMatchObject({ summary: expect.stringContaining('Câu hỏi xấu'), authorId: w.sv1.id });
+
+    const mod = await loginAs(ctx, 'mod@demo.test');
+    expect((await mod.post(`/api/moderation/reports/${rep.body.id}/hide`).send({})).status).toBe(200);
+    expect(await audits('question.hide')).toHaveLength(1);
+
+    const list = await sv2.get(`/api/courses/${w.courseId}/questions`);
+    expect(list.body.items.map((i: { id: string }) => i.id)).toEqual([keep.id]);
+    expect((await sv2.get(`/api/questions/${q.id}`)).status).toBe(404);
+    expect((await sv2.post(`/api/questions/${q.id}/answers`).send({ body: 'trả lời' })).status).toBe(404);
+    expect((await report(await loginAs(ctx, 'gv@demo.test'), 'QUESTION', q.id)).status).toBe(404);
+  });
+
+  it('báo cáo ANSWER → ẩn có nhật ký; câu trả lời biến khỏi chi tiết câu hỏi và số đếm; không chọn được', async () => {
+    const w = await world();
+    const q = await learning.askQuestion(w.sv1.id, { courseId: w.courseId, title: 'Hỏi', body: 'gì' });
+    const bad = await learning.answer(w.sv2.id, q.id, 'trả lời xấu');
+    const good = await learning.answer(w.gv.id, q.id, 'trả lời tốt');
+    const sv1 = await loginAs(ctx, 'sv1@demo.test');
+    const rep = await report(sv1, 'ANSWER', bad.id);
+    expect(rep.status).toBe(201);
+    const mod = await loginAs(ctx, 'mod@demo.test');
+    expect((await mod.post(`/api/moderation/reports/${rep.body.id}/hide`).send({})).status).toBe(200);
+    expect(await audits('answer.hide')).toHaveLength(1);
+
+    const detail = await sv1.get(`/api/questions/${q.id}`);
+    expect(detail.body.answers.map((a: { id: string }) => a.id)).toEqual([good.id]);
+    expect(detail.body.answerCount).toBe(1);
+    expect((await sv1.get(`/api/courses/${w.courseId}/questions`)).body.items[0].answerCount).toBe(1);
+    expect((await sv1.post(`/api/answers/${bad.id}/accept`)).status).toBe(404);
+  });
+
+  it('báo cáo COURSE_REVIEW → ẩn có nhật ký; biến khỏi danh sách; tác giả không ghi đè lên bài đã bị ẩn', async () => {
+    const w = await world();
+    const r = await learning.writeCourseReview(w.sv1.id, { courseId: w.courseId, body: 'Kinh nghiệm xấu', difficulty: 3 });
+    await learning.writeCourseReview(w.sv2.id, { courseId: w.courseId, body: 'Kinh nghiệm tốt', difficulty: 2 });
+    const sv2 = await loginAs(ctx, 'sv2@demo.test');
+    const rep = await report(sv2, 'COURSE_REVIEW', r.id);
+    expect(rep.status).toBe(201);
+    const mod = await loginAs(ctx, 'mod@demo.test');
+    expect((await mod.post(`/api/moderation/reports/${rep.body.id}/hide`).send({})).status).toBe(200);
+    expect(await audits('course_review.hide')).toHaveLength(1);
+
+    const list = await sv2.get(`/api/courses/${w.courseId}/reviews`);
+    expect(list.body.items.map((i: { body: string }) => i.body)).toEqual(['Kinh nghiệm tốt']);
+    const sv1 = await loginAs(ctx, 'sv1@demo.test');
+    expect((await sv1.get(`/api/courses/${w.courseId}/reviews/status`)).body.mine).toBeNull();
+    const again = await sv1.post(`/api/courses/${w.courseId}/reviews`).send({ body: 'viết lại', difficulty: 1 });
+    expect(again.status).toBe(409);
+    expect(again.body.message).toMatch(/\S/);
+  });
+
+  it('tác giả xóa câu hỏi, câu trả lời, kinh nghiệm của mình; người khác 403; MOD xóa thì ghi nhật ký', async () => {
+    const w = await world();
+    const sv1 = await loginAs(ctx, 'sv1@demo.test');
+    const sv2 = await loginAs(ctx, 'sv2@demo.test');
+    const mod = await loginAs(ctx, 'mod@demo.test');
+    const gv = await loginAs(ctx, 'gv@demo.test');
+
+    const q1 = await learning.askQuestion(w.sv1.id, { courseId: w.courseId, title: 'Q1', body: 'b' });
+    const q2 = await learning.askQuestion(w.sv1.id, { courseId: w.courseId, title: 'Q2', body: 'b' });
+    expect((await sv2.delete(`/api/questions/${q1.id}`)).status).toBe(403);
+    expect((await gv.delete(`/api/questions/${q1.id}`)).status).toBe(403);
+    expect((await sv1.delete(`/api/questions/${q1.id}`)).status).toBe(200);
+    expect((await sv1.get(`/api/questions/${q1.id}`)).status).toBe(404);
+    expect((await mod.delete(`/api/questions/${q2.id}`)).status).toBe(200);
+    expect((await sv1.delete(`/api/questions/${q2.id}`)).status).toBe(404);
+    expect((await audits('question.hide')).map((a) => [a.targetId, a.meta])).toEqual([[q2.id, { via: 'delete' }]]);
+
+    const q3 = await learning.askQuestion(w.sv1.id, { courseId: w.courseId, title: 'Q3', body: 'b' });
+    const a1 = await learning.answer(w.sv2.id, q3.id, 'a1');
+    const a2 = await learning.answer(w.sv2.id, q3.id, 'a2');
+    expect((await sv1.delete(`/api/answers/${a1.id}`)).status).toBe(403);
+    expect((await sv2.delete(`/api/answers/${a1.id}`)).status).toBe(200);
+    expect((await mod.delete(`/api/answers/${a2.id}`)).status).toBe(200);
+    expect((await sv1.get(`/api/questions/${q3.id}`)).body.answers).toEqual([]);
+    expect((await audits('answer.hide')).map((a) => a.targetId)).toEqual([a2.id]);
+
+    const r1 = await learning.writeCourseReview(w.sv1.id, { courseId: w.courseId, body: 'r1', difficulty: 3 });
+    const r2 = await learning.writeCourseReview(w.sv2.id, { courseId: w.courseId, body: 'r2', difficulty: 3 });
+    expect((await sv2.delete(`/api/reviews/${r1.id}`)).status).toBe(403);
+    expect((await sv1.delete(`/api/reviews/${r1.id}`)).status).toBe(200);
+    // tác giả xóa xong viết lại được
+    expect((await sv1.post(`/api/courses/${w.courseId}/reviews`).send({ body: 'r1 mới', difficulty: 2 })).status).toBe(201);
+    expect((await mod.delete(`/api/reviews/${r2.id}`)).status).toBe(200);
+    expect((await audits('course_review.hide')).map((a) => a.targetId)).toEqual([r2.id]);
+    const list = await sv1.get(`/api/courses/${w.courseId}/reviews`);
+    expect(list.body.items.map((i: { body: string }) => i.body)).toEqual(['r1 mới']);
+  });
+});

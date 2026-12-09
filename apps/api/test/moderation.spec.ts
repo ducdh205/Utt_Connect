@@ -174,6 +174,22 @@ describe('moderation: báo cáo, chặn, hạn chế, quản trị', () => {
     expect((await mod.get(`/api/moderation/reports/${r2.body.id}/context`)).status).toBe(409);
   });
 
+  it('báo cáo USER không phụ thuộc quyền xem hồ sơ hay việc đã chặn; người không tồn tại → 404; tự báo → 422', async () => {
+    const w = await world();
+    await ctx.prisma.user.update({ where: { id: w.sv3.id }, data: { profilePolicy: 'NOBODY' } });
+    const outsider = await f.user({ email: 'la@demo.test', name: 'Người Lạ' });
+    await ctx.prisma.user.update({ where: { id: outsider.id }, data: { profilePolicy: 'CLASSMATES' } });
+    const a = await loginAs(ctx, 'sv1@demo.test');
+    expect((await a.get(`/api/users/${w.sv3.id}`)).status).not.toBe(200);
+    expect((await a.post('/api/reports').send({ targetType: 'USER', targetId: w.sv3.id, reason: 'quấy rối' })).status).toBe(201);
+    expect((await a.post('/api/reports').send({ targetType: 'USER', targetId: outsider.id, reason: 'quấy rối' })).status).toBe(201);
+    expect((await a.post('/api/blocks').send({ userId: w.sv2.id })).status).toBe(201);
+    expect(await moderation.isBlocked(w.sv1.id, w.sv2.id)).toBe(true);
+    expect((await a.post('/api/reports').send({ targetType: 'USER', targetId: w.sv2.id, reason: 'nhắn tin quấy rối' })).status).toBe(201);
+    expect((await a.post('/api/reports').send({ targetType: 'USER', targetId: NIL, reason: 'x' })).status).toBe(404);
+    expect((await a.post('/api/reports').send({ targetType: 'USER', targetId: w.sv1.id, reason: 'x' })).status).toBe(422);
+  });
+
   it('báo cáo tin: người ngoài hội thoại → 404; trùng báo cáo đang mở → 409; lý do 1–500 ký tự; loại sai → 422', async () => {
     const w = await world();
     const m = await send(w.sv1.id, w.group.id, 'nội dung');
@@ -183,7 +199,7 @@ describe('moderation: báo cáo, chặn, hạn chế, quản trị', () => {
     const a = await loginAs(ctx, 'sv2@demo.test');
     expect((await a.post('/api/reports').send({ targetType: 'MESSAGE', targetId: m.id, reason: '' })).status).toBe(422);
     expect((await a.post('/api/reports').send({ targetType: 'MESSAGE', targetId: m.id, reason: 'a'.repeat(501) })).status).toBe(422);
-    expect((await a.post('/api/reports').send({ targetType: 'QUESTION', targetId: m.id, reason: 'x' })).status).toBe(422);
+    expect((await a.post('/api/reports').send({ targetType: 'BOGUS', targetId: m.id, reason: 'x' })).status).toBe(422);
     expect((await a.post('/api/reports').send({ targetType: 'MESSAGE', targetId: m.id, reason: 'a'.repeat(500) })).status).toBe(201);
     expect((await a.post('/api/reports').send({ targetType: 'MESSAGE', targetId: m.id, reason: 'lại' })).status).toBe(409);
     // người khác báo cùng tin vẫn được
