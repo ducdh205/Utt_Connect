@@ -10,6 +10,7 @@ import { loadEnv } from '../src/config/env';
 import { configureApp } from '../src/main';
 import { WEB_PUSH_SENDER, type PushSender } from '../src/notifications/push.service';
 import { IDENTITY_KEYS } from '../src/auth/identity-keys';
+import Redis from 'ioredis';
 import { RedisService } from '../src/common/redis.service';
 import { testIdentityKeys } from './fixtures/keys';
 
@@ -19,8 +20,13 @@ export class FakeClock implements Clock {
     this.baseline = new Date(current);
   }
   /** Giống OffsetClock của chế độ demo: giờ = mốc ban đầu + n ngày. */
+  private offsetDays = 0;
   setOffsetDays(n: number) {
+    this.offsetDays = n;
     this.current = new Date(this.baseline.getTime() + n * 86_400_000);
+  }
+  getOffsetDays(): number {
+    return this.offsetDays;
   }
   now(): Date {
     return new Date(this.current);
@@ -55,6 +61,12 @@ export interface Ctx {
 /** Khởi động app với env đọc từ process.env (.env.test), cho phép ghi đè từng biến. */
 export async function bootApp(overrides: Record<string, string> = {}): Promise<Ctx> {
   const env = loadEnv({ ...process.env, ...overrides });
+  // Xóa Redis kiểm thử cả trước khi init: khóa còn sót từ tệp kiểm thử trước (ví dụ lệch đồng hồ demo) không lọt vào lúc khởi động.
+  if (env.REDIS_URL.endsWith('/1')) {
+    const r = new Redis(env.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 1 });
+    await r.flushdb().catch(() => undefined);
+    r.disconnect();
+  }
   const clock = new FakeClock();
   const push = new FakePushSender();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(env)] })
@@ -66,7 +78,7 @@ export async function bootApp(overrides: Record<string, string> = {}): Promise<C
     .useValue(await testIdentityKeys())
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>();
-  configureApp(app);
+  configureApp(app, env);
   await app.init();
   // Redis kiểm thử (DB 1) bắt đầu sạch cho mỗi lần khởi động: không còn phiên hay bộ đếm cũ.
   if (env.REDIS_URL.endsWith('/1')) await app.get(RedisService).client.flushdb();

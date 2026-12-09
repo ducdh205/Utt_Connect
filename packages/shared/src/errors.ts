@@ -13,7 +13,7 @@ export const ERROR_CODES = [
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
-export type AppErrorStatus = 401 | 403 | 404 | 409 | 422 | 429;
+export type AppErrorStatus = 401 | 403 | 404 | 409 | 422 | 429 | 503;
 
 export interface ErrorBody {
   code: ErrorCode;

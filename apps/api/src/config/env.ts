@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** Mạng Docker riêng của Caddy (docker-compose.yml, network `edge`): chỉ có cổng (gateway) và chính Caddy. */
+export const DEFAULT_PROXY_SUBNET = '172.31.250.0/24';
+
 const bool = z
   .enum(['true', 'false', '1', '0'])
   .optional()
@@ -16,6 +19,12 @@ const schema = z.object({
   S3_BUCKET: z.string().min(1).default('uttconnect'),
   S3_REGION: z.string().default('us-east-1'),
   APP_ORIGIN: z.string().default('http://localhost:8080'),
+  /**
+   * Địa chỉ proxy được tin để đọc X-Forwarded-For (giá trị `trust proxy` của Express, nhiều mục cách nhau bằng dấu phẩy).
+   * Mặc định là mạng Docker riêng của Caddy (PROXY_SUBNET): chỉ Caddy mới đặt được IP người dùng. Kiểm thử dùng `loopback`.
+   */
+  TRUST_PROXY: z.string().optional(),
+  PROXY_SUBNET: z.string().default(DEFAULT_PROXY_SUBNET),
   DEMO_MODE: bool,
   CHAT_SYNC_ON_BOOT: bool,
   DEMO_PASSCODE: z.string().optional(),
@@ -35,6 +44,14 @@ const schema = z.object({
 });
 
 export type Env = z.infer<typeof schema>;
+
+/** Giá trị `trust proxy` cho Express: TRUST_PROXY nếu có, không thì mạng của Caddy. */
+export function trustProxyOf(env: Pick<Env, 'TRUST_PROXY' | 'PROXY_SUBNET'>): string[] {
+  return (env.TRUST_PROXY ?? env.PROXY_SUBNET)
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
 
 export const ENV = Symbol('ENV');
 

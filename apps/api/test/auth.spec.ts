@@ -4,6 +4,7 @@ import { AuthService } from '../src/auth/auth.service';
 import { SessionService } from '../src/auth/session.service';
 import { RedisService } from '../src/common/redis.service';
 import { loadEnv } from '../src/config/env';
+import { DEFAULT_DEMO_PASSCODE, DEFAULT_DEMO_STAFF_PASSCODE, demoAttemptKey, weakDemoPasscodes } from '../src/auth/demo-login.service';
 import { makeFactories } from './factories';
 import { signToken, TEST_NONCE, type Claims } from './fixtures/keys';
 import { bootApp, loginAs, resetDb, type Ctx } from './helpers';
@@ -426,5 +427,120 @@ describe('đăng nhập Google/Microsoft qua OAuth', () => {
     const res = await agent.get('/api/auth/google/callback').query({ code: 'abc', state: url.searchParams.get('state')! });
     expect(res.headers.location).toBe('/login?error=forbidden');
     expect(cookiesOf(res).some((c) => c.startsWith('sid=') && !/Max-Age=0|Expires=Thu, 01 Jan 1970/.test(c))).toBe(false);
+  });
+});
+
+describe('khóa giới hạn thử theo IP thật của người dùng (sau Caddy)', () => {
+  let ctx: Ctx;
+  let f: ReturnType<typeof makeFactories>;
+  const wrong = (c: Ctx, xff: string, email = 'sv1@demo.test') =>
+    c.http().post('/api/auth/demo').set('X-Forwarded-For', xff).send({ email, passcode: 'sai' });
+  const keys = (c: Ctx) => c.app.get(RedisService).client.keys('demo:ip:*');
+
+  beforeAll(async () => {
+    ctx = await bootApp();
+    f = makeFactories(ctx.prisma);
+  });
+  afterAll(() => ctx.close());
+  beforeEach(async () => {
+    await resetDb(ctx.prisma);
+    await ctx.app.get(RedisService).client.flushdb();
+    await f.user({ email: 'sv1@demo.test', role: 'STUDENT' });
+  });
+
+  it('demoAttemptKey: bỏ tiền tố ::ffff:, IPv6 gộp theo /64', () => {
+    expect(demoAttemptKey('::ffff:10.1.2.3')).toBe('demo:ip:10.1.2.3');
+    expect(demoAttemptKey('203.0.113.7')).toBe('demo:ip:203.0.113.7');
+    expect(demoAttemptKey('2001:db8:1:2:aaaa::1')).toBe(demoAttemptKey('2001:db8:1:2:bbbb:cccc:dddd:2'));
+    expect(demoAttemptKey('2001:db8:1:2::1')).not.toBe(demoAttemptKey('2001:db8:1:3::1'));
+    expect(demoAttemptKey('2001:db8:1:2::1')).toBe('demo:ip:2001:db8:1:2::/64');
+  });
+
+  it('proxy tin cậy (Caddy) gửi X-Forwarded-For một IP → khóa theo IP đó; chuỗi nhiều IP thì chỉ lấy chặng Caddy thêm vào', async () => {
+    expect((await wrong(ctx, '198.51.100.20')).status).toBe(401);
+    expect((await wrong(ctx, '203.0.113.99, 198.51.100.21')).status).toBe(401);
+    expect((await keys(ctx)).sort()).toEqual(['demo:ip:198.51.100.20', 'demo:ip:198.51.100.21']);
+  });
+
+  it('kết nối không qua proxy tin cậy → bỏ qua X-Forwarded-For giả, khóa theo địa chỉ kết nối', async () => {
+    const direct = await bootApp({ TRUST_PROXY: '10.255.255.0/24' });
+    try {
+      await makeFactories(direct.prisma).user({ email: 'sv9@demo.test', role: 'STUDENT' });
+      expect((await wrong(direct, '198.51.100.30', 'sv9@demo.test')).status).toBe(401);
+      expect((await wrong(direct, '198.51.100.31', 'sv9@demo.test')).status).toBe(401);
+      const k = await keys(direct);
+      expect(k).toEqual(['demo:ip:127.0.0.1']);
+      expect(await direct.app.get(RedisService).client.get(k[0])).toBe('2');
+    } finally {
+      await direct.close();
+    }
+  });
+
+  it('email không tồn tại bị tính như mã sai (không lộ tài khoản), chỉ khóa đúng IP đó; người khác vẫn đăng nhập được', async () => {
+    for (let i = 0; i < 5; i++) expect((await wrong(ctx, '198.51.100.40', 'khong.co@demo.test')).status).toBe(401);
+    for (let i = 0; i < 5; i++) expect((await wrong(ctx, '198.51.100.40')).status).toBe(401);
+    const locked = await ctx.http().post('/api/auth/demo').set('X-Forwarded-For', '198.51.100.40').send({ email: 'sv1@demo.test', passcode: process.env.DEMO_PASSCODE });
+    expect(locked.status).toBe(429);
+    const other = await ctx.http().post('/api/auth/demo').set('X-Forwarded-For', '198.51.100.41').send({ email: 'sv1@demo.test', passcode: process.env.DEMO_PASSCODE });
+    expect(other.status).toBe(200);
+  });
+});
+
+describe('mã truy cập demo yếu khi chạy công khai (https)', () => {
+  let f: ReturnType<typeof makeFactories>;
+  const login = (c: Ctx, email: string, passcode: string) =>
+    c.http().post('/api/auth/demo').set('X-Forwarded-For', '10.77.0.1').send({ email, passcode });
+
+  it.each([
+    ['DEMO_PASSCODE mặc định', { DEMO_PASSCODE: DEFAULT_DEMO_PASSCODE }],
+    ['DEMO_STAFF_PASSCODE mặc định', { DEMO_STAFF_PASSCODE: DEFAULT_DEMO_STAFF_PASSCODE }],
+    ['DEMO_PASSCODE ngắn hơn 8 ký tự', { DEMO_PASSCODE: 'abc1234' }],
+  ])('APP_ORIGIN https + %s → từ chối đăng nhập demo bằng thông báo tiếng Việt', async (_name, env) => {
+    const c = await bootApp({ APP_ORIGIN: 'https://uttconnect.example', ...env });
+    try {
+      f = makeFactories(c.prisma);
+      await resetDb(c.prisma);
+      await f.user({ email: 'sv1@demo.test', role: 'STUDENT' });
+      const passcode = (env as Record<string, string>).DEMO_PASSCODE ?? process.env.DEMO_PASSCODE!;
+      const res = await login(c, 'sv1@demo.test', passcode);
+      expect(res.status).toBe(503);
+      expect(res.body.code).toBe('SERVICE_UNAVAILABLE');
+      expect(res.body.message).toMatch(/mã truy cập/);
+      expect(cookiesOf(res).find((x) => x.startsWith('sid='))).toBeUndefined();
+    } finally {
+      await c.close();
+    }
+  });
+
+  it('APP_ORIGIN http (máy cục bộ) với mã mặc định → vẫn đăng nhập được', async () => {
+    const c = await bootApp({ APP_ORIGIN: 'http://localhost:8080', DEMO_PASSCODE: DEFAULT_DEMO_PASSCODE });
+    try {
+      await resetDb(c.prisma);
+      await makeFactories(c.prisma).user({ email: 'sv1@demo.test', role: 'STUDENT' });
+      expect((await login(c, 'sv1@demo.test', DEFAULT_DEMO_PASSCODE)).status).toBe(200);
+    } finally {
+      await c.close();
+    }
+  });
+
+  it('weakDemoPasscodes liệt kê đúng biến yếu, chỉ khi https', () => {
+    const base = loadEnv({ DATABASE_URL: 'x', REDIS_URL: 'x', S3_ENDPOINT: 'x', S3_ACCESS_KEY: 'x', S3_SECRET_KEY: 'x', DEMO_MODE: 'true' });
+    expect(weakDemoPasscodes({ ...base, APP_ORIGIN: 'https://a.example', DEMO_PASSCODE: 'mot-ma-dai-du', DEMO_STAFF_PASSCODE: DEFAULT_DEMO_STAFF_PASSCODE })).toEqual(['DEMO_STAFF_PASSCODE']);
+    expect(weakDemoPasscodes({ ...base, APP_ORIGIN: 'https://a.example', DEMO_PASSCODE: 'mot-ma-dai-du', DEMO_STAFF_PASSCODE: 'ma-staff-dai-du' })).toEqual([]);
+    expect(weakDemoPasscodes({ ...base, APP_ORIGIN: 'http://localhost:8080', DEMO_PASSCODE: 'x', DEMO_STAFF_PASSCODE: 'y' })).toEqual([]);
+  });
+});
+
+describe('đăng xuất khi phiên đã mất', () => {
+  let ctx: Ctx;
+  beforeAll(async () => {
+    ctx = await bootApp();
+  });
+  afterAll(() => ctx.close());
+
+  it('cookie sid cũ (phiên đã bị xóa) → logout 200 và xóa cookie', async () => {
+    const res = await ctx.http().post('/api/auth/logout').set('Cookie', 'sid=khong-con-phien');
+    expect(res.status).toBe(200);
+    expect(cookiesOf(res).find((x) => x.startsWith('sid='))).toMatch(/Expires=Thu, 01 Jan 1970/);
   });
 });

@@ -1,7 +1,5 @@
 import { Controller, Get, HttpCode, Inject, Param, Post, Query, Req, Res, Body } from '@nestjs/common';
 import type { CookieOptions, Request, Response } from 'express';
-import { AllowPending } from '../common/decorators/allow-pending';
-import { CurrentUser } from '../common/decorators/current-user';
 import { Public } from '../common/decorators/public';
 import { AppError } from '../common/errors';
 import { SESSION_COOKIE } from '../common/guards/auth.guard';
@@ -10,7 +8,7 @@ import type { User } from '../generated/prisma/client';
 import { toMe } from '../users/users.controller';
 import { AuthService, isProvider } from './auth.service';
 import { DemoLoginService } from './demo-login.service';
-import { SESSION_TTL_SECONDS, SessionService, type SessionUser } from './session.service';
+import { SESSION_TTL_SECONDS, SessionService } from './session.service';
 import type { IdentityProvider } from './identity-keys';
 
 const STATE_COOKIE = 'oauth_state';
@@ -66,11 +64,13 @@ export class AuthController {
     return { user: toMe(user) };
   }
 
-  @AllowPending()
+  /** Công khai: phiên đã mất (demo:reset, hết hạn) thì vẫn xóa được cookie `sid` cũ để trình duyệt không kẹt ở trạng thái "có cookie nhưng 401". */
+  @Public()
   @Post('logout')
   @HttpCode(200)
-  async logout(@CurrentUser() user: SessionUser, @Res({ passthrough: true }) res: Response) {
-    await this.sessions.destroy(user.sid);
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const sid = (req.cookies as Record<string, string> | undefined)?.[SESSION_COOKIE];
+    if (sid) await this.sessions.destroy(sid);
     res.clearCookie(SESSION_COOKIE, { ...this.cookieOptions(0), maxAge: undefined });
     return { ok: true };
   }
