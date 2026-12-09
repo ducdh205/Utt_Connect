@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
-import { ApiError, apiFetch } from '@/lib/api';
+import { ApiError, apiFetch, safeNext } from '@/lib/api';
 
 interface AuthConfig {
   demo: boolean;
@@ -46,7 +46,8 @@ export default function LoginPage() {
         method: 'POST',
         body: JSON.stringify({ email, passcode }),
       });
-      router.replace(res.user.status === 'PENDING' ? '/pending' : '/');
+      const next = safeNext(new URLSearchParams(window.location.search).get('next'));
+      router.replace(res.user.status === 'PENDING' ? '/pending' : (next ?? '/'));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Đã xảy ra lỗi, hãy thử lại sau.');
       setBusy(false);

@@ -60,4 +60,15 @@ test.describe('đăng nhập', () => {
     await expect(page).toHaveURL(/\/login$/);
     expect((await page.request.get('/api/me')).status()).toBe(401);
   });
+
+  test('phiên đã mất (cookie sid cũ, ví dụ sau demo:reset) → tự về /login?next=..., đăng nhập lại thì quay về đúng trang', async ({ page, baseURL }) => {
+    await page.context().addCookies([{ name: 'sid', value: 'phien-da-mat', url: baseURL ?? 'http://localhost:8080' }]);
+    await page.goto('/people');
+    await expect(page).toHaveURL(/\/login\?next=%2Fpeople$/);
+    await expect.poll(async () => (await page.context().cookies()).find((c) => c.name === 'sid')).toBeUndefined();
+    await page.getByLabel('Email').fill('sv1@demo.test');
+    await page.getByLabel('Mã truy cập').fill(PASSCODE);
+    await page.getByRole('button', { name: 'Đăng nhập' }).click();
+    await expect(page).toHaveURL(/\/people$/);
+  });
 });

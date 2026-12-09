@@ -9,6 +9,46 @@ export class ApiError extends Error {
   }
 }
 
+const expiredHooks = new Set<() => void>();
+let redirecting = false;
+
+/** Đăng ký việc dọn dẹp khi phiên mất (socket, hàng đợi gửi lại...). Trả về hàm hủy đăng ký. */
+export function onSessionExpired(hook: () => void): () => void {
+  expiredHooks.add(hook);
+  return () => expiredHooks.delete(hook);
+}
+
+/** Đường dẫn nội bộ an toàn để quay lại sau khi đăng nhập (chặn chuyển sang trang ngoài như `//evil` hay `/\evil`). */
+export function safeNext(raw: string | null | undefined): string | null {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) return null;
+  if (raw === '/login' || raw.startsWith('/login?') || raw.startsWith('/login/')) return null;
+  return raw;
+}
+
+/**
+ * Phiên đã mất (API trả 401 UNAUTHENTICATED hoặc socket bị từ chối): dọn socket và con trỏ hàng đợi của người dùng
+ * (dữ liệu hàng đợi trong IndexedDB vẫn giữ), xóa cookie `sid` cũ, rồi chuyển hẳn sang /login?next=<trang hiện tại>.
+ * Chuyển trang thật (không dùng router) để bỏ mọi bộ nhớ đệm truy vấn. Đang ở /login thì không làm gì (tránh vòng lặp).
+ */
+export function handleSessionExpired(): void {
+  if (typeof window === 'undefined' || redirecting) return;
+  const { pathname, search } = window.location;
+  if (pathname === '/login' || pathname.startsWith('/login/')) return;
+  redirecting = true;
+  for (const hook of expiredHooks) {
+    try {
+      hook();
+    } catch {
+      // bỏ qua: vẫn phải chuyển về trang đăng nhập
+    }
+  }
+  const next = pathname.startsWith('/pending') ? null : safeNext(pathname + search);
+  const target = next && next !== '/' ? `/login?next=${encodeURIComponent(next)}` : '/login';
+  void fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
+    .catch(() => undefined)
+    .finally(() => window.location.replace(target));
+}
+
 /** Gọi API cùng origin (qua proxy). Lỗi trả về luôn là ApiError có message tiếng Việt. */
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const url = path.startsWith('/api/') ? path : `/api${path.startsWith('/') ? '' : '/'}${path}`;
@@ -32,6 +72,8 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     } catch {
       // Phản hồi không phải JSON (ví dụ lỗi từ proxy): giữ thông báo mặc định.
     }
+    // /auth/* (đăng nhập sai mã, đăng xuất) tự xử lý 401 của mình.
+    if (res.status === 401 && code === 'UNAUTHENTICATED' && !url.startsWith('/api/auth/')) handleSessionExpired();
     throw new ApiError(res.status, code, message);
   }
 

@@ -1,5 +1,5 @@
 import { io, type Socket } from 'socket.io-client';
-import { apiFetch } from './api';
+import { apiFetch, handleSessionExpired, onSessionExpired } from './api';
 
 let socket: Socket | null = null;
 
@@ -19,6 +19,10 @@ let windowHooked = false;
 export function getSocket(): Socket {
   if (socket) return socket;
   const s = io({ withCredentials: true, reconnectionDelay: 500, reconnectionDelayMax: 5000 });
+  // Máy chủ từ chối bắt tay vì phiên đã mất (demo:reset, hết hạn): về trang đăng nhập như khi API trả 401.
+  s.on('connect_error', (err) => {
+    if (err.message === 'UNAUTHENTICATED') handleSessionExpired();
+  });
   s.on('disconnect', (reason) => {
     if (reason !== 'io server disconnect') return;
     apiFetch('/me')
@@ -42,6 +46,9 @@ export function ensureConnected(): Socket {
   if (s.disconnected && isOnline()) s.connect();
   return s;
 }
+
+// Phiên mất: bỏ socket cũ (lần đăng nhập sau tạo socket mới với cookie mới).
+onSessionExpired(() => resetSocket());
 
 /** Đăng xuất: bỏ hẳn socket cũ để lần đăng nhập sau tạo socket mới với cookie mới. */
 export function resetSocket(): void {

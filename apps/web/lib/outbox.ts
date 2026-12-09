@@ -1,5 +1,6 @@
 import { clear, createStore, del, entries as idbEntries, set, type UseStore } from 'idb-keyval';
 import { SOCKET_EVENTS, type MessageDto } from '@utt/shared';
+import { onSessionExpired } from './api';
 import { getSocket, isOnline } from './socket';
 
 export interface OutboxEntry {
@@ -168,6 +169,9 @@ export function stopOutbox() {
   items.clear();
   emit();
 }
+
+// Phiên mất: chỉ bỏ con trỏ người dùng và hàng đợi trong bộ nhớ; tin chưa gửi vẫn nằm trong IndexedDB, đăng nhập lại sẽ gửi tiếp.
+onSessionExpired(() => stopOutbox());
 
 /** Đăng xuất: bỏ cả bộ nhớ lẫn IndexedDB để người dùng sau trên máy không gửi nhầm tin cũ. */
 export async function clearOutbox(): Promise<void> {
