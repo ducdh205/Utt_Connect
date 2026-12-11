@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
-import { ApiError, apiFetch, safeNext } from '@/lib/api';
+import { ApiError, apiFetch, safeNext, setLoggingOut } from '@/lib/api';
 
 interface AuthConfig {
   demo: boolean;
@@ -30,6 +30,8 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    // Đã tới /login sau khi tự đăng xuất: từ đây 401 lại được xử lý như phiên mất.
+    setLoggingOut(false);
     const code = new URLSearchParams(window.location.search).get('error');
     if (code) setError(OAUTH_ERRORS[code] ?? OAUTH_ERRORS.failed);
     apiFetch<AuthConfig>('/auth/config')

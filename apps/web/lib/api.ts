@@ -13,6 +13,15 @@ export class ApiError extends Error {
 
 const expiredHooks = new Set<() => void>();
 let redirecting = false;
+let loggingOut = false;
+
+/**
+ * Bật khi người dùng tự đăng xuất: 401 (hoặc socket bị từ chối) lúc đó là do chính việc đăng xuất, nên không chuyển
+ * cứng sang /login?next=<trang hiện tại>; trang gọi đăng xuất tự chuyển về /login. Trang /login tắt cờ khi đã tới nơi.
+ */
+export function setLoggingOut(value: boolean): void {
+  loggingOut = value;
+}
 
 /** Đăng ký việc dọn dẹp khi phiên mất (socket, hàng đợi gửi lại...). Trả về hàm hủy đăng ký. */
 export function onSessionExpired(hook: () => void): () => void {
@@ -34,7 +43,7 @@ export function safeNext(raw: string | null | undefined): string | null {
  * Chuyển trang thật (không dùng router) để bỏ mọi bộ nhớ đệm truy vấn. Đang ở /login thì không làm gì (tránh vòng lặp).
  */
 export function handleSessionExpired(): void {
-  if (typeof window === 'undefined' || redirecting) return;
+  if (typeof window === 'undefined' || redirecting || loggingOut) return;
   const { pathname, search } = window.location;
   if (pathname === '/login' || pathname.startsWith('/login/')) return;
   redirecting = true;
