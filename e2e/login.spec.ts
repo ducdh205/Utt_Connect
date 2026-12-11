@@ -5,6 +5,15 @@ import { resolve } from 'node:path';
 loadDotenv({ path: resolve(__dirname, '../.env'), quiet: true });
 const PASSCODE = process.env.DEMO_PASSCODE ?? 'demo-passcode';
 
+  test('?next= dạng /<tab>/evil.com không chuyển ra trang ngoài sau khi đăng nhập', async ({ page }) => {
+    await page.goto('/login?next=' + encodeURIComponent('/\t/evil.com'));
+    await page.getByLabel('Email').fill('sv1@demo.test');
+    await page.getByLabel('Mã truy cập').fill(PASSCODE);
+    await page.getByRole('button', { name: 'Đăng nhập' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    expect(new URL(page.url()).hostname).not.toBe('evil.com');
+  });
+
 async function submitLogin(page: Page, email: string, passcode: string) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);

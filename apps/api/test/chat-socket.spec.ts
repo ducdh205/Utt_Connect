@@ -1,5 +1,6 @@
 import { SOCKET_EVENTS, type MessageDto } from '@utt/shared';
 import type { Socket } from 'socket.io-client';
+import { ChatService } from '../src/chat/chat.service';
 import { MembershipService } from '../src/chat/membership.service';
 import { makeFactories } from './factories';
 import { RedisService } from '../src/common/redis.service';
@@ -60,6 +61,21 @@ describe('chat socket', () => {
     const conv = await ctx.prisma.conversation.findFirstOrThrow({ where: { sectionId: section.id, type: 'SECTION' } });
     return { lecturer, sv1, sv2, section, conv };
   }
+
+  it('lỗi nội bộ khi bắt tay → connect_error HANDSHAKE_FAILED (không phải UNAUTHENTICATED); không cookie vẫn UNAUTHENTICATED', async () => {
+    await f.user({ email: 'sv1@demo.test' });
+    const agent = await loginAs(ctx, 'sv1@demo.test');
+    const spy = jest.spyOn(ctx.app.get(ChatService), 'listActiveConversationIds').mockRejectedValueOnce(new Error('db down'));
+    const s = await socketAs(ctx, agent);
+    sockets.push(s);
+    const err = await new Promise<Error>((resolve) => s.once('connect_error', resolve));
+    expect(err.message).toBe('HANDSHAKE_FAILED');
+    spy.mockRestore();
+    const anon = await socketAs(ctx);
+    sockets.push(anon);
+    const err2 = await new Promise<Error>((resolve) => anon.once('connect_error', resolve));
+    expect(err2.message).toBe('UNAUTHENTICATED');
+  });
 
   it('không có cookie → bị ngắt kết nối', async () => {
     const s = await socketAs(ctx);

@@ -13,3 +13,4 @@ export * from './dto/moderation';
 export * from './dto/class-tools';
 export * from './dto/learning';
 export * from './dto/community';
+export * from './safe-path';

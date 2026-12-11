@@ -20,6 +20,7 @@ export function getSocket(): Socket {
   if (socket) return socket;
   const s = io({ withCredentials: true, reconnectionDelay: 500, reconnectionDelayMax: 5000 });
   // Máy chủ từ chối bắt tay vì phiên đã mất (demo:reset, hết hạn): về trang đăng nhập như khi API trả 401.
+  // Lỗi khác (vd. HANDSHAKE_FAILED do lỗi nội bộ): không đăng xuất, socket.io tự nối lại.
   s.on('connect_error', (err) => {
     if (err.message === 'UNAUTHENTICATED') handleSessionExpired();
   });

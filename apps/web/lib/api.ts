@@ -1,3 +1,5 @@
+import { safeInternalPath } from '@utt/shared';
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -18,11 +20,12 @@ export function onSessionExpired(hook: () => void): () => void {
   return () => expiredHooks.delete(hook);
 }
 
-/** Đường dẫn nội bộ an toàn để quay lại sau khi đăng nhập (chặn chuyển sang trang ngoài như `//evil` hay `/\evil`). */
+/** Đường dẫn nội bộ an toàn để quay lại sau khi đăng nhập (chặn chuyển sang trang ngoài, kể cả `//evil`, `/\evil`, `/<tab>/evil`). */
 export function safeNext(raw: string | null | undefined): string | null {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) return null;
-  if (raw === '/login' || raw.startsWith('/login?') || raw.startsWith('/login/')) return null;
-  return raw;
+  const path = safeInternalPath(raw, typeof window === 'undefined' ? undefined : window.location.origin);
+  if (!path) return null;
+  if (path === '/login' || path.startsWith('/login?') || path.startsWith('/login/')) return null;
+  return path;
 }
 
 /**

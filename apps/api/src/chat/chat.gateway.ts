@@ -63,7 +63,8 @@ export class ChatGateway implements OnGatewayInit, OnModuleDestroy {
         })
         .catch((e: unknown) => {
           this.logger.error(e instanceof Error ? e.message : String(e));
-          next(new Error('UNAUTHENTICATED'));
+          // Lỗi nội bộ không phải phiên hỏng: báo riêng để client nối lại thay vì đăng xuất.
+          next(new Error('HANDSHAKE_FAILED'));
         });
     });
     this.sweep = setInterval(() => void this.revalidateAll(), REVALIDATE_INTERVAL_MS);
