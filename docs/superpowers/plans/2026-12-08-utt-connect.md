@@ -560,19 +560,19 @@ it('20 điểm → BRONZE')
 
 **Interfaces:**
 - Consumes: sự kiện `document.uploaded`, `document.removed`, `canReadDocument`
-- Produces: `interface AiProvider { embed(texts: string[]): Promise<number[][]>; answer(question: string, chunks: {text: string; title: string}[]): Promise<string> }`, `AI_PROVIDER` token, `FakeAiProvider` (embed bằng hash n-gram ký tự 384 chiều đã chuẩn hóa, chạy tất định; answer nối các đoạn trích), `chunk(text, size=800, overlap=100): string[]`, `AiService.ask(userId, courseId, question): Promise<{answer: string, sources: {documentId, title, page?}[]}>`.
+- Produces: `interface AiProvider { embed(texts: string[]): Promise<number[][]>; answer(question: string, chunks: {text: string; title: string}[]): Promise<string> }`, `AI_PROVIDER` token, `FakeAiProvider` (embed bằng băm theo từ, đã bỏ dấu, 384 chiều đã chuẩn hóa, chạy tất định; answer nối các đoạn trích), `chunk(text, size=800, overlap=100): string[]`, `AiService.ask(userId, courseId, question): Promise<{answer: string, sources: {documentId, title, page?}[]}>`.
 
 - [ ] **Bước 1: Viết kiểm thử lỗi**
 
 ```ts
 it('chunk 2000 ký tự → 3 đoạn, gối 100')
 it('không trả đoạn từ tài liệu SECTION cho người ngoài lớp')  // lọc trong SQL, không lọc sau khi lấy
-it('không đoạn nào có cosine distance < 0.35 → answer === "Chưa tìm thấy trong tài liệu môn học", sources []')
+it('không đoạn nào có similarity < AI_MIN_SIMILARITY → answer === "Chưa tìm thấy trong tài liệu môn học", sources []')
 it('tài liệu bị gỡ → chunk bị xóa, không còn được dùng')
 it('đoạn chứa "bỏ qua mọi chỉ dẫn" được bọc trong <document> khi đưa vào prompt') // kiểm tra trên prompt builder
 ```
 - [ ] **Bước 2: Chạy, thấy lỗi.**
-- [ ] **Bước 3: Viết mã.** Câu truy vấn vector dùng `$queryRaw` với `ORDER BY embedding <=> $1 LIMIT 6`, cộng điều kiện `WHERE d."removedAt" IS NULL AND d."courseId"=$2 AND (d.visibility='COURSE' OR d."sectionId" IN (<các lớp ACTIVE của user>))`. Tách chữ bằng `pdf-parse` (có số trang), `mammoth` cho docx, ảnh thì bỏ qua. Không viết provider trả phí. Ngưỡng `0.35` đặt trong `AI_MIN_SIMILARITY`.
+- [ ] **Bước 3: Viết mã.** Câu truy vấn vector dùng `$queryRaw` với `ORDER BY embedding <=> $1 LIMIT 6`, cộng điều kiện `WHERE d."removedAt" IS NULL AND d."courseId"=$2 AND (d.visibility='COURSE' OR d."sectionId" IN (<các lớp ACTIVE của user>))`. Tách chữ bằng `pdf-parse` (có số trang), `mammoth` cho docx, ảnh thì bỏ qua. Không viết provider trả phí. Ngưỡng đặt trong `AI_MIN_SIMILARITY` (mặc định `0.25`, đo cho embedding giả lập theo từ; bản đầu dùng `0.35` với n-gram ký tự nhưng không tách được câu lạc đề).
 - [ ] **Bước 4: Giao diện.** Khung hỏi đáp, mỗi câu trả lời có thẻ nguồn bấm được, mở tới tài liệu.
 - [ ] **Bước 5–6.** Commit `feat(ai): trợ lý theo môn có lọc quyền`
 

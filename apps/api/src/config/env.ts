@@ -3,6 +3,14 @@ import { z } from 'zod';
 /** Mạng Docker riêng của Caddy (docker-compose.yml, network `edge`): chỉ có cổng (gateway) và chính Caddy. */
 export const DEFAULT_PROXY_SUBNET = '172.31.250.0/24';
 
+/**
+ * Ngưỡng mặc định cho embedding giả lập (FakeAiProvider, băm theo từ). Đo trên 15 tài liệu demo:
+ * câu lạc đề giống nhất 0,21; câu đúng chủ đề thường từ 0,35 trở lên (câu hỏi mẫu của demo 0,37).
+ * Câu hỏi quá ngắn (2–3 từ, ví dụ "Logistics là gì?") có thể dưới ngưỡng: giới hạn của embedding giả lập.
+ * Đổi sang nhà cung cấp embedding thật thì phải đo và đặt lại AI_MIN_SIMILARITY.
+ */
+export const DEFAULT_AI_MIN_SIMILARITY = 0.25;
+
 const bool = z
   .enum(['true', 'false', '1', '0'])
   .optional()
@@ -40,7 +48,7 @@ const schema = z.object({
   VAPID_SUBJECT: z.string().optional(),
   AI_PROVIDER: z.string().default('fake'),
   /** Ngưỡng độ giống (1 − cosine distance) tối thiểu để một đoạn tài liệu được dùng trả lời. */
-  AI_MIN_SIMILARITY: z.coerce.number().min(0).max(1).default(0.35),
+  AI_MIN_SIMILARITY: z.coerce.number().min(0).max(1).default(DEFAULT_AI_MIN_SIMILARITY),
 });
 
 export type Env = z.infer<typeof schema>;

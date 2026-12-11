@@ -8,6 +8,8 @@ import { buildPrompt } from '../src/ai/ai-provider';
 import { chunk } from '../src/ai/chunker';
 import { FakeAiProvider } from '../src/ai/fake-ai.provider';
 import { IngestProcessor } from '../src/ai/ingest.processor';
+import { DEFAULT_AI_MIN_SIMILARITY } from '../src/config/env';
+import { DOCS } from '../prisma/seed-demo-content-data';
 import { DocumentsService } from '../src/documents/documents.service';
 import { makeFactories } from './factories';
 import { bootApp, loginAs, resetDb, type Ctx } from './helpers';
@@ -109,6 +111,22 @@ describe('ai: trợ lý theo môn', () => {
       expect(a).toEqual(c);
       expect(a).toEqual(b);
       expect(Math.hypot(...a)).toBeCloseTo(1, 6);
+    });
+    it('băm theo từ: thứ tự và dấu câu không đổi vector; câu đúng chủ đề vượt ngưỡng mặc định, câu lạc đề thì không', async () => {
+      const p = new FakeAiProvider();
+      const [x, y] = await p.embed(['sắp xếp, nổi bọt!', 'Nổi bọt sắp xếp']);
+      expect(x).toEqual(y);
+      const doc = DOCS[0];
+      const [d, onTopic, offTopic, offTopic2] = await p.embed([
+        `${doc.title} ${doc.paragraphs.join(' ')}`,
+        'Mô hình thác nước gồm những giai đoạn nào?',
+        'Hôm nay thời tiết Hà Nội thế nào xin cho biết',
+        'Giá vé xe buýt từ Cầu Giấy về Hà Đông bao nhiêu?',
+      ]);
+      const cos = (u: number[], v: number[]) => u.reduce((s, ui, i) => s + ui * v[i], 0);
+      expect(cos(onTopic, d)).toBeGreaterThanOrEqual(DEFAULT_AI_MIN_SIMILARITY + 0.05);
+      expect(cos(offTopic, d)).toBeLessThan(DEFAULT_AI_MIN_SIMILARITY - 0.05);
+      expect(cos(offTopic2, d)).toBeLessThan(DEFAULT_AI_MIN_SIMILARITY - 0.05);
     });
     it('answer nối các đoạn trích kèm tiêu đề', async () => {
       const out = await new FakeAiProvider().answer('hỏi gì', [{ title: 'Giáo trình', text: 'Nội dung A' }]);

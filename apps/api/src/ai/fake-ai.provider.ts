@@ -1,8 +1,6 @@
 import { toSearch } from '@utt/shared';
 import { EMBEDDING_DIM, type AiChunk, type AiProvider } from './ai-provider';
 
-const N = 3;
-
 function hash(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) {
@@ -12,16 +10,28 @@ function hash(s: string): number {
   return h >>> 0;
 }
 
-/** Vector 384 chiều từ băm n-gram ký tự (đã bỏ dấu, chữ thường), chuẩn hóa L2. Tất định, không cần mạng. */
+/** Tách từ: bỏ dấu, chữ thường (toSearch), rồi cắt ở mọi ký tự không phải chữ hoặc số. */
+export function fakeTokens(text: string): string[] {
+  return toSearch(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+}
+
+/**
+ * Vector 384 chiều từ băm theo từ (bỏ dấu, chữ thường), chuẩn hóa L2. Tất định, không cần mạng.
+ * Băm theo từ thay vì n-gram ký tự: câu lạc đề chỉ trùng vài từ chung nên độ giống thấp, tách được khỏi câu đúng chủ đề.
+ * Mỗi từ cộng căn bậc hai số lần xuất hiện vào một ô; dấu +/- lấy từ một phần khác của mã băm (signed hashing),
+ * nên hai từ khác nhau rơi trùng ô thì triệt tiêu nhau thay vì làm hai câu không liên quan giống nhau giả.
+ */
 export function fakeEmbed(text: string): number[] {
-  const t = ` ${toSearch(text)} `;
   const v = new Array<number>(EMBEDDING_DIM).fill(0);
   const counts = new Map<string, number>();
-  for (let i = 0; i + N <= t.length; i++) {
-    const g = t.slice(i, i + N);
-    counts.set(g, (counts.get(g) ?? 0) + 1);
+  for (const w of fakeTokens(text)) counts.set(w, (counts.get(w) ?? 0) + 1);
+  for (const [w, c] of counts) {
+    const h = hash(w);
+    const sign = Math.floor(h / EMBEDDING_DIM) & 1 ? -1 : 1;
+    v[h % EMBEDDING_DIM] += sign * Math.sqrt(c);
   }
-  for (const [g, c] of counts) v[hash(g) % EMBEDDING_DIM] += Math.sqrt(c);
   const norm = Math.hypot(...v);
   return norm === 0 ? v : v.map((x) => x / norm);
 }
