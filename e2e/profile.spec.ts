@@ -1,0 +1,37 @@
+import { expect, test } from '@playwright/test';
+import { loginDemo } from './helpers';
+
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64');
+
+test('trang cá nhân của mình: đổi tiểu sử, ảnh đại diện, thấy bài của mình ở tab Bài viết', async ({ page }) => {
+  await loginDemo(page, 'sv3@demo.test');
+  const me = (await (await page.request.get('/api/me')).json()) as { id: string; name: string };
+  const body = `bài-hồ-sơ-${Date.now()}`;
+  expect((await page.request.post('/api/posts', { data: { topic: 'LIFE', body } })).ok()).toBeTruthy();
+
+  await page.goto(`/u/${me.id}`);
+  await expect(page.getByRole('heading', { level: 1, name: me.name })).toBeVisible();
+  await expect(page.getByTestId('post').filter({ hasText: body })).toBeVisible();
+
+  const bio = `Tiểu sử ${Date.now()}`;
+  await page.getByRole('button', { name: 'Chỉnh sửa trang cá nhân' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Chỉnh sửa trang cá nhân' });
+  await dlg.getByLabel('Tiểu sử').fill(bio);
+  await dlg.getByRole('button', { name: 'Lưu' }).click();
+  await expect(dlg).toBeHidden();
+  await page.getByRole('tab', { name: 'Giới thiệu' }).click();
+  await expect(page.getByRole('paragraph').filter({ hasText: bio })).toBeVisible();
+
+  await page.getByTestId('avatar-input').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: PNG });
+  await expect.poll(async () => ((await (await page.request.get('/api/me')).json()) as { avatarUrl: string | null }).avatarUrl).toMatch(/^\/api\/attachments\/.+\/content$/);
+});
+
+test('trang cá nhân người khác: nút Nhắn tin mở hội thoại riêng', async ({ page }) => {
+  await loginDemo(page, 'sv2@demo.test');
+  const sv2 = (await (await page.request.get('/api/me')).json()) as { id: string };
+  await loginDemo(page, 'sv1@demo.test');
+  await page.goto(`/u/${sv2.id}`);
+  await page.getByRole('button', { name: 'Nhắn tin' }).click();
+  await expect(page).toHaveURL(/\/chat\/[^/]+$/);
+  await expect(page.getByLabel('Nhập tin nhắn')).toBeVisible();
+});

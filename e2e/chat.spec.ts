@@ -129,7 +129,7 @@ test('/people → Nhắn tin → hai trình duyệt nhắn nhau theo thời gian
 
   // Giảng viên đang mở danh sách (socket đã nối) trước khi sinh viên tạo hội thoại.
   await lecturer.goto('/chat');
-  await expect(lecturer.getByRole('heading', { name: 'Tin nhắn' })).toBeVisible();
+  await expect(lecturer.getByRole('heading', { name: 'Đoạn chat' })).toBeVisible();
   await lecturer.waitForTimeout(1500);
 
   await student.goto('/people');
@@ -174,7 +174,7 @@ test('đăng xuất rồi đăng nhập lại ngay trong cùng tab → tin mới
   await student.goto('/chat');
   await student.waitForTimeout(1500);
   // Điều hướng trong trang (không tải lại) để giữ nguyên bộ nhớ JS giữa hai lần đăng nhập.
-  await student.getByRole('link', { name: 'Cá nhân' }).click();
+  await student.getByRole('link', { name: 'Menu', exact: true }).click();
   await student.getByRole('button', { name: 'Đăng xuất' }).click();
   await expect(student).toHaveURL(/\/login$/);
   await student.getByLabel('Email').fill('sv1@demo.test');
@@ -232,7 +232,7 @@ test('hàng đợi gửi lại theo người dùng: tin của người khác kh�
   expect(await bodies(student, conv.id)).not.toContain(foreign);
   await expect(student.getByText(foreign)).toHaveCount(0);
 
-  await student.getByRole('link', { name: 'Cá nhân' }).click();
+  await student.getByRole('link', { name: 'Menu', exact: true }).click();
   await student.getByRole('button', { name: 'Đăng xuất' }).click();
   await expect(student).toHaveURL(/\/login$/);
   const left = await student.evaluate(

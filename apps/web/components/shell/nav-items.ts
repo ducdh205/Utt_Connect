@@ -1,4 +1,18 @@
-import { CalendarDays, Home, MessageCircle, GraduationCap, ShoppingBag, UserRound, type LucideIcon } from 'lucide-react';
+import {
+  Bell,
+  CalendarDays,
+  GraduationCap,
+  Home,
+  Menu,
+  MessageCircle,
+  Settings,
+  ShieldCheck,
+  ShoppingBag,
+  UserSearch,
+  Users,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react';
 
 export interface NavItem {
   href: string;
@@ -6,15 +20,45 @@ export interface NavItem {
   icon: LucideIcon;
 }
 
+/** Thanh dưới trên điện thoại (6 mục). "Menu" mở trang lối tắt, hồ sơ, cài đặt, đăng xuất. */
 export const NAV_ITEMS: NavItem[] = [
   { href: '/', label: 'Bảng tin', icon: Home },
   { href: '/chat', label: 'Tin nhắn', icon: MessageCircle },
   { href: '/classes', label: 'Lớp học', icon: GraduationCap },
   { href: '/calendar', label: 'Lịch', icon: CalendarDays },
   { href: '/market', label: 'Chợ', icon: ShoppingBag },
-  { href: '/settings', label: 'Cá nhân', icon: UserRound },
+  { href: '/menu', label: 'Menu', icon: Menu },
 ];
 
+/** Tab biểu tượng ở giữa thanh trên (máy tính). */
+export const TOP_TABS: NavItem[] = [
+  { href: '/', label: 'Bảng tin', icon: Home },
+  { href: '/classes', label: 'Lớp học', icon: GraduationCap },
+  { href: '/market', label: 'Chợ', icon: ShoppingBag },
+  { href: '/community', label: 'Cộng đồng', icon: Users },
+  { href: '/calendar', label: 'Lịch', icon: CalendarDays },
+];
+
+/** Lối tắt ở cột trái và trang Menu. */
+export const SHORTCUTS: NavItem[] = [
+  { href: '/chat', label: 'Tin nhắn', icon: MessageCircle },
+  { href: '/classes', label: 'Lớp học', icon: GraduationCap },
+  { href: '/community', label: 'Cộng đồng', icon: Users },
+  { href: '/calendar', label: 'Lịch', icon: CalendarDays },
+  { href: '/market', label: 'Chợ', icon: ShoppingBag },
+  { href: '/notifications', label: 'Thông báo', icon: Bell },
+  { href: '/people', label: 'Tìm người', icon: UserSearch },
+  { href: '/settings', label: 'Cài đặt', icon: Settings },
+];
+
+export function staffShortcuts(role: string | undefined): NavItem[] {
+  const out: NavItem[] = [];
+  if (role === 'MODERATOR' || role === 'ADMIN') out.push({ href: '/moderation', label: 'Kiểm duyệt', icon: ShieldCheck });
+  if (role === 'ADMIN') out.push({ href: '/admin', label: 'Quản trị', icon: Wrench });
+  return out;
+}
+
 export function isActive(pathname: string, href: string): boolean {
-  return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
+  const path = href.split('?')[0];
+  return path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`);
 }

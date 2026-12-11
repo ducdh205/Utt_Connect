@@ -9,6 +9,10 @@ const UUID = new ParseUUIDPipe({
   exceptionFactory: () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy bài viết này.'),
 });
 
+const USER_UUID = new ParseUUIDPipe({
+  exceptionFactory: () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy người dùng này.'),
+});
+
 @Controller()
 export class FeedController {
   constructor(private readonly feed: FeedService) {}
@@ -27,6 +31,11 @@ export class FeedController {
       topic: topic || undefined,
       departmentId: departmentId || undefined,
     });
+  }
+
+  @Get('users/:id/posts')
+  userPosts(@CurrentUser() user: SessionUser, @Param('id', USER_UUID) id: string, @Query('cursor') cursor?: string, @Query('limit') limit?: string) {
+    return this.feed.listUserPosts(user.id, id, { cursor: cursor || undefined, limit: parseLimit(limit) });
   }
 
   @Post('posts')

@@ -44,7 +44,7 @@ export default function ClassesPage() {
       <ul className="flex flex-col gap-3">
         {sections?.map((s) => (
           <li key={s.id}>
-            <article data-testid="section-card" className="rounded-lg border border-line bg-surface p-4">
+            <article data-testid="section-card" className="rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4">
               <p className="text-sm text-muted">{s.course.code}</p>
               <h2 className="text-lg font-bold text-brand">
                 <Link href={`/classes/${s.id}`} className="flex min-h-11 items-center underline">

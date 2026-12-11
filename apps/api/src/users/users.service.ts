@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { compareVnName, toSearch, type PersonDto } from '@utt/shared';
+import { BIO_MAX, attachmentUrl, compareVnName, toSearch, type PersonDto, type ProfileDto, type UpdateProfileInput } from '@utt/shared';
 import { z } from 'zod';
 import { PrismaService } from '../common/prisma.service';
 import { AppError } from '../common/errors';
@@ -20,6 +20,22 @@ const settingsSchema = z.object({
 });
 
 export type UserSettingsInput = z.input<typeof settingsSchema>;
+
+const PROFILE_IMAGE_MIMES = new Set(['image/png', 'image/jpeg']);
+const IMAGE_MSG = 'Ảnh không hợp lệ: chỉ nhận ảnh PNG hoặc JPEG do bạn tải lên và chưa dùng.';
+const profileSchema = z.object({
+  bio: z
+    .string({ error: 'Giới thiệu không hợp lệ.' })
+    .trim()
+    .max(BIO_MAX, `Giới thiệu tối đa ${BIO_MAX} ký tự.`)
+    .nullable()
+    .optional(),
+  avatarId: z.string({ error: IMAGE_MSG }).min(1, IMAGE_MSG).nullable().optional(),
+  coverId: z.string({ error: IMAGE_MSG }).min(1, IMAGE_MSG).nullable().optional(),
+});
+
+/** Ảnh đại diện của người dùng, null nếu chưa đặt. */
+export const avatarUrlOf = (u: { avatarId: string | null }): string | null => (u.avatarId ? attachmentUrl(u.avatarId) : null);
 
 export interface NewExternalUser {
   email: string;
@@ -143,7 +159,7 @@ export class UsersService {
     return rows
       .sort((a, b) => compareVnName(a.name, b.name))
       .slice(0, opts.limit ?? 20)
-      .map((u) => ({ id: u.id, name: u.name, role: u.role, studentCode: u.studentCode, department: u.department?.name ?? null }));
+      .map((u) => ({ id: u.id, name: u.name, role: u.role, studentCode: u.studentCode, department: u.department?.name ?? null, avatarUrl: avatarUrlOf(u) }));
   }
 
   /** Tài khoản chờ duyệt, cũ nhất trước (quản trị duyệt). */
@@ -200,11 +216,52 @@ export class UsersService {
     if (!(await this.canViewProfile(viewerId, user))) {
       throw new AppError(403, 'FORBIDDEN', 'Người dùng này không cho phép xem hồ sơ.');
     }
+    return this.toProfile(user);
+  }
+
+  toProfile(user: User & { department: { id: string; name: string } | null }): ProfileDto {
     return {
       id: user.id,
       name: user.name,
       role: user.role,
       department: user.department ? { id: user.department.id, name: user.department.name } : null,
+      bio: user.bio,
+      avatarUrl: avatarUrlOf(user),
+      coverUrl: user.coverId ? attachmentUrl(user.coverId) : null,
     };
+  }
+
+  /**
+   * Đổi giới thiệu, ảnh đại diện, ảnh bìa. Ảnh mới phải là PNG/JPEG do chính người dùng tải lên và chưa dùng ở đâu;
+   * ảnh được đánh dấu profileUserId để ai đăng nhập cũng xem được. null bỏ ảnh (ảnh cũ vẫn giữ quyền xem công khai).
+   */
+  async updateProfile(id: string, input: UpdateProfileInput): Promise<ProfileDto> {
+    const parsed = profileSchema.safeParse(input ?? {});
+    if (!parsed.success) throw new AppError(422, 'VALIDATION', parsed.error.issues[0].message);
+    const { bio, avatarId, coverId } = parsed.data;
+    if (avatarId && coverId && avatarId === coverId) throw new AppError(422, 'VALIDATION', IMAGE_MSG);
+    const user = await this.prisma.$transaction(async (tx) => {
+      const current = await tx.user.findUniqueOrThrow({ where: { id } });
+      for (const imageId of [avatarId, coverId]) {
+        if (!imageId || imageId === current.avatarId || imageId === current.coverId) continue;
+        const att = await tx.attachment.findUnique({ where: { id: imageId } });
+        if (!att || att.uploaderId !== id || !PROFILE_IMAGE_MIMES.has(att.mime)) throw new AppError(422, 'VALIDATION', IMAGE_MSG);
+        const claimed = await tx.attachment.updateMany({
+          where: { id: imageId, uploaderId: id, messageId: null, postId: null, listingId: null, profileUserId: null },
+          data: { profileUserId: id },
+        });
+        if (claimed.count !== 1) throw new AppError(422, 'VALIDATION', IMAGE_MSG);
+      }
+      return tx.user.update({
+        where: { id },
+        data: {
+          ...(bio !== undefined ? { bio: bio || null } : {}),
+          ...(avatarId !== undefined ? { avatarId } : {}),
+          ...(coverId !== undefined ? { coverId } : {}),
+        },
+        include: { department: true },
+      });
+    });
+    return this.toProfile(user);
   }
 }

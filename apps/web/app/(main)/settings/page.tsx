@@ -64,7 +64,7 @@ function BlockedList() {
   }
 
   return (
-    <section aria-labelledby="blocked-h" className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4">
+    <section aria-labelledby="blocked-h" className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4">
       <h2 id="blocked-h" className="text-lg font-bold text-brand">
         Người đã chặn
       </h2>
@@ -122,14 +122,14 @@ export default function SettingsPage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold text-brand">Cá nhân</h1>
+      <h1 className="text-2xl font-bold text-brand">Cài đặt</h1>
       {message && (
-        <p role={message.ok ? 'status' : 'alert'} className="rounded-lg border border-line bg-surface p-3">
+        <p role={message.ok ? 'status' : 'alert'} className="rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3">
           {message.text}
         </p>
       )}
       {me && (
-        <form onSubmit={save} className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4">
+        <form onSubmit={save} className="flex flex-col gap-4 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4">
           <p>
             <span className="font-bold">{me.name}</span>
             <br />
@@ -168,14 +168,14 @@ export default function SettingsPage() {
           </button>
         </form>
       )}
-      <nav aria-label="Cộng đồng" className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4">
+      <nav aria-label="Cộng đồng" className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4">
         <Link href="/community" className="flex min-h-11 items-center text-lg font-bold text-brand underline">
           Cộng đồng: bạn học, gia sư, rao vặt
         </Link>
       </nav>
       <PushToggle />
       {me && (me.role === 'MODERATOR' || me.role === 'ADMIN') && (
-        <nav aria-label="Công cụ quản trị" className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4">
+        <nav aria-label="Công cụ quản trị" className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4">
           <Link href="/moderation" className="flex min-h-11 items-center text-lg font-bold text-brand underline">
             Kiểm duyệt báo cáo
           </Link>

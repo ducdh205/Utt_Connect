@@ -1,33 +1,50 @@
 'use client';
 
+/* eslint-disable @next/next/no-img-element */
 import { POST_BODY_MAX, POST_IMAGES_MAX, TOPICS, TOPIC_LABELS, type AttachmentDto, type PostDto, type Topic } from '@utt/shared';
-import { ImagePlus, X } from 'lucide-react';
+import { ChevronDown, ImagePlus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { Avatar } from '@/components/ui/Avatar';
+import { ComposerDialog } from '@/components/ui/ComposerDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { ApiError, apiFetch } from '@/lib/api';
+import { useMe } from '@/lib/chat';
 
-/** Trình soạn bài trong dialog dạng bảng trượt: chủ đề, nội dung, tối đa 4 ảnh PNG/JPEG. */
-export function PostComposer({ open, onClose, onPosted }: { open: boolean; onClose: () => void; onPosted: (p: PostDto) => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
+const IMAGE_TYPES = ['image/png', 'image/jpeg'];
+
+/** "Tạo bài viết": chủ đề, nội dung, tối đa 4 ảnh PNG/JPEG (chọn, kéo thả hoặc dán). */
+export function PostComposer({
+  open,
+  onClose,
+  onPosted,
+  pickOnOpen,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onPosted: (p: PostDto) => void;
+  /** Mở xong thì bật luôn hộp chọn ảnh (bấm "Ảnh" ở ô soạn bài). */
+  pickOnOpen?: boolean;
+}) {
+  const { data: me } = useMe();
   const fileRef = useRef<HTMLInputElement>(null);
   const [topic, setTopic] = useState<Topic>('STUDY');
   const [body, setBody] = useState('');
   const [images, setImages] = useState<AttachmentDto[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
+    if (open && pickOnOpen) fileRef.current?.click();
+  }, [open, pickOnOpen]);
 
-  async function pick(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files ?? []);
-    e.target.value = '';
-    if (files.length === 0) return;
-    if (images.length + files.length > POST_IMAGES_MAX) {
+  async function upload(files: File[]) {
+    const ok = files.filter((f) => IMAGE_TYPES.includes(f.type));
+    if (ok.length === 0) {
+      if (files.length) setError('Chỉ nhận ảnh PNG hoặc JPEG.');
+      return;
+    }
+    if (images.length + ok.length > POST_IMAGES_MAX) {
       setError(`Mỗi bài tối đa ${POST_IMAGES_MAX} ảnh.`);
       return;
     }
@@ -35,7 +52,7 @@ export function PostComposer({ open, onClose, onPosted }: { open: boolean; onClo
     setError(null);
     try {
       const uploaded: AttachmentDto[] = [];
-      for (const file of files) {
+      for (const file of ok) {
         const form = new FormData();
         form.append('file', file);
         uploaded.push(await apiFetch<AttachmentDto>('/uploads', { method: 'POST', body: form }));
@@ -58,7 +75,7 @@ export function PostComposer({ open, onClose, onPosted }: { open: boolean; onClo
       setBody('');
       setImages([]);
       onPosted(post);
-      ref.current?.close();
+      onClose();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Không đăng được bài.');
     } finally {
@@ -66,81 +83,109 @@ export function PostComposer({ open, onClose, onPosted }: { open: boolean; onClo
     }
   }
 
+  const firstName = me?.name.trim().split(/\s+/).pop() ?? 'bạn';
+
   return (
-    <dialog
-      ref={ref}
-      aria-label="Soạn bài viết"
-      onClose={onClose}
-      onCancel={(e) => {
-        if (busy) e.preventDefault();
-      }}
-      className="m-0 mt-auto max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-ink/50 lg:m-auto lg:max-w-md lg:rounded-2xl"
-    >
-      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 p-4">
-        <div className="flex items-center justify-between">
-          <p className="text-lg font-bold text-brand">Soạn bài viết</p>
-          <button type="button" aria-label="Đóng" onClick={() => ref.current?.close()} className="-mr-2 flex h-11 w-11 items-center justify-center">
-            <X size={22} aria-hidden />
-          </button>
+    <ComposerDialog open={open} title="Tạo bài viết" onClose={onClose} dirty={!!body.trim() || images.length > 0} busy={busy} onSubmit={(e) => void submit(e)}>
+      <div className="flex items-center gap-2">
+        {me && <Avatar name={me.name} id={me.id} src={me.avatarUrl} size="md" />}
+        <div className="flex flex-col">
+          <span className="font-semibold text-ink">{me?.name}</span>
+          <label className="relative inline-flex w-fit items-center rounded-md bg-hover pr-6 text-sm font-semibold text-ink">
+            <span className="sr-only">Chủ đề</span>
+            <select
+              aria-label="Chủ đề"
+              value={topic}
+              onChange={(e) => setTopic(e.target.value as Topic)}
+              className="min-h-7 appearance-none bg-transparent py-0.5 pl-2 text-sm font-semibold text-ink focus:outline-none"
+            >
+              {TOPICS.map((t) => (
+                <option key={t} value={t}>
+                  {TOPIC_LABELS[t]}
+                </option>
+              ))}
+            </select>
+            <ChevronDown size={14} aria-hidden className="pointer-events-none absolute right-1.5" />
+          </label>
         </div>
-        <label className="flex flex-col gap-1">
-          <span className="font-bold text-ink">Chủ đề</span>
-          <select value={topic} onChange={(e) => setTopic(e.target.value as Topic)} className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base text-ink">
-            {TOPICS.map((t) => (
-              <option key={t} value={t}>
-                {TOPIC_LABELS[t]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="font-bold text-ink">Nội dung</span>
-          <textarea
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            maxLength={POST_BODY_MAX}
-            rows={5}
-            placeholder="Bạn muốn chia sẻ điều gì?"
-            className="rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink"
-          />
-        </label>
+      </div>
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          void upload(Array.from(e.dataTransfer.files));
+        }}
+        className={`flex flex-col gap-3 rounded-lg ${dragging ? 'outline-2 outline-dashed outline-info' : ''}`}
+      >
+        <textarea
+          aria-label="Nội dung"
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          onPaste={(e) => {
+            const files = Array.from(e.clipboardData.files);
+            if (files.length) {
+              e.preventDefault();
+              void upload(files);
+            }
+          }}
+          maxLength={POST_BODY_MAX}
+          rows={images.length ? 3 : 6}
+          placeholder={`${firstName} ơi, bạn đang nghĩ gì thế?`}
+          className={`w-full resize-none bg-transparent text-ink placeholder:text-muted focus:outline-none ${body.length < 85 && images.length === 0 ? 'text-2xl' : 'text-base'}`}
+        />
         {images.length > 0 && (
-          <ul className="flex flex-wrap gap-2">
+          <ul className={`grid gap-1 overflow-hidden rounded-lg border border-line p-1 ${images.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
             {images.map((img) => (
               <li key={img.id} className="relative">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/api/attachments/${img.id}/content`} alt={img.name} className="h-20 w-20 rounded-lg border border-line object-cover" />
+                <img src={`/api/attachments/${img.id}/content`} alt={img.name} className={`w-full rounded-md object-cover ${images.length === 1 ? 'max-h-72' : 'aspect-square'}`} />
                 <button
                   type="button"
                   aria-label={`Bỏ ảnh ${img.name}`}
                   onClick={() => setImages((l) => l.filter((x) => x.id !== img.id))}
-                  className="absolute -top-3 -right-3 flex h-11 w-11 items-center justify-center"
+                  className="absolute top-1 right-1 flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink shadow"
                 >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-surface">
-                    <X size={14} aria-hidden />
-                  </span>
+                  <X size={18} aria-hidden />
                 </button>
               </li>
             ))}
           </ul>
         )}
-        {error && <ErrorNote>{error}</ErrorNote>}
-        <input ref={fileRef} type="file" accept="image/png,image/jpeg" multiple hidden onChange={(e) => void pick(e)} data-testid="post-images" />
-        <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            disabled={busy || images.length >= POST_IMAGES_MAX}
-            className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-ink disabled:opacity-50"
-          >
-            <ImagePlus size={20} aria-hidden className="text-brand" />
-            Thêm ảnh ({images.length}/{POST_IMAGES_MAX})
-          </button>
-          <button type="submit" disabled={busy || !body.trim()} className="min-h-11 rounded-lg bg-accent px-6 font-bold text-brand disabled:opacity-50">
-            Đăng
-          </button>
-        </div>
-      </form>
-    </dialog>
+      </div>
+      {error && <ErrorNote>{error}</ErrorNote>}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/png,image/jpeg"
+        multiple
+        hidden
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          e.target.value = '';
+          void upload(files);
+        }}
+        data-testid="post-images"
+      />
+      <div className="flex items-center justify-between rounded-lg border border-line px-3 py-1">
+        <span className="font-semibold text-ink">Thêm vào bài viết của bạn</span>
+        <button
+          type="button"
+          aria-label={`Thêm ảnh (${images.length}/${POST_IMAGES_MAX})`}
+          title="Ảnh"
+          onClick={() => fileRef.current?.click()}
+          disabled={busy || images.length >= POST_IMAGES_MAX}
+          className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-hover disabled:opacity-50"
+        >
+          <ImagePlus size={24} aria-hidden className="text-av4" />
+        </button>
+      </div>
+      <button type="submit" disabled={busy || !body.trim()} className="min-h-10 w-full rounded-md bg-accent font-bold text-brand disabled:bg-hover disabled:text-muted">
+        Đăng
+      </button>
+    </ComposerDialog>
   );
 }

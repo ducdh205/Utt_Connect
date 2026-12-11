@@ -96,13 +96,16 @@ function SectionView() {
       </Link>
       {error && <ErrorNote>{error}</ErrorNote>}
       {section && (
-        <header className="rounded-lg border border-line bg-surface p-4">
+        <header className="overflow-hidden rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)]">
+          <div aria-hidden className="h-24 bg-linear-to-br from-brand to-av2 lg:h-36" />
+          <div className="p-4">
           <Link href={`/courses/${section.course.id}`} data-testid="course-link" className="flex min-h-11 items-center text-sm font-semibold text-brand underline">
             {section.course.code} · Trang môn học
           </Link>
           <h1 className="text-2xl font-bold text-brand">{section.course.name}</h1>
           <p>Lớp {section.code}</p>
           <p className="text-muted">Giảng viên: {section.lecturer.name}</p>
+          </div>
         </header>
       )}
       {archived && (
@@ -136,7 +139,7 @@ function SectionView() {
         </button>
       )}
 
-      <div role="tablist" aria-label="Nội dung lớp" className="flex gap-1 overflow-x-auto border-b border-line">
+      <div role="tablist" aria-label="Nội dung lớp" className="no-scrollbar flex gap-1 overflow-x-auto rounded-lg bg-surface px-2 shadow-[0_1px_2px_rgb(0_0_0/0.12)]">
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -146,7 +149,7 @@ function SectionView() {
             aria-selected={tab === t.key}
             aria-controls="tabpanel"
             onClick={() => router.replace(`/classes/${id}?tab=${t.key}`, { scroll: false })}
-            className={`min-h-11 shrink-0 border-b-4 px-3 font-semibold ${tab === t.key ? 'border-accent text-brand' : 'border-transparent text-ink'}`}
+            className={`min-h-12 shrink-0 border-b-[3px] px-3 font-semibold ${tab === t.key ? 'border-accent text-brand' : 'border-transparent text-muted hover:bg-hover'}`}
           >
             {t.label}
           </button>

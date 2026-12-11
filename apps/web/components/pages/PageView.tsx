@@ -3,8 +3,8 @@
 import { PAGE_KIND_LABELS, TOPICS, TOPIC_LABELS, type AttendanceDto, type EventDto, type Page, type PageDto, type PostDto, type Topic } from '@utt/shared';
 import { CalendarDays, MapPin, Plus } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CommentsSheet } from '@/components/feed/CommentsSheet';
 import { PostCard } from '@/components/feed/PostCard';
+import { Avatar } from '@/components/ui/Avatar';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { ApiError, apiFetch } from '@/lib/api';
 import { useMe } from '@/lib/chat';
@@ -20,7 +20,6 @@ export function PageView({ id }: { id: string }) {
   const [postCursor, setPostCursor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [commenting, setCommenting] = useState<PostDto | null>(null);
   const [dialog, setDialog] = useState<'post' | 'event' | null>(null);
 
   const load = useCallback(async () => {
@@ -68,9 +67,15 @@ export function PageView({ id }: { id: string }) {
 
   return (
     <section className="flex flex-col gap-4">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold text-brand">{page.name}</h1>
-        <p className="text-muted">{PAGE_KIND_LABELS[page.kind]} · Trang chính thức</p>
+      <header className="overflow-hidden rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)]">
+        <div aria-hidden className="h-24 bg-linear-to-br from-brand to-av3 lg:h-36" />
+        <div className="flex items-end gap-3 px-4 pb-4">
+          <Avatar name={page.name} id={page.id} size="xl" ring className="-mt-10" />
+          <div className="min-w-0 pb-1">
+            <h1 className="text-2xl font-bold text-ink">{page.name}</h1>
+            <p className="text-muted">{PAGE_KIND_LABELS[page.kind]} · Trang chính thức</p>
+          </div>
+        </div>
       </header>
       {page.isAdmin && (
         <div className="flex flex-wrap gap-2">
@@ -90,7 +95,7 @@ export function PageView({ id }: { id: string }) {
       {events.length === 0 && <p className="text-muted">Chưa có sự kiện nào.</p>}
       <ul className="flex flex-col gap-2">
         {events.map((ev) => (
-          <li key={ev.id} data-testid="event" className="flex flex-col gap-1 rounded-lg border border-line bg-surface p-4">
+          <li key={ev.id} data-testid="event" className="flex flex-col gap-1 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4">
             <p className="font-bold break-words">{ev.title}</p>
             <p className="flex items-center gap-2 text-sm">
               <CalendarDays size={18} aria-hidden className="text-brand" />
@@ -125,7 +130,6 @@ export function PageView({ id }: { id: string }) {
           post={p}
           viewerId={me?.id}
           canDelete={!!me && (me.id === p.author.id || me.role === 'MODERATOR' || me.role === 'ADMIN')}
-          onComments={setCommenting}
           onDeleted={(pid) => setPosts((cur) => cur.filter((x) => x.id !== pid))}
           onError={setNote}
         />
@@ -135,11 +139,6 @@ export function PageView({ id }: { id: string }) {
           Xem thêm
         </button>
       )}
-      <CommentsSheet
-        post={commenting}
-        onClose={() => setCommenting(null)}
-        onCommented={(pid) => setPosts((cur) => cur.map((x) => (x.id === pid ? { ...x, commentCount: x.commentCount + 1 } : x)))}
-      />
       <PageDialog kind="post" open={dialog === 'post'} pageId={id} onClose={() => setDialog(null)} onDone={() => void load()} />
       <PageDialog kind="event" open={dialog === 'event'} pageId={id} onClose={() => setDialog(null)} onDone={() => void load()} />
     </section>

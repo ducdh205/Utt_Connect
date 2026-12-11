@@ -66,7 +66,7 @@ export function ListingDetail({ id }: { id: string }) {
   const isSeller = me?.id === l.seller.id;
 
   return (
-    <article className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4">
+    <article className="flex flex-col gap-3 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4">
       {l.photos.length > 0 && (
         <div className={`grid gap-1 overflow-hidden rounded-lg ${l.photos.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
           {l.photos.map((p) => (
