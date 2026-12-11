@@ -75,12 +75,13 @@ async function buildAndServe(env: Record<string, string>, t0: number) {
   step('Build API và web (bản production)');
   run('npm run build:shared', childEnv);
   run('npm run build -w apps/api', childEnv);
-  run('npm run build -w apps/web', childEnv);
+  // API giữ NODE_ENV của .env (development, cần cho DEMO_MODE); web build/start luôn ở production.
+  run('npm run build -w apps/web', { ...childEnv, NODE_ENV: 'production' });
   console.log(`\nBuild xong sau ${Math.round((Date.now() - t0) / 1000)} giây. Đang chạy API và web...`);
 
   const serve = spawn(
     'npx',
-    ['concurrently', '-n', 'api,web', '-c', 'blue,magenta', '"npm run start -w apps/api"', '"npm run start -w apps/web"'],
+    ['concurrently', '-n', 'api,web', '-c', 'blue,magenta', '"npm run start -w apps/api"', '"NODE_ENV=production npm run start -w apps/web"'],
     { cwd: ROOT, stdio: 'inherit', shell: true, env: childEnv },
   );
   const stop = () => serve.kill('SIGINT');
