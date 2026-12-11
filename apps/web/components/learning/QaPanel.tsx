@@ -3,11 +3,20 @@
 import { CheckCircle2, MessageSquarePlus } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ANSWER_BODY_MAX, QUESTION_BODY_MAX, QUESTION_TITLE_MAX, type QuestionDetailDto, type QuestionDto, type QuestionPage } from '@utt/shared';
+import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { ApiError, apiFetch } from '@/lib/api';
+import { useMe } from '@/lib/chat';
 import { formatDate } from '@/lib/time';
 
 const msg = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
+
+/** Báo cáo nội dung của người khác; xóa được nội dung của mình, hoặc mọi nội dung nếu là người kiểm duyệt. */
+function useModeration() {
+  const me = useMe().data;
+  const staff = me?.role === 'ADMIN' || me?.role === 'MODERATOR';
+  return { mine: (authorId: string) => me?.id === authorId, canRemove: (authorId: string) => me?.id === authorId || staff };
+}
 
 /** Hỏi đáp của môn: mọi người dùng đã đăng nhập đọc, hỏi và trả lời; người hỏi hoặc giảng viên chọn câu trả lời đúng. */
 export function QaPanel({ courseId, openQuestionId }: { courseId: string; openQuestionId?: string }) {
@@ -16,6 +25,7 @@ export function QaPanel({ courseId, openQuestionId }: { courseId: string; openQu
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(openQuestionId ?? null);
   const [asking, setAsking] = useState(false);
+  const mod = useModeration();
 
   const load = useCallback(async () => {
     try {
@@ -56,17 +66,38 @@ export function QaPanel({ courseId, openQuestionId }: { courseId: string; openQu
       <ul className="flex flex-col gap-3">
         {items?.map((q) => (
           <li key={q.id} data-testid="question-item" className="rounded-lg border border-line bg-surface">
-            <button
-              type="button"
-              aria-expanded={openId === q.id}
-              onClick={() => setOpenId(openId === q.id ? null : q.id)}
-              className="flex min-h-11 w-full flex-col items-start gap-1 p-3 text-left"
-            >
+            <div className="flex items-start">
+              <button
+                type="button"
+                aria-expanded={openId === q.id}
+                onClick={() => setOpenId(openId === q.id ? null : q.id)}
+                className="flex min-h-11 min-w-0 flex-1 flex-col items-start gap-1 p-3 text-left"
+              >
               <span className="font-semibold break-words text-ink">{q.title}</span>
               <span className="text-sm text-muted">
                 {q.author.name} · {formatDate(q.createdAt)} · {q.answerCount} trả lời{q.acceptedAnswerId ? ' · Đã có đáp án' : ''}
               </span>
-            </button>
+              </button>
+              <SafetyMenu
+                className="shrink-0"
+                targetType="QUESTION"
+                targetId={q.id}
+                noun="câu hỏi"
+                report={!mod.mine(q.author.id)}
+                remove={
+                  mod.canRemove(q.author.id)
+                    ? {
+                        confirm: 'Câu hỏi và các câu trả lời của nó sẽ không còn hiển thị với ai.',
+                        onConfirm: async () => {
+                          await apiFetch(`/questions/${q.id}`, { method: 'DELETE' });
+                          if (openId === q.id) setOpenId(null);
+                          await load();
+                        },
+                      }
+                    : undefined
+                }
+              />
+            </div>
             {openId === q.id && <QuestionDetail id={q.id} onChanged={() => void load()} />}
           </li>
         ))}
@@ -94,6 +125,7 @@ function QuestionDetail({ id, onChanged }: { id: string; onChanged: () => void }
   const [error, setError] = useState<string | null>(null);
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
+  const mod = useModeration();
 
   const load = useCallback(
     () =>
@@ -153,7 +185,28 @@ function QuestionDetail({ id, onChanged }: { id: string; onChanged: () => void }
                     Đáp án được chọn
                   </p>
                 )}
-                <p className="break-words whitespace-pre-wrap text-ink">{a.body}</p>
+                <div className="flex items-start gap-1">
+                  <p className="min-w-0 flex-1 break-words whitespace-pre-wrap text-ink">{a.body}</p>
+                  <SafetyMenu
+                    className="-mt-2 -mr-2 shrink-0"
+                    targetType="ANSWER"
+                    targetId={a.id}
+                    noun="câu trả lời"
+                    report={!mod.mine(a.author.id)}
+                    remove={
+                      mod.canRemove(a.author.id)
+                        ? {
+                            confirm: 'Câu trả lời này sẽ không còn hiển thị với ai.',
+                            onConfirm: async () => {
+                              await apiFetch(`/answers/${a.id}`, { method: 'DELETE' });
+                              await load();
+                              onChanged();
+                            },
+                          }
+                        : undefined
+                    }
+                  />
+                </div>
                 <p className="text-sm text-muted">
                   {a.author.name} · {formatDate(a.createdAt)}
                 </p>

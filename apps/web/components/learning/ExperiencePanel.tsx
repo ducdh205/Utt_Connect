@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { REVIEW_BODY_MAX, type CourseReviewDto, type ReviewPage, type ReviewStatusDto } from '@utt/shared';
+import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { ApiError, apiFetch } from '@/lib/api';
+import { useMe } from '@/lib/chat';
 import { formatDate } from '@/lib/time';
 
 const LEVELS = [1, 2, 3, 4, 5] as const;
@@ -20,6 +22,8 @@ export function ExperiencePanel({ courseId }: { courseId: string }) {
   const [difficulty, setDifficulty] = useState(0);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const me = useMe().data;
+  const staff = me?.role === 'ADMIN' || me?.role === 'MODERATOR';
 
   const load = useCallback(async () => {
     try {
@@ -27,10 +31,8 @@ export function ExperiencePanel({ courseId }: { courseId: string }) {
       setItems(list.items);
       setCursor(list.nextCursor);
       setStatus(st);
-      if (st.mine) {
-        setBody(st.mine.body);
-        setDifficulty(st.mine.difficulty);
-      }
+      setBody(st.mine?.body ?? '');
+      setDifficulty(st.mine?.difficulty ?? 0);
     } catch (e) {
       setError(msg(e, 'Không tải được kinh nghiệm môn học.'));
     }
@@ -112,9 +114,30 @@ export function ExperiencePanel({ courseId }: { courseId: string }) {
       <ul className="flex flex-col gap-3">
         {items?.map((r) => (
           <li key={r.id} data-testid="review-item" className="flex flex-col gap-1 rounded-lg border border-line bg-surface p-3">
-            <p className="font-semibold text-brand">
-              Độ khó {r.difficulty}/5 ({LEVEL_LABEL[r.difficulty]})
-            </p>
+            <div className="flex items-start justify-between gap-1">
+              <p className="font-semibold text-brand">
+                Độ khó {r.difficulty}/5 ({LEVEL_LABEL[r.difficulty]})
+              </p>
+              <SafetyMenu
+                className="-mt-2 -mr-2 shrink-0"
+                targetType="COURSE_REVIEW"
+                targetId={r.id}
+                noun="bài kinh nghiệm"
+                report={me?.id !== r.author.id}
+                remove={
+                  me?.id === r.author.id || staff
+                    ? {
+                        confirm: me?.id === r.author.id ? 'Bài kinh nghiệm của bạn sẽ bị xóa, bạn có thể viết lại sau.' : 'Bài kinh nghiệm này sẽ không còn hiển thị với ai.',
+                        onConfirm: async () => {
+                          await apiFetch(`/reviews/${r.id}`, { method: 'DELETE' });
+                          setSaved(false);
+                          await load();
+                        },
+                      }
+                    : undefined
+                }
+              />
+            </div>
             <p className="break-words whitespace-pre-wrap text-ink">{r.body}</p>
             <p className="text-sm text-muted">
               {r.author.name} · {formatDate(r.createdAt)}

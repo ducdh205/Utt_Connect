@@ -1,7 +1,7 @@
 'use client';
 
 import { REPORT_REASON_MAX, type ReportTargetType } from '@utt/shared';
-import { Ban, Flag, MoreHorizontal } from 'lucide-react';
+import { Ban, Flag, MoreHorizontal, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { ApiError, apiFetch } from '@/lib/api';
@@ -14,13 +14,18 @@ export interface SafetyMenuProps {
   /** Có thì thêm mục "Chặn <tên>". */
   block?: { userId: string; name: string };
   onBlocked?: () => void;
+  /** Hiện mục "Báo cáo" (mặc định có). Nội dung của chính mình thì tắt. */
+  report?: boolean;
+  /** Có thì thêm mục "Xóa" (tác giả hoặc người kiểm duyệt), hỏi lại bằng hộp thoại trước khi gọi `onConfirm`. */
+  remove?: { confirm: string; onConfirm: () => Promise<void> };
   className?: string;
 }
 
-/** Menu "⋯" nhỏ: Báo cáo và Chặn. Dùng cho bài, bình luận, tin nhắn và hồ sơ. */
-export function SafetyMenu({ targetType, targetId, noun, block, onBlocked, className = '' }: SafetyMenuProps) {
+/** Menu "⋯" nhỏ: Báo cáo, Chặn và (khi được phép) Xóa. Dùng cho bài, bình luận, tin nhắn, hồ sơ, hỏi đáp, kinh nghiệm môn. */
+export function SafetyMenu({ targetType, targetId, noun, block, onBlocked, report = true, remove, className = '' }: SafetyMenuProps) {
   const [open, setOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
 
@@ -71,19 +76,36 @@ export function SafetyMenu({ targetType, targetId, noun, block, onBlocked, class
       </button>
       {open && (
         <ul role="menu" className="absolute top-full right-0 z-30 w-48 rounded-lg border border-line bg-surface py-1 shadow-lg">
-          <li role="none">
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                setReporting(true);
-              }}
-              className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-ink"
-            >
-              <Flag size={18} aria-hidden /> Báo cáo
-            </button>
-          </li>
+          {report && (
+            <li role="none">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  setReporting(true);
+                }}
+                className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-ink"
+              >
+                <Flag size={18} aria-hidden /> Báo cáo
+              </button>
+            </li>
+          )}
+          {remove && (
+            <li role="none">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  setRemoving(true);
+                }}
+                className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-ink"
+              >
+                <Trash2 size={18} aria-hidden /> Xóa
+              </button>
+            </li>
+          )}
           {block && (
             <li role="none">
               <button type="button" role="menuitem" onClick={() => void doBlock()} className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-ink">
@@ -101,6 +123,15 @@ export function SafetyMenu({ targetType, targetId, noun, block, onBlocked, class
         onClose={() => setReporting(false)}
         onSent={() => setNotice('Đã gửi báo cáo. Cảm ơn bạn.')}
       />
+      {remove && (
+        <ConfirmRemoveDialog
+          open={removing}
+          noun={noun}
+          confirm={remove.confirm}
+          onClose={() => setRemoving(false)}
+          onConfirm={remove.onConfirm}
+        />
+      )}
       {notice && (
         <p role="status" data-testid="safety-notice" className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-lg border border-line bg-surface p-3 text-ink shadow-lg">
           {notice}
@@ -190,6 +221,66 @@ function ReportDialog({
           </button>
         </div>
       </form>
+    </dialog>
+  );
+}
+
+function ConfirmRemoveDialog({
+  open,
+  noun,
+  confirm,
+  onClose,
+  onConfirm,
+}: {
+  open: boolean;
+  noun: string;
+  confirm: string;
+  onClose: () => void;
+  onConfirm: () => Promise<void>;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) {
+      setError(null);
+      d.showModal();
+    }
+    if (!open && d.open) d.close();
+  }, [open]);
+
+  async function run() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await onConfirm();
+      onClose();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : `Không xóa được ${noun}.`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <dialog ref={ref} aria-label={`Xóa ${noun}`} onClose={onClose} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface p-4 text-ink backdrop:bg-ink/50">
+      <div className="flex flex-col gap-3">
+        <h2 className="text-lg font-bold text-brand">Xóa {noun}?</h2>
+        <p>{confirm}</p>
+        {error && <ErrorNote>{error}</ErrorNote>}
+        <div className="flex gap-2">
+          <button type="button" onClick={onClose} className="min-h-11 flex-1 rounded-lg border border-brand bg-surface px-4 font-bold text-brand">
+            Hủy
+          </button>
+          <button type="button" disabled={busy} onClick={() => void run()} className="min-h-11 flex-1 rounded-lg bg-accent px-4 font-bold text-brand disabled:opacity-50">
+            Xóa
+          </button>
+        </div>
+      </div>
     </dialog>
   );
 }
