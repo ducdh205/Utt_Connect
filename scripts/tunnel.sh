@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 if [ -f .env ]; then
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in
-      NGROK_AUTHTOKEN=*|NGROK_DOMAIN=*|PROXY_PORT=*)
+      NGROK_AUTHTOKEN=*|NGROK_DOMAIN=*|PROXY_PORT=*|DEMO_PASSCODE=*|DEMO_STAFF_PASSCODE=*)
         key="${line%%=*}"; val="${line#*=}"; val="${val%\"}"; val="${val#\"}"; val="${val%\'}"; val="${val#\'}"
         [ -z "${!key:-}" ] && export "$key=$val"
         ;;
@@ -23,6 +23,30 @@ PROXY_PORT="${PROXY_PORT:-8080}"
 NGROK_AUTHTOKEN="${NGROK_AUTHTOKEN:-}"
 NGROK_DOMAIN="${NGROK_DOMAIN:-}"
 NGROK_DOMAIN="${NGROK_DOMAIN#https://}"; NGROK_DOMAIN="${NGROK_DOMAIN#http://}"; NGROK_DOMAIN="${NGROK_DOMAIN%/}"
+
+# Link công khai: không mở khi mã truy cập demo còn là giá trị mẫu (ai đọc README cũng biết) hoặc ngắn hơn 8 ký tự.
+# API cũng tự khóa đăng nhập demo trong trường hợp này khi APP_ORIGIN là https.
+weak=""
+for key in DEMO_PASSCODE DEMO_STAFF_PASSCODE; do
+  val="${!key:-}"
+  if [ -z "$val" ] || [ "$val" = "demo-passcode" ] || [ "$val" = "demo-staff-passcode" ] || [ "${#val}" -lt 8 ]; then
+    weak="$weak $key"
+  fi
+done
+if [ -n "$weak" ]; then
+  cat >&2 <<MSG
+
+==============================================================
+ CẢNH BÁO: chưa mở tunnel.
+ Mã truy cập demo vẫn là giá trị mẫu, để trống hoặc ngắn hơn 8 ký tự:$weak
+ Ai có link cũng sẽ đăng nhập được, kể cả tài khoản quản trị.
+ Đặt mã riêng của bạn trong .env (DEMO_PASSCODE, DEMO_STAFF_PASSCODE),
+ khởi động lại API, rồi chạy lại: npm run tunnel
+==============================================================
+
+MSG
+  exit 1
+fi
 
 remind() {
   cat <<MSG

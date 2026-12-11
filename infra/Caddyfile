@@ -1,9 +1,24 @@
 {
 	auto_https off
 	servers {
-		trusted_proxies static private_ranges
+		# Chỉ tin X-Forwarded-For từ mạng Docker riêng của Caddy (PROXY_SUBNET, mạng `edge` trong docker-compose.yml).
+		# Tunnel (ngrok, cloudflared) chạy trên máy WSL và nối vào localhost:8080; Docker chuyển kết nối đó tới Caddy
+		# từ địa chỉ cổng (gateway) của mạng này. Mạng chỉ có gateway và chính Caddy, nên không ai khác đặt được IP giả.
+		# Kết nối từ LAN giữ nguyên IP nguồn và không được tin.
+		trusted_proxies static {$PROXY_SUBNET}
+		# Lấy chặng ngoài cùng không tin cậy trong X-Forwarded-For (tunnel nối thêm IP người dùng vào cuối chuỗi):
+		# người dùng tự gửi X-Forwarded-For giả cũng không đổi được IP mà API thấy.
+		trusted_proxies_strict
+		client_ip_headers X-Forwarded-For
 	}
 	admin off
+}
+
+(to_api) {
+	reverse_proxy host.docker.internal:{$API_PORT} {
+		# API chỉ tin Caddy (trust proxy = PROXY_SUBNET) và đọc IP người dùng ở đây: đúng một địa chỉ.
+		header_up X-Forwarded-For {client_ip}
+	}
 }
 
 :8080 {
@@ -12,10 +27,10 @@
 	}
 
 	handle /api/* {
-		reverse_proxy host.docker.internal:{$API_PORT}
+		import to_api
 	}
 	handle /socket.io/* {
-		reverse_proxy host.docker.internal:{$API_PORT}
+		import to_api
 	}
 	handle {
 		reverse_proxy host.docker.internal:{$WEB_PORT}
