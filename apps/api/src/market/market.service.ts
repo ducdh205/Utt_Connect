@@ -207,10 +207,37 @@ export class MarketService implements ListingAccess, OnModuleInit {
       if (buyerId === sellerId) throw bad('Người mua không thể là chính bạn.');
       const buyer = await this.users.findById(buyerId);
       if (!buyer || buyer.status !== 'ACTIVE') throw bad('Người mua không tồn tại.');
+      if (!(await this.hasMessagedSeller(sellerId, buyerId))) throw bad('Chỉ chọn được người mua đã nhắn tin với bạn về tin này.');
     }
     const done = await this.prisma.listing.updateMany({ where: { id: listingId, status: 'OPEN', hiddenAt: null }, data: { status: 'SOLD', buyerId: buyerId ?? null } });
     if (done.count === 0) throw new AppError(409, 'CONFLICT', 'Tin này đã được đánh dấu đã bán.');
     return this.getListing(sellerId, listingId);
+  }
+
+  /** Người đã nhắn riêng cho người bán (có ít nhất một tin không bị ẩn): danh sách để người bán chọn người mua. Chỉ người bán xem được. */
+  async buyerCandidates(sellerId: string, listingId: string): Promise<{ id: string; name: string }[]> {
+    const l = await this.requireVisible(listingId);
+    if (l.sellerId !== sellerId) throw new AppError(403, 'FORBIDDEN', 'Chỉ người bán mới xem được danh sách người mua.');
+    const rows = await this.prisma.message.findMany({
+      where: { hiddenAt: null, senderId: { not: sellerId }, conversation: { type: 'DIRECT', members: { some: { userId: sellerId } } } },
+      distinct: ['senderId'],
+      select: { senderId: true },
+    });
+    const users = await this.users.findByIds(rows.map((r) => r.senderId));
+    return users.filter((u) => u.status === 'ACTIVE').map((u) => ({ id: u.id, name: u.name })).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  }
+
+  /** Tin nhắn đã nằm trong CSDL nên chắc chắn có trước lúc gọi markSold; chỉ cần có một tin chưa ẩn của người mua trong DM với người bán. */
+  private async hasMessagedSeller(sellerId: string, buyerId: string): Promise<boolean> {
+    const m = await this.prisma.message.findFirst({
+      where: {
+        senderId: buyerId,
+        hiddenAt: null,
+        conversation: { type: 'DIRECT', AND: [{ members: { some: { userId: sellerId } } }, { members: { some: { userId: buyerId } } }] },
+      },
+      select: { id: true },
+    });
+    return m !== null;
   }
 
   /** Chỉ buyerId do người bán ghi khi đánh dấu đã bán được đánh giá, một lần duy nhất, 1–5 sao. */

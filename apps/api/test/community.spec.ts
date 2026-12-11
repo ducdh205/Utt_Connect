@@ -130,8 +130,11 @@ describe('community: điểm uy tín, huy hiệu, bạn học, rao vặt', () =>
     const buyer = await f.user({ email: 'mua@demo.test' });
     const { MarketService } = await import('../src/market/market.service');
     const market = ctx.app.get(MarketService);
+    const chat = ctx.app.get((await import('../src/chat/chat.service')).ChatService);
     const mk = async (stars: number) => {
       const l = await market.createListing(seller.id, { title: 'Hàng', price: 1000, category: 'TEXTBOOK', photoIds: [] });
+      const conv = await market.contactSeller(buyer.id, l.id);
+      await chat.sendMessage(buyer.id, { conversationId: conv.id, clientId: `cm-${l.id}`, body: 'Mua nhé' });
       await market.markSold(seller.id, l.id, buyer.id);
       await market.reviewSeller(buyer.id, l.id, stars);
       return l;

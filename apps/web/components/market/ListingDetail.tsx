@@ -138,11 +138,12 @@ export function ListingDetail({ id }: { id: string }) {
   );
 }
 
-/** Chọn người mua trong số những người đã nhắn riêng (tùy chọn) rồi đánh dấu đã bán. */
+/** Chọn người mua trong số những người đã nhắn tin cho người bán (tùy chọn) rồi đánh dấu đã bán. */
 function SellDialog({ open, listingId, onClose, onDone }: { open: boolean; listingId: string; onClose: () => void; onDone: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [peers, setPeers] = useState<{ id: string; name: string }[]>([]);
   const [buyerId, setBuyerId] = useState('');
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -151,12 +152,14 @@ function SellDialog({ open, listingId, onClose, onDone }: { open: boolean; listi
     if (!d) return;
     if (open && !d.open) {
       d.showModal();
-      apiFetch<Page<ConversationDto>>('/conversations?limit=50')
-        .then((r) => setPeers(r.items.flatMap((c) => (c.type === 'DIRECT' && c.peer ? [c.peer] : []))))
-        .catch(() => setPeers([]));
+      setLoaded(false);
+      apiFetch<Page<{ id: string; name: string }>>(`/market/listings/${listingId}/buyer-candidates`)
+        .then((r) => setPeers(r.items))
+        .catch(() => setPeers([]))
+        .finally(() => setLoaded(true));
     }
     if (!open && d.open) d.close();
-  }, [open]);
+  }, [open, listingId]);
 
   async function confirm() {
     setBusy(true);
@@ -187,6 +190,11 @@ function SellDialog({ open, listingId, onClose, onDone }: { open: boolean; listi
             ))}
           </select>
         </label>
+        {loaded && peers.length === 0 && (
+          <p data-testid="no-buyers" className="text-sm text-muted">
+            Chưa có ai nhắn tin cho bạn về tin này. Hãy chờ người mua nhắn qua nút "Nhắn người bán" rồi mới chọn họ ở đây.
+          </p>
+        )}
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={() => ref.current?.close()} className="min-h-11 rounded-lg border border-line px-4">

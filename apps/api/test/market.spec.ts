@@ -1,5 +1,6 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { MARKET_EVENTS, type SellerReviewedEvent } from '@utt/shared';
+import { ChatService } from '../src/chat/chat.service';
 import { MarketService } from '../src/market/market.service';
 import { ModerationService } from '../src/moderation/moderation.service';
 import { makeFactories } from './factories';
@@ -12,14 +13,23 @@ describe('market: chợ sinh viên', () => {
   let ctx: Ctx;
   let f: ReturnType<typeof makeFactories>;
   let market: MarketService;
+  let chat: ChatService;
 
   beforeAll(async () => {
     ctx = await bootApp();
     f = makeFactories(ctx.prisma);
     market = ctx.app.get(MarketService);
+    chat = ctx.app.get(ChatService);
   });
   afterAll(() => ctx.close());
   beforeEach(() => resetDb(ctx.prisma));
+
+  let seq = 0;
+  /** Người mua mở DM với người bán và nhắn một tin. */
+  async function buyerMessages(buyerId: string, listingId: string) {
+    const conv = await market.contactSeller(buyerId, listingId);
+    return chat.sendMessage(buyerId, { conversationId: conv.id, clientId: `mk-${++seq}`, body: 'Mình muốn mua' });
+  }
 
   const base = { title: 'Giáo trình Giải tích 1', price: 50000, category: 'TEXTBOOK', photoIds: [] as string[] };
 
@@ -86,6 +96,7 @@ describe('market: chợ sinh viên', () => {
     // chưa bán → người lạ/buyer đều không đánh giá được
     await expect(market.reviewSeller(buyer.id, l.id, 5)).rejects.toMatchObject({ status: 403 });
     await expect(market.markSold(other.id, l.id, buyer.id)).rejects.toMatchObject({ status: 403 }); // chỉ người bán
+    await buyerMessages(buyer.id, l.id);
     await market.markSold(seller.id, l.id, buyer.id);
     await expect(market.markSold(seller.id, l.id, buyer.id)).rejects.toMatchObject({ status: 409 });
 
@@ -122,8 +133,66 @@ describe('market: chợ sinh viên', () => {
     await expect(market.reviewSeller(buyer.id, l.id, 5)).rejects.toMatchObject({ status: 403 });
     const l2 = await market.createListing(seller.id, base);
     await expect(market.markSold(seller.id, l2.id, seller.id)).rejects.toMatchObject({ status: 422 });
+    await buyerMessages(buyer.id, l2.id);
     await market.markSold(seller.id, l2.id, buyer.id);
     await expect(market.reviewSeller(buyer.id, l2.id, 5)).resolves.toMatchObject({ stars: 5 });
+  });
+
+  it('markSold có buyerId: phải có DM mà người mua đã nhắn (tin không ẩn), nếu không 422', async () => {
+    const seller = await f.user();
+    const buyer = await f.user();
+    const l = await market.createListing(seller.id, base);
+    const msg = 'Chỉ chọn được người mua đã nhắn tin với bạn về tin này.';
+    // không có DM
+    await expect(market.markSold(seller.id, l.id, buyer.id)).rejects.toMatchObject({ status: 422, message: msg });
+    // có DM nhưng chỉ người bán nhắn
+    const conv = await market.contactSeller(buyer.id, l.id);
+    await chat.sendMessage(seller.id, { conversationId: conv.id, clientId: 'mk-s', body: 'Còn hàng nhé' });
+    await expect(market.markSold(seller.id, l.id, buyer.id)).rejects.toMatchObject({ status: 422, message: msg });
+    // tin của người mua bị ẩn thì không tính
+    const m = await chat.sendMessage(buyer.id, { conversationId: conv.id, clientId: 'mk-b', body: 'Mua nhé' });
+    await ctx.prisma.message.update({ where: { id: m.id }, data: { hiddenAt: new Date() } });
+    await expect(market.markSold(seller.id, l.id, buyer.id)).rejects.toMatchObject({ status: 422 });
+    expect((await ctx.prisma.listing.findUniqueOrThrow({ where: { id: l.id } })).status).toBe('OPEN');
+    // DM của người khác không thay thế được
+    const friend = await f.user();
+    await buyerMessages(friend.id, l.id);
+    await expect(market.markSold(seller.id, l.id, buyer.id)).rejects.toMatchObject({ status: 422 });
+  });
+
+  it('người mua đã nhắn → markSold thành công và đánh giá vẫn phát seller.reviewed', async () => {
+    const seller = await f.user();
+    const buyer = await f.user();
+    const l = await market.createListing(seller.id, base);
+    await buyerMessages(buyer.id, l.id);
+    await expect(market.markSold(seller.id, l.id, buyer.id)).resolves.toMatchObject({ status: 'SOLD', buyerId: buyer.id });
+    const events: SellerReviewedEvent[] = [];
+    const on = (e: SellerReviewedEvent) => events.push(e);
+    ctx.app.get(EventEmitter2).on(MARKET_EVENTS.sellerReviewed, on);
+    try {
+      await market.reviewSeller(buyer.id, l.id, 5);
+    } finally {
+      ctx.app.get(EventEmitter2).off(MARKET_EVENTS.sellerReviewed, on);
+    }
+    expect(events).toEqual([{ listingId: l.id, sellerId: seller.id, stars: 5 }]);
+  });
+
+  it('buyer-candidates: chỉ người bán xem được (403 với người khác), liệt kê người đã nhắn', async () => {
+    const seller = await f.user();
+    const buyer = await f.user({ name: 'Người Mua' });
+    const silent = await f.user();
+    const l = await market.createListing(seller.id, base);
+    const conv = await market.contactSeller(silent.id, l.id); // chỉ mở DM, chưa nhắn
+    expect(conv.id).toBeTruthy();
+    const sellerAgent = await loginAs(ctx, seller.email);
+    expect((await sellerAgent.get(`/api/market/listings/${l.id}/buyer-candidates`)).body.items).toEqual([]);
+    await buyerMessages(buyer.id, l.id);
+    const ok = await sellerAgent.get(`/api/market/listings/${l.id}/buyer-candidates`);
+    expect(ok.status).toBe(200);
+    expect(ok.body.items).toEqual([{ id: buyer.id, name: 'Người Mua' }]);
+    const buyerAgent = await loginAs(ctx, buyer.email);
+    expect((await buyerAgent.get(`/api/market/listings/${l.id}/buyer-candidates`)).status).toBe(403);
+    await expect(market.buyerCandidates(buyer.id, l.id)).rejects.toMatchObject({ status: 403 });
   });
 
   it('bị hạn chế SELL đăng tin → 403', async () => {

@@ -33,6 +33,9 @@ test('đăng tin trong dialog, xem chi tiết với giá VND, người mua nhắ
   await buyer.goto(url);
   await buyer.getByRole('button', { name: 'Nhắn người bán' }).click();
   await expect(buyer).toHaveURL(/\/chat\/[0-9a-f-]{36}$/);
+  await buyer.getByLabel('Nhập tin nhắn').fill('Mình muốn mua món này');
+  await buyer.getByRole('button', { name: 'Gửi', exact: true }).click();
+  await expect(buyer.getByTestId('message').filter({ hasText: 'Mình muốn mua món này' })).toHaveCount(1, { timeout: 10_000 });
 
   // Người bán ghi người mua và đánh dấu đã bán
   await page.getByRole('button', { name: 'Đánh dấu đã bán' }).click();

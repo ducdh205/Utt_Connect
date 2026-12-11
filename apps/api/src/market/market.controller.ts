@@ -50,6 +50,11 @@ export class MarketController {
     return this.market.markSold(user.id, id, b?.buyerId as string | null | undefined);
   }
 
+  @Get('listings/:id/buyer-candidates')
+  async buyerCandidates(@CurrentUser() user: SessionUser, @Param('id', LISTING) id: string) {
+    return { items: await this.market.buyerCandidates(user.id, id), nextCursor: null };
+  }
+
   @Post('listings/:id/review')
   review(@CurrentUser() user: SessionUser, @Param('id', LISTING) id: string, @Body() b: { stars?: unknown } | undefined) {
     return this.market.reviewSeller(user.id, id, b?.stars);
