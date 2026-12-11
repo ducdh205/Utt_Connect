@@ -63,19 +63,23 @@ Sinh viên (`sv3`...):
 - **Tin nhắn**: mở nhóm lớp của bạn và nhắn thử; hai người dùng hai máy sẽ thấy tin của nhau ngay.
 - **Lớp học**: vào một lớp, xem thông báo, nhóm bài tập, hạn nộp; vào trang môn xem **Tài liệu** và tab **Trợ lý** (hỏi một câu về nội dung tài liệu, trợ lý trả lời kèm nguồn).
 - **Chợ**: xem các tin bán, mục **Gợi ý cho bạn** ưu tiên giáo trình của môn bạn đang học; bấm **Nhắn người bán**.
-- Thấy bài hoặc tin không phù hợp thì dùng menu **⋯** chọn **Báo cáo**.
+- Thấy bài, tin, câu hỏi, câu trả lời hay bài kinh nghiệm không phù hợp thì dùng menu **⋯** chọn **Báo cáo**. Câu hỏi, câu trả lời, kinh nghiệm của chính bạn thì menu này có mục **Xóa**.
+- Nút kính lúp trên thanh trên cùng mở trang **Tìm người**.
 
 Giảng viên (`gv2`...): đăng thông báo cho lớp, chia nhóm bài tập, đặt hạn nộp, tải tài liệu lên môn.
 
 ## 6. Lưu ý
 
-- Dữ liệu có thể bị **xóa bất kỳ lúc nào** khi người vận hành đặt lại bản dùng thử.
+- Dữ liệu có thể bị **xóa bất kỳ lúc nào** khi người vận hành đặt lại bản dùng thử. Khi đó app tự đưa bạn về trang đăng nhập; đăng nhập lại là dùng tiếp.
 - Link công khai: không chia sẻ mã truy cập ra ngoài nhóm thử nghiệm.
 - Gặp lỗi: chụp màn hình, ghi rõ bạn đang dùng tài khoản nào và thao tác gì, gửi cho người vận hành.
 
 ## Dành cho người vận hành
 
-- Chuẩn bị: `npm run demo`, rồi `npm run tunnel`, đặt `APP_ORIGIN` trong `.env` bằng link tunnel và khởi động lại API (xem `README.md`). Giữ cửa sổ terminal WSL mở trong lúc người dùng thử.
-- Phát cho người dùng thử: link, `DEMO_PASSCODE`, danh sách `sv3`...`sv30` và `gv2`...`gv5`. Giữ riêng `DEMO_STAFF_PASSCODE`.
-- Đặt lại giữa các nhóm thử: `npm run demo:reset`.
+- Trước hết đặt mã truy cập của riêng bạn trong `.env`: `DEMO_PASSCODE` và `DEMO_STAFF_PASSCODE` (đổi giá trị này, mỗi mã ít nhất 8 ký tự). Còn giá trị mẫu thì `npm run tunnel` dừng lại, và API khóa đăng nhập demo khi chạy qua link https.
+- Chuẩn bị: `npm run demo` (dựng dữ liệu, build và chạy bản production), rồi `npm run tunnel`, đặt `APP_ORIGIN` trong `.env` bằng link tunnel và khởi động lại (Ctrl+C rồi `npm run demo:serve`; xem `README.md`). Mở link trên điện thoại của chính bạn để thử đăng nhập trước khi phát. Giữ cửa sổ terminal WSL mở trong lúc người dùng thử.
+- Có sửa mã web hoặc API trong lúc thử: Ctrl+C rồi `npm run demo:serve` (build lại, giữ dữ liệu).
+- Phát cho người dùng thử: link, mã sinh viên/giảng viên bạn đã đặt (`DEMO_PASSCODE`), danh sách `sv3`...`sv30` và `gv2`...`gv5`. Giữ riêng `DEMO_STAFF_PASSCODE`.
+- Đặt lại giữa các nhóm thử: `npm run demo:reset` (lịch nhắc hạn và lưu trữ lớp vẫn chạy, đồng hồ tua về giờ thật).
+- Không chạy `npm run e2e` vào stack đang có người dùng thử (e2e ghi vào CSDL demo); nếu lỡ chạy thì `npm run demo:reset`.
 - Chụp ảnh các bước cài đặt trên máy Android và iPhone thật, lưu vào `docs/images/` theo tên ở mục 2.

@@ -58,7 +58,8 @@ remind() {
    1. Đặt APP_ORIGIN=$1 trong .env
       (cookie đăng nhập, manifest và Web Push dùng giá trị này;
        có https thì cookie phiên tự có thuộc tính Secure).
-   2. Khởi động lại API rồi mở link trên điện thoại.
+   2. Khởi động lại (npm run demo: Ctrl+C rồi npm run demo:serve) rồi tự mở link
+      trên điện thoại để thử đăng nhập trước khi phát cho người dùng thử.
  Giữ cửa sổ terminal WSL này mở. Nhấn Ctrl+C để đóng tunnel.
 ==============================================================
 

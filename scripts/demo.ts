@@ -53,7 +53,7 @@ function banner(env: Record<string, string>) {
  Tài khoản demo (đăng nhập bằng email và mã truy cập đặt trong .env):
    sv1..sv120@demo.test, gv1..gv5@demo.test   mã DEMO_PASSCODE
    admin@demo.test, mod@demo.test             mã DEMO_STAFF_PASSCODE
- Mở tunnel công khai: npm run tunnel (đổi mã truy cập và đặt APP_ORIGIN trước, xem README)
+ Mở tunnel công khai: npm run tunnel (đổi mã truy cập trong .env và đặt APP_ORIGIN trước, xem README)
  Đặt lại dữ liệu:     npm run demo:reset
  Sửa mã xong:         Ctrl+C rồi npm run demo:serve (build lại, giữ dữ liệu)
  Giữ cửa sổ WSL này mở. Nhấn Ctrl+C để dừng.

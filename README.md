@@ -16,14 +16,18 @@ Tài liệu cho người dùng thử: [docs/huong-dan-dung-thu.md](docs/huong-da
 ## Chạy demo
 
 ```bash
-cp .env.example .env        # đổi DEMO_PASSCODE, DEMO_STAFF_PASSCODE nếu định mở link công khai
+cp .env.example .env        # đặt DEMO_PASSCODE, DEMO_STAFF_PASSCODE của riêng bạn (>= 8 ký tự) trước khi mở link công khai
 npm install
 npm run demo
 ```
 
-`npm run demo` làm lần lượt: dựng Docker (Postgres, Redis, MinIO, Caddy), `prisma migrate reset`, seed người dùng/môn/lớp, seed nội dung (40 bài viết, 200 tin nhắn, 15 tài liệu PDF đã nạp cho trợ lý AI, 12 tin bán, 1 trang CLB kèm 2 sự kiện, 1 bài "xấu" để thử báo cáo), rồi chạy API và web. Khi xong sẽ in địa chỉ và danh sách tài khoản. Mở <http://localhost:8080>.
+`npm run demo` làm lần lượt: dựng Docker (Postgres, Redis, MinIO, Caddy), `prisma migrate reset`, seed người dùng/môn/lớp, seed nội dung (40 bài viết, 200 tin nhắn, 15 tài liệu PDF đã nạp cho trợ lý AI, 12 tin bán, 1 trang CLB kèm 2 sự kiện, 1 bài "xấu" để thử báo cáo), rồi **build** API (`nest build`) và web (`next build`) và chạy bản build (`node dist/main.js`, `next start`) sau Caddy. Người dùng thử luôn được phục vụ bằng bản build: không có socket HMR (link cloudflared không tự tải lại trang), không biên dịch từng trang lúc mở lần đầu, không có màn lỗi của chế độ dev. Khi xong sẽ in địa chỉ và danh sách tài khoản. Mở <http://localhost:8080>.
 
-Đặt lại dữ liệu về trạng thái ban đầu (xóa bảng và Redis, seed lại; API và web đang chạy thì cứ để nguyên, dự kiến dưới 2 phút):
+Sửa mã (web hoặc API) trong lúc đang cho dùng thử: Ctrl+C rồi chạy `npm run demo:serve` (build lại và chạy, **giữ nguyên dữ liệu**). Bản build không tự cập nhật theo mã.
+
+Phát triển thì dùng `npm run dev` (`next dev` + `nest start --watch`, có hot reload). Đừng chạy `npm run dev` và `npm run demo`/`demo:serve` cùng lúc (cùng cổng 3000/4000, `nest build` xóa `apps/api/dist` mà dev đang dùng).
+
+Đặt lại dữ liệu về trạng thái ban đầu (xóa bảng và các khóa Redis của ứng dụng, seed lại; API và web đang chạy thì cứ để nguyên, dự kiến dưới 2 phút). Lịch BullMQ (lưu trữ lớp, nhắc hạn nộp) được giữ, đồng hồ tua của demo tự về giờ thật sau vài giây (`/api/health` có `clockOffsetDays`). Mọi phiên cũ mất: điện thoại đang mở app tự chuyển về trang đăng nhập ở lần gọi API kế tiếp.
 
 ```bash
 npm run demo:reset
@@ -33,20 +37,23 @@ Tài khoản demo (đăng nhập bằng email và **mã truy cập**, không có
 
 | Tài khoản | Mã truy cập |
 | --- | --- |
-| `sv1@demo.test` ... `sv120@demo.test` (sinh viên), `gv1@demo.test` ... `gv5@demo.test` (giảng viên) | `DEMO_PASSCODE` (mặc định `demo-passcode`) |
-| `admin@demo.test`, `mod@demo.test` | `DEMO_STAFF_PASSCODE` (mặc định `demo-staff-passcode`) |
+| `sv1@demo.test` ... `sv120@demo.test` (sinh viên), `gv1@demo.test` ... `gv5@demo.test` (giảng viên) | `DEMO_PASSCODE` (đổi giá trị này trong `.env`) |
+| `admin@demo.test`, `mod@demo.test` | `DEMO_STAFF_PASSCODE` (đổi giá trị này trong `.env`) |
 
 `sv1` và `sv2` cùng học lớp INT1340-01 của `gv1`, dùng cho kịch bản 10 phút (mục 7 của `utt-connect-plan.md`).
 
 ### Ghi chú vận hành
 
 - **Giữ một cửa sổ terminal WSL mở** suốt lúc demo hoặc tunnel chạy. Máy ảo WSL tự ngủ khi không còn phiên `wsl.exe` nào, kéo theo Docker, API, web và tunnel cùng dừng.
-- Sửa mã web (`apps/web`) xong thì **khởi động lại sạch `next dev`** (Ctrl+C rồi chạy lại), đừng chỉ chờ hot reload: client đang chạy bằng mã cũ sẽ gây lỗi khó hiểu.
+- Đang chạy bản dùng thử (`npm run demo`): sửa mã xong thì Ctrl+C rồi `npm run demo:serve` để build lại.
+- Đang phát triển (`npm run dev`): sửa mã web (`apps/web`) xong thì **khởi động lại sạch `next dev`** (Ctrl+C rồi chạy lại), đừng chỉ chờ hot reload: client đang chạy bằng mã cũ sẽ gây lỗi khó hiểu.
 - Sửa `packages/shared` thì chạy `npm run build:shared` rồi khởi động lại API (API đọc shared qua `dist`).
 - Đừng để hai tiến trình `nest start --watch` chạy chồng nhau (làm hỏng `dist`). Nếu `dist` mất, xóa `apps/api/tsconfig.build.tsbuildinfo` rồi chạy lại.
 - API lên lần đầu trên `/mnt/e` mất khoảng 2,5 phút.
 
 ## Tunnel (mở link HTTPS cho người dùng thử)
+
+**Trước khi mở tunnel**, đặt mã truy cập của riêng bạn trong `.env` (`DEMO_PASSCODE`, `DEMO_STAFF_PASSCODE`, mỗi mã ít nhất 8 ký tự, khác giá trị mẫu trong `.env.example`) rồi khởi động lại API. Nếu còn giá trị mẫu, `npm run tunnel` in cảnh báo và dừng; còn nếu `APP_ORIGIN` là `https` mà mã yếu thì API khóa đăng nhập demo (báo lỗi tiếng Việt, log cảnh báo lúc khởi động).
 
 ```bash
 npm run tunnel
@@ -58,7 +65,9 @@ npm run tunnel
 
 **Sau khi có link, đặt `APP_ORIGIN` trong `.env` bằng đúng link đó (ví dụ `APP_ORIGIN=https://ten-cua-ban.ngrok.app`) rồi khởi động lại API.** Khi `APP_ORIGIN` bắt đầu bằng `https`, cookie phiên có thuộc tính `Secure`; để sai thì đăng nhập xong vẫn bị đẩy về `/login`. Manifest và Web Push cũng dùng giá trị này.
 
-Lưu ý bảo mật: link công khai thì ai có link và mã truy cập đều vào được. Đổi `DEMO_PASSCODE` và `DEMO_STAFF_PASSCODE` khỏi mặc định trước khi mở tunnel, chỉ phát mã sinh viên/giảng viên, giữ riêng mã quản trị. Không dùng `DEMO_MODE=true` ở môi trường thật (API từ chối khởi động nếu `NODE_ENV=production` và `DEMO_MODE=true`).
+Giới hạn đăng nhập sai (10 lần trong 15 phút) tính theo **IP thật của từng người**: tunnel trên máy WSL nối vào Caddy qua mạng Docker riêng `edge` (`PROXY_SUBNET`, mặc định `172.31.250.0/24`); Caddy chỉ tin `X-Forwarded-For` từ dải này và chuyển đúng một IP người dùng cho API, API chỉ tin Caddy. Sau khi kéo bản này về, chạy `docker compose up -d` một lần để Caddy chuyển sang mạng `edge` (Postgres, Redis, MinIO cũng chỉ còn mở trên `127.0.0.1`). Kiểm tra: hai điện thoại đăng nhập sai một lần qua link, rồi `docker compose exec redis redis-cli keys 'demo:ip:*'` phải ra hai IP khác nhau.
+
+Lưu ý bảo mật: link công khai thì ai có link và mã truy cập đều vào được. Chỉ phát mã sinh viên/giảng viên, giữ riêng mã quản trị. Không dùng `DEMO_MODE=true` ở môi trường thật (API từ chối khởi động nếu `NODE_ENV=production` và `DEMO_MODE=true`).
 
 **Thông báo đẩy trên iPhone** chỉ hoạt động khi app đã được thêm vào màn hình chính (iOS 16.4 trở lên). Xem hướng dẫn cài ở `docs/huong-dan-dung-thu.md`.
 
@@ -73,7 +82,7 @@ npm run e2e -- demo # chỉ kịch bản 7 bước, chạy ở 1280px và 375px
 npm run shots       # ảnh chụp 375px vào e2e/screenshots/
 ```
 
-Chạy `npm run demo:reset` sau mỗi lần chạy e2e để dữ liệu demo sạch (bước 7 của kịch bản lưu trữ lớp KTE1205-01, các bước khác thêm tin và nhóm).
+**Không bao giờ chạy `npm run e2e` vào stack đang có người dùng thử**: các kịch bản e2e ghi thẳng vào CSDL demo (bước 7 lưu trữ lớp KTE1205-01, tua đồng hồ, các bước khác thêm tin, nhóm, danh sách lớp). Chạy `npm run demo:reset` sau mỗi lần chạy e2e để dữ liệu demo sạch.
 
 ### Playwright trong WSL
 
@@ -111,7 +120,7 @@ apps/api      NestJS: auth, users, classes, chat, documents, feed, market, learn
 apps/web      Next.js App Router (PWA: public/manifest.webmanifest, public/icons, public/sw.js)
 packages/shared  kiểu dữ liệu, hằng số, hàm dùng chung
 e2e           Playwright (demo.spec.ts là kịch bản 7 bước)
-scripts       demo.ts (npm run demo / demo:reset), tunnel.sh (npm run tunnel)
+scripts       demo.ts (npm run demo / demo:serve / demo:reset), tunnel.sh (npm run tunnel)
 infra         Caddyfile, khởi tạo Postgres
 ```
 
@@ -119,4 +128,4 @@ Biểu tượng PWA (chữ "UC" trắng trên nền `#262262`) sinh bằng `npm 
 
 ## Biến môi trường
 
-Xem `.env.example` (đã chú thích). Các biến chính: `APP_ORIGIN`, `DEMO_MODE`, `DEMO_PASSCODE`, `DEMO_STAFF_PASSCODE`, `NGROK_AUTHTOKEN`, `NGROK_DOMAIN`, `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` (sinh bằng `npx web-push generate-vapid-keys --json` nếu muốn thử thông báo đẩy), `AI_PROVIDER` (mặc định `fake`, không gọi mạng). Không commit `.env` hay khóa thật.
+Xem `.env.example` (đã chú thích). Các biến chính: `APP_ORIGIN`, `DEMO_MODE`, `DEMO_PASSCODE`, `DEMO_STAFF_PASSCODE`, `PROXY_SUBNET` (mạng Docker của Caddy, cũng là proxy duy nhất API tin; `TRUST_PROXY` ghi đè nếu cần), `NGROK_AUTHTOKEN`, `NGROK_DOMAIN`, `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` (sinh bằng `npx web-push generate-vapid-keys --json` nếu muốn thử thông báo đẩy), `AI_PROVIDER` (mặc định `fake`, không gọi mạng). Không commit `.env` hay khóa thật.
