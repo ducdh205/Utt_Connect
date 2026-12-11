@@ -148,6 +148,12 @@ describe('ai: trợ lý theo môn', () => {
       await run(d.id);
       expect(await chunkCount(d.id)).toBe(1);
     });
+    it('hai lần nạp chạy cùng lúc (seed nạp ngay + worker nhận job) không nhân đôi đoạn', async () => {
+      const { sv1, section, courseId } = await setup();
+      const d = await pdfDoc(sv1.id, courseId, section.id, 'COURSE', 'Giáo trình', [TOPIC]);
+      await Promise.all([run(d.id), run(d.id), run(d.id)]);
+      expect(await chunkCount(d.id)).toBe(1);
+    });
     it('DOCX: tách chữ bằng mammoth', async () => {
       const { sv1, section, courseId } = await setup();
       const d = await docs.uploadDocument(sv1.id, { courseId, sectionId: section.id, title: 'Bài word', visibility: 'COURSE' }, { buffer: await makeDocx(TOPIC), originalname: 'a.docx' });

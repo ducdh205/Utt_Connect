@@ -91,6 +91,9 @@ export class IngestProcessor implements OnApplicationBootstrap, OnModuleDestroy 
     const info = await this.docs.getIngestInfo(documentId);
     if (!info || info.removed) return;
     await this.prisma.$transaction(async (tx) => {
+      // Khóa theo tài liệu tới hết giao dịch: hai lần nạp cùng lúc (seed gọi process ngay trong khi worker cũng nhận
+      // job document.uploaded) phải chạy lần lượt, nếu không cả hai cùng xóa (chưa thấy gì) rồi cùng chèn → đoạn bị đôi.
+      await tx.$queryRaw`SELECT 1 AS "ok" FROM (SELECT pg_advisory_xact_lock(hashtext(${documentId}))) AS "l"`;
       await tx.documentChunk.deleteMany({ where: { documentId } });
       for (let i = 0; i < parts.length; i++) {
         const vec = `[${vectors[i].join(',')}]`;
