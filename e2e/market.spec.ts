@@ -40,11 +40,10 @@ test('đăng tin trong dialog, xem chi tiết với giá VND, người mua nhắ
   // Người bán ghi người mua và đánh dấu đã bán
   await page.getByRole('button', { name: 'Đánh dấu đã bán' }).click();
   const sell = page.getByRole('dialog', { name: 'Đánh dấu đã bán' });
-  await expect(sell.getByRole('option', { name: /Sinh/ }).first()).toBeAttached();
-  const options = await sell.getByRole('option').allTextContents();
-  const buyerName = options.find((o) => o !== 'Không ghi người mua');
-  expect(buyerName).toBeTruthy();
-  await sell.getByLabel(/Người mua/).selectOption({ label: buyerName! });
+  // Danh sách chỉ gồm người đã nhắn người bán (tên thật trong seed), chọn đúng người mua vừa nhắn.
+  const buyerName = ((await (await buyer.request.get('/api/me')).json()) as { name: string }).name;
+  await expect(sell.getByRole('option', { name: buyerName, exact: true })).toBeAttached();
+  await sell.getByLabel(/Người mua/).selectOption({ label: buyerName });
   await sell.getByRole('button', { name: 'Xác nhận' }).click();
   await expect(page.getByTestId('sold-badge')).toBeVisible();
 

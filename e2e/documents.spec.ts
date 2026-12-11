@@ -3,7 +3,7 @@ import { loginDemo } from './helpers';
 
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n');
 
-test('sinh viên tải tài liệu lên lớp, đánh giá, và thấy ở trang môn khi chọn Cả môn', async ({ page }) => {
+test('sinh viên tải tài liệu lên lớp, bạn cùng môn đánh giá, và thấy ở trang môn khi chọn Cả môn', async ({ page, browser, baseURL }) => {
   await loginDemo(page, 'sv1@demo.test');
   const { items } = (await (await page.request.get('/api/sections')).json()) as { items: { id: string; course: { id: string } }[] };
   const section = items[0];
@@ -18,13 +18,27 @@ test('sinh viên tải tài liệu lên lớp, đánh giá, và thấy ở trang
   const item = page.getByTestId('document-item').filter({ hasText: title });
   await expect(item).toBeVisible();
   await expect(item).toContainText('PDF');
+  // Người tải không tự đánh giá được tài liệu của mình (plan mục 6: tự đánh giá → 403).
   await item.getByRole('button', { name: 'Đánh giá 4 sao' }).click();
-  await expect(item.getByTestId('doc-avg')).toContainText('4 sao (1)');
+  await expect(page.getByRole('alert').filter({ hasText: 'Bạn không thể tự đánh giá tài liệu của mình.' })).toBeVisible();
+  await expect(item.getByTestId('doc-avg')).toContainText('Chưa có đánh giá');
 
   await page.getByTestId('course-link').click();
   await expect(page.getByTestId('course-code')).toBeVisible({ timeout: 30_000 });
   const onCourse = page.getByTestId('document-item').filter({ hasText: title });
   await expect(onCourse).toBeVisible();
+
+  // Bạn cùng môn thấy tài liệu Cả môn ở trang môn và đánh giá được.
+  const ctx2 = await browser.newContext({ baseURL, viewport: { width: 375, height: 800 } });
+  const other = await ctx2.newPage();
+  await loginDemo(other, 'sv2@demo.test');
+  await other.goto(`/courses/${section.course.id}`);
+  const otherItem = other.getByTestId('document-item').filter({ hasText: title });
+  await otherItem.getByRole('button', { name: 'Đánh giá 4 sao' }).click();
+  await expect(otherItem.getByTestId('doc-avg')).toContainText('4 sao (1)');
+  await ctx2.close();
+  await page.reload();
+  await expect(onCourse.getByTestId('doc-avg')).toContainText('4 sao (1)');
 
   // Dọn: gỡ tài liệu vừa tải (người tải gỡ được ngay trên trang môn).
   await onCourse.getByRole('button', { name: /^Gỡ tài liệu/ }).click();
