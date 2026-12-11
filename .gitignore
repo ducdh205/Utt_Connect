@@ -11,3 +11,6 @@ apps/api/src/generated/
 *.tsbuildinfo
 next-env.d.ts
 dist-seed/
+
+# Tệp hướng dẫn cho agent do next dev tự sinh lại, không phải tài liệu dự án
+apps/web/AGENTS.md

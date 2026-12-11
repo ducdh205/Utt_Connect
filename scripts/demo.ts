@@ -1,17 +1,20 @@
-// Đóng gói demo.
-//   npm run demo        dựng Docker, migrate reset, seed, seed nội dung, rồi chạy API và web
-//   npm run demo:reset  chỉ đặt lại dữ liệu (xóa bảng + Redis, seed lại); API và web đang chạy thì cứ để nguyên
+// Đóng gói demo cho người dùng thử (bản build production, không có HMR hay màn lỗi của chế độ dev).
+//   npm run demo         dựng Docker, migrate reset, seed, seed nội dung, build API và web, rồi chạy bản build
+//   npm run demo:serve   chỉ build lại API và web rồi chạy (giữ dữ liệu); dùng sau khi sửa mã
+//   npm run demo:reset   chỉ đặt lại dữ liệu (xóa bảng và khóa Redis của ứng dụng, seed lại); API và web đang chạy thì cứ để nguyên
+// Phát triển thì dùng `npm run dev` (next dev + nest --watch), không dùng cho người dùng thử.
 // Chạy trong WSL tại thư mục gốc repo. Giữ cửa sổ terminal WSL mở khi demo đang chạy (WSL ngủ khi không còn phiên nào).
 import { spawn, execSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const ROOT = resolve(__dirname, '..');
-const mode = process.argv[2] === 'reset' ? 'reset' : 'up';
+const arg = process.argv[2];
+const mode = arg === 'reset' ? 'reset' : arg === 'serve' ? 'serve' : 'up';
 
-const run = (cmd: string) => {
+const run = (cmd: string, env?: NodeJS.ProcessEnv) => {
   console.log(`\n$ ${cmd}`);
-  execSync(cmd, { stdio: 'inherit', cwd: ROOT });
+  execSync(cmd, { stdio: 'inherit', cwd: ROOT, env: env ?? process.env });
 };
 const step = (title: string) => console.log(`\n=== ${title} ===`);
 
@@ -46,12 +49,13 @@ function banner(env: Record<string, string>) {
   const origin = env.APP_ORIGIN || `http://localhost:${env.PROXY_PORT || 8080}`;
   console.log(`
 =============================================================
- UTT Connect đang chạy: ${origin}
- Tài khoản demo (đăng nhập bằng email và mã truy cập trong .env):
+ UTT Connect đang chạy (bản build production): ${origin}
+ Tài khoản demo (đăng nhập bằng email và mã truy cập đặt trong .env):
    sv1..sv120@demo.test, gv1..gv5@demo.test   mã DEMO_PASSCODE
    admin@demo.test, mod@demo.test             mã DEMO_STAFF_PASSCODE
- Mở tunnel công khai: npm run tunnel (nhớ đặt APP_ORIGIN, xem README)
+ Mở tunnel công khai: npm run tunnel (đổi mã truy cập và đặt APP_ORIGIN trước, xem README)
  Đặt lại dữ liệu:     npm run demo:reset
+ Sửa mã xong:         Ctrl+C rồi npm run demo:serve (build lại, giữ dữ liệu)
  Giữ cửa sổ WSL này mở. Nhấn Ctrl+C để dừng.
 =============================================================`);
 }
@@ -65,6 +69,31 @@ function seedAll() {
   run('npm run seed:content -w apps/api');
 }
 
+/** Build API (nest build → apps/api/dist) và web (next build → apps/web/.next), rồi chạy bản build sau Caddy. */
+async function buildAndServe(env: Record<string, string>, t0: number) {
+  const childEnv = { ...process.env, ...env };
+  step('Build API và web (bản production)');
+  run('npm run build:shared', childEnv);
+  run('npm run build -w apps/api', childEnv);
+  run('npm run build -w apps/web', childEnv);
+  console.log(`\nBuild xong sau ${Math.round((Date.now() - t0) / 1000)} giây. Đang chạy API và web...`);
+
+  const serve = spawn(
+    'npx',
+    ['concurrently', '-n', 'api,web', '-c', 'blue,magenta', '"npm run start -w apps/api"', '"npm run start -w apps/web"'],
+    { cwd: ROOT, stdio: 'inherit', shell: true, env: childEnv },
+  );
+  const stop = () => serve.kill('SIGINT');
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+  const port = env.PROXY_PORT || '8080';
+  void waitFor(`http://localhost:${port}/api/health`, 5 * 60_000).then(async (ok) => {
+    if (ok && (await waitFor(`http://localhost:${port}/login`, 60_000))) banner(env);
+    else console.error('API hoặc web chưa lên sau vài phút, xem log phía trên.');
+  });
+  await new Promise<void>((done) => serve.on('exit', () => done()));
+}
+
 async function main() {
   const t0 = Date.now();
   const env = loadEnv();
@@ -72,6 +101,12 @@ async function main() {
     run('docker compose up -d --wait');
     seedAll();
     console.log(`\nĐã đặt lại dữ liệu demo trong ${Math.round((Date.now() - t0) / 1000)} giây.`);
+    return;
+  }
+  if (mode === 'serve') {
+    run('docker compose up -d --wait');
+    run('npm run prisma:generate -w apps/api');
+    await buildAndServe(env, t0);
     return;
   }
 
@@ -83,18 +118,7 @@ async function main() {
   step('Migrate reset');
   run('npx prisma migrate reset --force --skip-seed --config apps/api/prisma.config.ts');
   seedAll();
-  console.log(`\nChuẩn bị xong sau ${Math.round((Date.now() - t0) / 1000)} giây. Đang chạy API và web...`);
-
-  const dev = spawn('npm', ['run', 'dev'], { cwd: ROOT, stdio: 'inherit', shell: true });
-  const stop = () => dev.kill('SIGINT');
-  process.on('SIGINT', stop);
-  process.on('SIGTERM', stop);
-  const port = env.PROXY_PORT || '8080';
-  void waitFor(`http://localhost:${port}/api/health`, 10 * 60_000).then((ok) => {
-    if (ok) banner(env);
-    else console.error('API chưa lên sau 10 phút, xem log phía trên.');
-  });
-  await new Promise<void>((done) => dev.on('exit', () => done()));
+  await buildAndServe(env, t0);
 }
 
 main().catch((e) => {
