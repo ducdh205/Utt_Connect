@@ -57,9 +57,9 @@ export function MarketView() {
     <section className="flex flex-col gap-4">
       <h1 className="text-2xl font-bold text-brand">Chợ sinh viên</h1>
       <div className="flex flex-wrap gap-2">
-        <label className="flex flex-1 flex-col gap-1">
+        <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
           <span className="text-sm font-bold">Loại hàng</span>
-          <select value={category} onChange={(e) => setCategory(e.target.value)} className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base">
+          <select value={category} onChange={(e) => setCategory(e.target.value)} className="min-h-11 w-full min-w-0 rounded-lg border border-line bg-surface px-3 text-base">
             <option value="">Tất cả</option>
             {LISTING_CATEGORIES.map((c) => (
               <option key={c} value={c}>
@@ -68,9 +68,9 @@ export function MarketView() {
             ))}
           </select>
         </label>
-        <label className="flex flex-1 flex-col gap-1">
+        <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
           <span className="text-sm font-bold">Môn học</span>
-          <select value={courseId} onChange={(e) => setCourseId(e.target.value)} className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base">
+          <select value={courseId} onChange={(e) => setCourseId(e.target.value)} className="min-h-11 w-full min-w-0 rounded-lg border border-line bg-surface px-3 text-base">
             <option value="">Tất cả</option>
             {courses.map((c) => (
               <option key={c.id} value={c.id}>
