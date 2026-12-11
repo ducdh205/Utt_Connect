@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "types": ["node"],
+    "paths": {},
+    // Giữ tệp incremental trong dist: nest xóa dist (deleteOutDir) thì xóa luôn tệp này. Để ngoài dist (mặc định do
+    // rootDir=src) thì tsc tưởng đã build xong, không xuất gì, dist/main.js không có, API không chạy.
+    "tsBuildInfoFile": "dist/tsconfig.build.tsbuildinfo"
+  },
+  "include": ["src"],
+  "exclude": ["test", "dist", "prisma"]
+}

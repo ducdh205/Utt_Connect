@@ -1,0 +1,105 @@
+'use client';
+
+import { CLASSIFIED_KIND_LABELS, CLASSIFIED_TITLE_MAX, COMMUNITY_BODY_MAX, STUDY_KIND_LABELS, type ClassifiedKind, type StudyKind } from '@utt/shared';
+import { X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ErrorNote } from '@/components/ui/ErrorNote';
+import { ApiError, apiFetch } from '@/lib/api';
+
+export interface CourseOption {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export type ComposerKind = { type: 'study'; kind: StudyKind } | { type: 'classified'; kind: ClassifiedKind };
+
+/** Đăng bài trong <dialog> gốc: bài bạn học, gia sư (nội dung, môn tùy chọn) hoặc rao vặt (tiêu đề, nội dung). */
+export function PostComposer({ open, target, courses, onClose, onCreated }: { open: boolean; target: ComposerKind; courses: CourseOption[]; onClose: () => void; onCreated: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [courseId, setCourseId] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const label = target.type === 'study' ? STUDY_KIND_LABELS[target.kind] : CLASSIFIED_KIND_LABELS[target.kind];
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (target.type === 'study') {
+        await apiFetch('/community/study-posts', { method: 'POST', body: JSON.stringify({ kind: target.kind, body, courseId: courseId || undefined }) });
+      } else {
+        await apiFetch('/community/classifieds', { method: 'POST', body: JSON.stringify({ kind: target.kind, title, body }) });
+      }
+      setTitle('');
+      setBody('');
+      setCourseId('');
+      onCreated();
+      ref.current?.close();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Không đăng được bài.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const heading = `Đăng bài: ${label}`;
+  return (
+    <dialog
+      ref={ref}
+      aria-label={heading}
+      onClose={onClose}
+      onCancel={(e) => {
+        if (busy) e.preventDefault();
+      }}
+      className="m-0 mt-auto max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-ink/50 lg:m-auto lg:max-w-md lg:rounded-2xl"
+    >
+      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 p-4">
+        <div className="flex items-center justify-between">
+          <p className="text-lg font-bold text-brand">{heading}</p>
+          <button type="button" aria-label="Đóng" onClick={() => ref.current?.close()} className="-mr-2 flex h-11 w-11 items-center justify-center">
+            <X size={22} aria-hidden />
+          </button>
+        </div>
+        {target.type === 'classified' && (
+          <label className="flex flex-col gap-1">
+            <span className="font-bold">Tiêu đề</span>
+            <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={CLASSIFIED_TITLE_MAX} required className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base" />
+          </label>
+        )}
+        <label className="flex flex-col gap-1">
+          <span className="font-bold">Nội dung</span>
+          <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={COMMUNITY_BODY_MAX} required rows={5} className="rounded-lg border border-line bg-surface p-3 text-base" />
+        </label>
+        {target.type === 'study' && (
+          <label className="flex flex-col gap-1">
+            <span className="font-bold">Môn học (tùy chọn)</span>
+            <select value={courseId} onChange={(e) => setCourseId(e.target.value)} className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base">
+              <option value="">Không thuộc môn nào</option>
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.code} - {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {error && <ErrorNote>{error}</ErrorNote>}
+        <button type="submit" disabled={busy || !body.trim() || (target.type === 'classified' && !title.trim())} className="min-h-11 self-end rounded-lg bg-accent px-6 font-bold text-brand disabled:opacity-50">
+          Đăng bài
+        </button>
+      </form>
+    </dialog>
+  );
+}

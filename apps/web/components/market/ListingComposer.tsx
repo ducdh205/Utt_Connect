@@ -1,0 +1,168 @@
+'use client';
+
+import {
+  LISTING_CATEGORIES,
+  LISTING_CATEGORY_MAX,
+  LISTING_PHOTOS_MAX,
+  LISTING_TITLE_MAX,
+  type AttachmentDto,
+  type ListingDto,
+} from '@utt/shared';
+import { ImagePlus, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ErrorNote } from '@/components/ui/ErrorNote';
+import { ApiError, apiFetch } from '@/lib/api';
+
+export interface CourseOption {
+  id: string;
+  code: string;
+  name: string;
+}
+
+/** Đăng tin bán trong <dialog> gốc: tiêu đề, giá (đồng, số nguyên), loại hàng, môn (tùy chọn), tối đa 4 ảnh. */
+export function ListingComposer({ open, courses, onClose, onCreated }: { open: boolean; courses: CourseOption[]; onClose: () => void; onCreated: (l: ListingDto) => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [title, setTitle] = useState('');
+  const [price, setPrice] = useState('');
+  const [category, setCategory] = useState<string>(LISTING_CATEGORIES[0]);
+  const [courseId, setCourseId] = useState('');
+  const [photos, setPhotos] = useState<AttachmentDto[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+
+  async function pick(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length === 0) return;
+    if (photos.length + files.length > LISTING_PHOTOS_MAX) {
+      setError(`Mỗi tin tối đa ${LISTING_PHOTOS_MAX} ảnh.`);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const uploaded: AttachmentDto[] = [];
+      for (const file of files) {
+        const form = new FormData();
+        form.append('file', file);
+        uploaded.push(await apiFetch<AttachmentDto>('/uploads', { method: 'POST', body: form }));
+      }
+      setPhotos((l) => [...l, ...uploaded]);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Không tải được ảnh lên.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    if (!/^\d+$/.test(price.trim())) {
+      setError('Giá phải là số nguyên không âm (đồng).');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const l = await apiFetch<ListingDto>('/market/listings', {
+        method: 'POST',
+        body: JSON.stringify({ title, price: Number(price.trim()), category, courseId: courseId || undefined, photoIds: photos.map((p) => p.id) }),
+      });
+      setTitle('');
+      setPrice('');
+      setCourseId('');
+      setPhotos([]);
+      onCreated(l);
+      ref.current?.close();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Không đăng được tin.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <dialog
+      ref={ref}
+      aria-label="Đăng tin bán"
+      onClose={onClose}
+      onCancel={(e) => {
+        if (busy) e.preventDefault();
+      }}
+      className="m-0 mt-auto max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-ink/50 lg:m-auto lg:max-w-md lg:rounded-2xl"
+    >
+      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 p-4">
+        <div className="flex items-center justify-between">
+          <p className="text-lg font-bold text-brand">Đăng tin bán</p>
+          <button type="button" aria-label="Đóng" onClick={() => ref.current?.close()} className="-mr-2 flex h-11 w-11 items-center justify-center">
+            <X size={22} aria-hidden />
+          </button>
+        </div>
+        <label className="flex flex-col gap-1">
+          <span className="font-bold">Tiêu đề</span>
+          <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={LISTING_TITLE_MAX} required className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base" />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="font-bold">Giá (đồng)</span>
+          <input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="numeric" required placeholder="50000" className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base" />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="font-bold">Loại hàng</span>
+          <select value={category} onChange={(e) => setCategory(e.target.value)} className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base">
+            {LISTING_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c.slice(0, LISTING_CATEGORY_MAX)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="font-bold">Môn học (tùy chọn)</span>
+          <select value={courseId} onChange={(e) => setCourseId(e.target.value)} className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base">
+            <option value="">Không thuộc môn nào</option>
+            {courses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.code} - {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {photos.length > 0 && (
+          <ul className="flex flex-wrap gap-2">
+            {photos.map((p) => (
+              <li key={p.id} className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/api/attachments/${p.id}/content`} alt={p.name} className="h-20 w-20 rounded-lg border border-line object-cover" />
+                <button type="button" aria-label={`Bỏ ảnh ${p.name}`} onClick={() => setPhotos((l) => l.filter((x) => x.id !== p.id))} className="absolute -top-3 -right-3 flex h-11 w-11 items-center justify-center">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-surface">
+                    <X size={14} aria-hidden />
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {error && <ErrorNote>{error}</ErrorNote>}
+        <input ref={fileRef} type="file" accept="image/png,image/jpeg" multiple hidden onChange={(e) => void pick(e)} data-testid="listing-photos" />
+        <div className="flex items-center justify-between gap-2">
+          <button type="button" onClick={() => fileRef.current?.click()} disabled={busy || photos.length >= LISTING_PHOTOS_MAX} className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 disabled:opacity-50">
+            <ImagePlus size={20} aria-hidden className="text-brand" />
+            Thêm ảnh ({photos.length}/{LISTING_PHOTOS_MAX})
+          </button>
+          <button type="submit" disabled={busy || !title.trim() || !price.trim()} className="min-h-11 rounded-lg bg-accent px-6 font-bold text-brand disabled:opacity-50">
+            Đăng tin
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}

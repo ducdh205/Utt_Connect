@@ -1,0 +1,138 @@
+'use client';
+
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { SOCKET_EVENTS, type ConversationDto, type MessageDto } from '@utt/shared';
+import { useCallback } from 'react';
+import { apiFetch } from './api';
+import { getSocket } from './socket';
+
+export interface ThreadData {
+  /** Tăng dần theo (createdAt, id), không trùng id. */
+  messages: MessageDto[];
+  /** Con trỏ để tải tin cũ hơn; null khi đã hết. */
+  olderCursor: string | null;
+}
+
+const PAGE = 30;
+export const threadKey = (id: string) => ['thread', id] as const;
+export const conversationsKey = ['conversations'] as const;
+export const meKey = ['me'] as const;
+
+export const compareMessages = (a: MessageDto, b: MessageDto) =>
+  a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+
+/** Gộp theo id (khử trùng) rồi sắp theo (createdAt, id). */
+export function mergeMessages(current: MessageDto[], incoming: MessageDto[]): MessageDto[] {
+  const byId = new Map(current.map((m) => [m.id, m]));
+  for (const m of incoming) byId.set(m.id, m);
+  return [...byId.values()].sort(compareMessages);
+}
+
+export function addToThread(qc: QueryClient, message: MessageDto) {
+  qc.setQueryData<ThreadData>(threadKey(message.conversationId), (old) =>
+    old ? { ...old, messages: mergeMessages(old.messages, [message]) } : old,
+  );
+}
+
+/** Tin bị kiểm duyệt ẩn (message:updated): bỏ khỏi màn hình đang mở. */
+export function removeFromThread(qc: QueryClient, conversationId: string, messageId: string) {
+  qc.setQueryData<ThreadData>(threadKey(conversationId), (old) =>
+    old ? { ...old, messages: old.messages.filter((m) => m.id !== messageId) } : old,
+  );
+}
+
+/** Lấy lại tin bị lỡ: after=<tin cuối thật> rồi after=<nextCursor> tới khi null, gộp theo id. */
+export async function syncThread(qc: QueryClient, conversationId: string): Promise<void> {
+  const data = qc.getQueryData<ThreadData>(threadKey(conversationId));
+  const last = data?.messages[data.messages.length - 1];
+  if (!last) return;
+  let after: string | null = last.id;
+  let first = true;
+  while (after) {
+    const page: { items: MessageDto[]; nextCursor: string | null } = await apiFetch(
+      `/conversations/${conversationId}/messages?limit=${PAGE}&after=${encodeURIComponent(after)}`,
+    );
+    // Trang đầu có phần gối trước mốc: tin trong khoảng đó mà server không còn trả là tin bị ẩn lúc offline.
+    // Chỉ cắt trong cửa sổ [tin đầu tiên server trả, mốc), không đụng tin cũ hơn.
+    const winStart = first ? page.items[0] : undefined;
+    const ids = new Set(page.items.map((m) => m.id));
+    first = false;
+    qc.setQueryData<ThreadData>(threadKey(conversationId), (old) => {
+      if (!old) return old;
+      const kept = winStart
+        ? old.messages.filter((m) => ids.has(m.id) || compareMessages(m, winStart) < 0 || compareMessages(m, last) >= 0)
+        : old.messages;
+      return { ...old, messages: mergeMessages(kept, page.items) };
+    });
+    after = page.nextCursor;
+  }
+}
+
+/** Tin của một hội thoại: TanStack Query cho lần tải đầu và tin cũ, socket cho tin mới, đồng bộ lại khi nối lại. */
+export function useConversation(id: string) {
+  const qc = useQueryClient();
+  const query = useQuery({
+    queryKey: threadKey(id),
+    queryFn: async (): Promise<ThreadData> => {
+      const page = await apiFetch<{ items: MessageDto[]; nextCursor: string | null }>(`/conversations/${id}/messages?limit=${PAGE}`);
+      return { messages: mergeMessages([], page.items), olderCursor: page.nextCursor };
+    },
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
+
+  const loadOlder = useCallback(async () => {
+    const data = qc.getQueryData<ThreadData>(threadKey(id));
+    if (!data?.olderCursor) return;
+    const page = await apiFetch<{ items: MessageDto[]; nextCursor: string | null }>(
+      `/conversations/${id}/messages?limit=${PAGE}&cursor=${encodeURIComponent(data.olderCursor)}`,
+    );
+    qc.setQueryData<ThreadData>(threadKey(id), (old) =>
+      old ? { messages: mergeMessages(old.messages, page.items), olderCursor: page.nextCursor } : old,
+    );
+  }, [qc, id]);
+
+  return { ...query, loadOlder };
+}
+
+export function useConversations() {
+  return useQuery({
+    queryKey: conversationsKey,
+    queryFn: () => apiFetch<{ items: ConversationDto[] }>('/conversations?limit=100').then((r) => r.items),
+    staleTime: 10_000,
+  });
+}
+
+export function markReadOnServer(conversationId: string, messageId: string) {
+  getSocket().emit(SOCKET_EVENTS.clientToServer.messageRead, { conversationId, messageId });
+}
+
+/** Tài khoản hiện tại (dùng chung một cache cho mọi nơi cần biết "tôi là ai"). */
+export function useMe() {
+  return useQuery({ queryKey: meKey, queryFn: () => apiFetch<{ id: string; role: string; status: 'PENDING' | 'ACTIVE' }>('/me'), staleTime: Infinity });
+}
+
+/** Sau khi nối lại: lấy tin bị lỡ cho mọi hội thoại đã có trong cache, không chỉ hội thoại đang mở. */
+export async function syncAllThreads(qc: QueryClient): Promise<void> {
+  const ids = qc.getQueryCache().findAll({ queryKey: ['thread'] }).map((q) => q.queryKey[1] as string);
+  await Promise.all(ids.map((id) => syncThread(qc, id).catch(() => undefined)));
+}
+
+export const pollKey = (id: string) => ['poll', id] as const;
+export const pinnedKey = (conversationId: string) => ['pinned', conversationId] as const;
+
+/** Cập nhật một phần tin đang có trong cache (ví dụ pinnedAt khi nhận message:updated). */
+export function patchInThread(qc: QueryClient, conversationId: string, messageId: string, patch: Partial<MessageDto>) {
+  qc.setQueryData<ThreadData>(threadKey(conversationId), (old) =>
+    old ? { ...old, messages: old.messages.map((m) => (m.id === messageId ? { ...m, ...patch } : m)) } : old,
+  );
+}
+
+/** Các tin đang ghim của hội thoại. */
+export function usePinned(conversationId: string) {
+  return useQuery({
+    queryKey: pinnedKey(conversationId),
+    queryFn: () => apiFetch<{ items: MessageDto[] }>(`/conversations/${conversationId}/pinned`).then((r) => r.items),
+    staleTime: 30_000,
+  });
+}

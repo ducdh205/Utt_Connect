@@ -1,0 +1,78 @@
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { z } from 'zod';
+import type { SessionUser } from '../auth/session.service';
+import { CurrentUser } from '../common/decorators/current-user';
+import { AppError } from '../common/errors';
+import { ChatService, type SendMessageInput } from './chat.service';
+
+/** limit trong query: không phải số thì bỏ qua (dùng mặc định). */
+export function parseLimit(raw: string | undefined): number | undefined {
+  const n = Number(raw);
+  return raw && Number.isFinite(n) ? n : undefined;
+}
+
+const UUID = new ParseUUIDPipe({
+  exceptionFactory: () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy nội dung yêu cầu.'),
+});
+
+const directSchema = z.object({ userId: z.string({ error: 'Thiếu người nhận.' }).min(1, 'Thiếu người nhận.') });
+
+const pinSchema = z.object({ pinned: z.boolean({ error: 'Cần có pinned (true/false).' }) });
+
+@Controller('messages')
+export class MessagesController {
+  constructor(private readonly chat: ChatService) {}
+
+  @Post(':id/pin')
+  @HttpCode(200)
+  async pin(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string, @Body() body: unknown) {
+    const parsed = pinSchema.safeParse(body ?? {});
+    if (!parsed.success) throw new AppError(422, 'VALIDATION', parsed.error.issues[0].message);
+    await this.chat.pinMessage(user.id, id, parsed.data.pinned);
+    return { ok: true, pinned: parsed.data.pinned };
+  }
+}
+
+@Controller('conversations')
+export class ChatController {
+  constructor(private readonly chat: ChatService) {}
+
+  @Get()
+  list(@CurrentUser() user: SessionUser, @Query('cursor') cursor?: string, @Query('limit') limit?: string) {
+    return this.chat.listConversations(user.id, { cursor: cursor || undefined, limit: parseLimit(limit) });
+  }
+
+  @Post('direct')
+  @HttpCode(200)
+  openDirect(@CurrentUser() user: SessionUser, @Body() body: unknown) {
+    const parsed = directSchema.safeParse(body ?? {});
+    if (!parsed.success) throw new AppError(422, 'VALIDATION', parsed.error.issues[0].message);
+    return this.chat.openDirect(user.id, parsed.data.userId);
+  }
+
+  @Get(':id/messages')
+  messages(
+    @CurrentUser() user: SessionUser,
+    @Param('id') id: string,
+    @Query('cursor') cursor?: string,
+    @Query('after') after?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.chat.listMessages(user.id, id, { cursor: cursor || undefined, after: after || undefined, limit: parseLimit(limit) });
+  }
+
+  @Get(':id/pinned')
+  pinned(@CurrentUser() user: SessionUser, @Param('id') id: string) {
+    return this.chat.listPinned(user.id, id);
+  }
+
+  @Get(':id/messages/:mid/reads')
+  reads(@CurrentUser() user: SessionUser, @Param('id') id: string, @Param('mid') mid: string) {
+    return this.chat.listReaders(user.id, id, mid);
+  }
+
+  @Post(':id/messages')
+  send(@CurrentUser() user: SessionUser, @Param('id') id: string, @Body() body: Omit<SendMessageInput, 'conversationId'>) {
+    return this.chat.sendMessage(user.id, { ...(body ?? {}), conversationId: id });
+  }
+}

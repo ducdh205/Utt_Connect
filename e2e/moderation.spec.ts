@@ -1,0 +1,94 @@
+import { expect, test } from '@playwright/test';
+import { loginDemo } from './helpers';
+
+test('báo cáo bài từ menu ⋯ → điều hành viên ẩn → bài biến mất khỏi bảng tin', async ({ browser }) => {
+  const tag = `bao-cao-${Date.now()}`;
+  const author = await browser.newContext();
+  const authorPage = await author.newPage();
+  await loginDemo(authorPage, 'sv1@demo.test');
+  expect((await authorPage.request.post('/api/posts', { data: { topic: 'LIFE', body: `${tag} nội dung vi phạm` } })).ok()).toBeTruthy();
+
+  const reporter = await browser.newContext({ viewport: { width: 375, height: 800 } });
+  const rp = await reporter.newPage();
+  await loginDemo(rp, 'sv2@demo.test');
+  await rp.goto('/');
+  const post = rp.getByTestId('post').filter({ hasText: tag });
+  await expect(post).toBeVisible();
+  await post.getByRole('button', { name: 'Tùy chọn cho bài viết' }).click();
+  await rp.getByRole('menuitem', { name: 'Báo cáo' }).click();
+  const dlg = rp.getByRole('dialog', { name: 'Báo cáo bài viết' });
+  await dlg.getByLabel('Lý do báo cáo').fill('Nội dung rác');
+  await dlg.getByRole('button', { name: 'Gửi báo cáo' }).click();
+  await expect(rp.getByTestId('safety-notice')).toContainText('Đã gửi báo cáo');
+
+  const mod = await browser.newContext({ viewport: { width: 375, height: 800 } });
+  const mp = await mod.newPage();
+  await loginDemo(mp, 'mod@demo.test');
+  await mp.goto('/moderation');
+  const item = mp.getByTestId('report').filter({ hasText: tag });
+  await expect(item).toBeVisible();
+  await expect(item).toContainText('Nội dung rác');
+  await item.getByRole('button', { name: 'Ẩn', exact: true }).click();
+  await expect(item).toHaveCount(0);
+
+  await rp.reload();
+  await expect(rp.getByTestId('post').first()).toBeVisible();
+  await expect(rp.getByTestId('post').filter({ hasText: tag })).toHaveCount(0);
+  await Promise.all([author.close(), reporter.close(), mod.close()]);
+});
+
+test('chặn từ hồ sơ, xem trong Cá nhân và bỏ chặn', async ({ page }) => {
+  await loginDemo(page, 'sv1@demo.test');
+  const sv2 = await (async () => {
+    const ctx = await page.context().browser()!.newContext();
+    const p = await ctx.newPage();
+    await loginDemo(p, 'sv2@demo.test');
+    const me = (await (await p.request.get('/api/me')).json()) as { id: string; name: string };
+    await ctx.close();
+    return me;
+  })();
+  await page.request.delete(`/api/blocks/${sv2.id}`); // dọn dư lần chạy trước
+  await page.goto(`/u/${sv2.id}`);
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Tùy chọn cho người dùng' }).click();
+  await page.getByRole('menuitem', { name: /Chặn/ }).click();
+  await expect(page.getByText('Bạn đã chặn người này.')).toBeVisible();
+  await page.goto(`/u/${sv2.id}`);
+  await expect(page.getByText('Không tìm thấy người dùng này.')).toBeVisible();
+
+  await page.goto('/settings');
+  const row = page.getByTestId('blocked-user').filter({ hasText: sv2.name });
+  await expect(row).toBeVisible();
+  await row.getByRole('button', { name: 'Bỏ chặn' }).click();
+  await expect(page.getByTestId('blocked-user')).toHaveCount(0);
+});
+
+test('/admin có ba ô số liệu, nhật ký và danh sách chờ duyệt; sinh viên bị từ chối', async ({ page, browser }) => {
+  await loginDemo(page, 'admin@demo.test');
+  await page.goto('/admin');
+  await expect(page.getByTestId('stat-weeklyActiveUsers')).toBeVisible();
+  await expect(page.getByTestId('stat-sections')).toBeVisible();
+  await expect(page.getByTestId('stat-pendingReports')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Nhật ký thao tác' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Tài khoản chờ duyệt' })).toBeVisible();
+
+  const ctx = await browser.newContext();
+  const sp = await ctx.newPage();
+  await loginDemo(sp, 'sv1@demo.test');
+  await sp.goto('/admin');
+  await expect(sp.getByText('Chỉ quản trị viên mới được vào trang này.')).toBeVisible();
+  await sp.goto('/moderation');
+  await expect(sp.getByText('Chỉ điều hành viên hoặc quản trị viên')).toBeVisible();
+  await ctx.close();
+});
+
+test('tài khoản PENDING mở trang chính → về /pending', async ({ page }) => {
+  await loginDemo(page, 'sv1@demo.test');
+  await page.route('**/api/me', async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as object;
+    await route.fulfill({ response: res, json: { ...body, status: 'PENDING' } });
+  });
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/pending$/);
+});

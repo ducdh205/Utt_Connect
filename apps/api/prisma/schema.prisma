@@ -1,0 +1,760 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "cjs"
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  LECTURER
+  MODERATOR
+  ADMIN
+}
+
+enum Policy {
+  EVERYONE
+  CLASSMATES
+  NOBODY
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+}
+
+enum SectionStatus {
+  ACTIVE
+  CLOSING
+  ARCHIVED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  WITHDRAWN
+}
+
+enum DeadlineKind {
+  SUBMISSION
+  EXAM
+}
+
+enum ConversationType {
+  DIRECT
+  GROUP
+  SECTION
+  ANNOUNCEMENT
+  ASSIGNMENT
+}
+
+enum Visibility {
+  SECTION
+  COURSE
+}
+
+enum PageKind {
+  DEPARTMENT
+  OFFICE
+  CLUB
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum ReportTargetType {
+  POST
+  COMMENT
+  MESSAGE
+  LISTING
+  USER
+  DOCUMENT
+  QUESTION
+  ANSWER
+  STUDY_POST
+  CLASSIFIED
+  COURSE_REVIEW
+}
+
+enum RestrictionFeature {
+  POST
+  CHAT
+  SELL
+}
+
+enum ListingStatus {
+  OPEN
+  SOLD
+}
+
+enum StudyKind {
+  STUDY_BUDDY
+  TUTOR
+}
+
+enum ClassifiedKind {
+  ROOM
+  ROOMMATE
+  LOST_FOUND
+  JOB
+}
+
+// ---------- users ----------
+
+model Department {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  code      String   @unique
+  name      String
+
+  users   User[]
+  courses Course[]
+  posts   Post[]
+}
+
+model User {
+  id              String     @id @default(uuid())
+  createdAt       DateTime   @default(now())
+  email           String     @unique
+  name            String
+  nameSearch      String
+  role            Role       @default(STUDENT)
+  studentCode     String?    @unique
+  departmentId    String?
+  provider        String?
+  providerSubject String?
+  messagePolicy   Policy     @default(EVERYONE)
+  profilePolicy   Policy     @default(EVERYONE)
+  quietFrom       String?
+  quietTo         String?
+  status          UserStatus @default(ACTIVE)
+
+  department Department? @relation(fields: [departmentId], references: [id])
+
+  taughtSections       ClassSection[]
+  enrollments          Enrollment[]
+  groupMembers         GroupMember[]
+  rosterImports        RosterImport[]
+  conversationMembers  ConversationMember[]
+  messages             Message[]
+  notifications        Notification[]
+  documents            Document[]
+  documentRatings      DocumentRating[]
+  pageAdmins           PageAdmin[]
+  posts                Post[]
+  comments             Comment[]
+  reactions            Reaction[]
+  eventAttendees       EventAttendee[]
+  reportsMade          Report[]
+  reportsResolved      Report[]  @relation("ReportResolver")
+  blocksMade           Block[]              @relation("Blocker")
+  blocksReceived       Block[]              @relation("Blocked")
+  restrictions         Restriction[]
+  auditLogs            AuditLog[]
+  questions            Question[]
+  answers              Answer[]
+  courseReviews        CourseReview[]
+  listingsSold         Listing[]            @relation("Seller")
+  listingsBought       Listing[]            @relation("Buyer")
+  sellerReviews        SellerReview[]
+  studyPosts           StudyPost[]
+  classifieds          Classified[]
+  pointEntries         PointEntry[]
+  pollVotes            PollVote[]
+  polls                Poll[]
+  pushSubscriptions    PushSubscription[]
+
+  @@unique([provider, providerSubject])
+}
+
+model PushSubscription {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ---------- classes ----------
+
+model Semester {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  name      String
+  startDate DateTime
+  endDate   DateTime
+
+  sections ClassSection[]
+}
+
+model Course {
+  id           String   @id @default(uuid())
+  createdAt    DateTime @default(now())
+  code         String   @unique
+  name         String
+  departmentId String
+
+  department Department     @relation(fields: [departmentId], references: [id])
+  sections   ClassSection[]
+  documents  Document[]
+  questions  Question[]
+  reviews    CourseReview[]
+  listings   Listing[]
+  studyPosts StudyPost[]
+}
+
+model ClassSection {
+  id         String        @id @default(uuid())
+  createdAt  DateTime      @default(now())
+  courseId   String
+  semesterId String
+  code       String
+  lecturerId String
+  status     SectionStatus @default(ACTIVE)
+  closingAt  DateTime?
+  archivedAt DateTime?
+
+  course   Course   @relation(fields: [courseId], references: [id])
+  semester Semester @relation(fields: [semesterId], references: [id])
+  lecturer User     @relation(fields: [lecturerId], references: [id])
+
+  enrollments      Enrollment[]
+  assignmentGroups AssignmentGroup[]
+  groupMembers     GroupMember[]
+  deadlines        Deadline[]
+  conversations    Conversation[]
+  documents        Document[]
+
+  @@unique([courseId, semesterId, code])
+  @@index([lecturerId])
+}
+
+model Enrollment {
+  id        String           @id @default(uuid())
+  createdAt DateTime         @default(now())
+  userId    String
+  sectionId String
+  status    EnrollmentStatus @default(ACTIVE)
+  isLeader  Boolean          @default(false)
+
+  user    User         @relation(fields: [userId], references: [id])
+  section ClassSection @relation(fields: [sectionId], references: [id])
+
+  @@unique([userId, sectionId])
+  @@index([sectionId])
+}
+
+model RosterImport {
+  id         String    @id @default(uuid())
+  createdAt  DateTime  @default(now())
+  uploaderId String
+  diff       Json
+  appliedAt  DateTime?
+
+  uploader User @relation(fields: [uploaderId], references: [id])
+}
+
+model AssignmentGroup {
+  id             String   @id @default(uuid())
+  createdAt      DateTime @default(now())
+  sectionId      String
+  name           String
+  conversationId String?  @unique
+
+  section      ClassSection  @relation(fields: [sectionId], references: [id])
+  conversation Conversation? @relation(fields: [conversationId], references: [id])
+  members      GroupMember[]
+}
+
+model GroupMember {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  groupId   String
+  sectionId String
+  userId    String
+
+  group   AssignmentGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  section ClassSection    @relation(fields: [sectionId], references: [id])
+  user    User            @relation(fields: [userId], references: [id])
+
+  @@unique([sectionId, userId])
+}
+
+model Deadline {
+  id         String       @id @default(uuid())
+  createdAt  DateTime     @default(now())
+  sectionId  String
+  title      String
+  kind       DeadlineKind
+  dueAt      DateTime
+  remindedAt DateTime?
+
+  section ClassSection @relation(fields: [sectionId], references: [id])
+
+  @@index([sectionId])
+}
+
+// ---------- chat ----------
+
+model Conversation {
+  id        String           @id @default(uuid())
+  createdAt DateTime         @default(now())
+  type      ConversationType
+  sectionId String?
+  title     String?
+
+  section         ClassSection?       @relation(fields: [sectionId], references: [id])
+  members         ConversationMember[]
+  messages        Message[]
+  polls           Poll[]
+  assignmentGroup AssignmentGroup?
+
+  @@index([sectionId])
+}
+
+model ConversationMember {
+  id                  String    @id @default(uuid())
+  createdAt           DateTime  @default(now())
+  conversationId      String
+  userId              String
+  lastReadMessageId   String?
+  leftAt              DateTime?
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id])
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+}
+
+model Message {
+  id             String    @id @default(uuid())
+  createdAt      DateTime  @default(now())
+  conversationId String
+  senderId       String
+  clientId       String
+  body           String
+  replyToId      String?
+  pinnedAt       DateTime?
+  hiddenAt       DateTime?
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id])
+  replyTo      Message?     @relation("Reply", fields: [replyToId], references: [id])
+  replies      Message[]    @relation("Reply")
+  attachments  Attachment[]
+  polls        Poll[]
+
+  @@unique([senderId, clientId])
+  @@index([conversationId, createdAt])
+}
+
+model Attachment {
+  id         String   @id @default(uuid())
+  createdAt  DateTime @default(now())
+  messageId  String?
+  postId     String?
+  listingId  String?
+  uploaderId String
+  storageKey String
+  name       String
+  mime       String
+  size       Int
+
+  message Message? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  post    Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  listing Listing? @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@index([postId])
+  @@index([listingId])
+  @@index([uploaderId])
+}
+
+model Poll {
+  id             String    @id @default(uuid())
+  createdAt      DateTime  @default(now())
+  conversationId String
+  messageId      String?
+  createdById    String
+  question       String
+  options        Json
+  closesAt       DateTime?
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  message      Message?     @relation(fields: [messageId], references: [id])
+  createdBy    User         @relation(fields: [createdById], references: [id])
+  votes        PollVote[]
+}
+
+model PollVote {
+  id          String   @id @default(uuid())
+  createdAt   DateTime @default(now())
+  pollId      String
+  userId      String
+  optionIndex Int
+
+  poll Poll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([pollId, userId])
+}
+
+// ---------- notifications ----------
+
+model Notification {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  userId    String
+  type      String
+  payload   Json
+  readAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+// ---------- documents ----------
+
+model Document {
+  id         String     @id @default(uuid())
+  createdAt  DateTime   @default(now())
+  courseId   String
+  sectionId  String?
+  uploaderId String
+  title      String
+  storageKey String
+  mime       String
+  size       Int
+  visibility Visibility @default(SECTION)
+  removedAt  DateTime?
+
+  course   Course          @relation(fields: [courseId], references: [id])
+  section  ClassSection?   @relation(fields: [sectionId], references: [id])
+  uploader User            @relation(fields: [uploaderId], references: [id])
+  ratings  DocumentRating[]
+  chunks   DocumentChunk[]
+
+  @@index([courseId])
+}
+
+model DocumentRating {
+  id         String   @id @default(uuid())
+  createdAt  DateTime @default(now())
+  documentId String
+  userId     String
+  stars      Int
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id])
+
+  @@unique([documentId, userId])
+}
+
+// ---------- feed ----------
+
+model Page {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  name      String
+  kind      PageKind
+
+  admins PageAdmin[]
+  posts  Post[]
+  events Event[]
+}
+
+model PageAdmin {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  pageId    String
+  userId    String
+
+  page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([pageId, userId])
+}
+
+model Post {
+  id           String    @id @default(uuid())
+  createdAt    DateTime  @default(now())
+  authorId     String
+  pageId       String?
+  departmentId String?
+  topic        String
+  body         String
+  hiddenAt     DateTime?
+
+  author     User        @relation(fields: [authorId], references: [id])
+  page       Page?       @relation(fields: [pageId], references: [id])
+  department Department? @relation(fields: [departmentId], references: [id])
+  comments   Comment[]
+  reactions  Reaction[]
+  images     Attachment[]
+
+  @@index([createdAt, id])
+}
+
+model Comment {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  postId    String
+  authorId  String
+  body      String
+  hiddenAt  DateTime?
+
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id])
+
+  @@index([postId, createdAt])
+}
+
+model Reaction {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  postId    String
+  userId    String
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([postId, userId])
+}
+
+model Event {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  pageId    String
+  title     String
+  place     String
+  startsAt  DateTime
+
+  page      Page            @relation(fields: [pageId], references: [id])
+  attendees EventAttendee[]
+}
+
+model EventAttendee {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  eventId   String
+  userId    String
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@unique([eventId, userId])
+}
+
+// ---------- moderation ----------
+
+model Report {
+  id         String           @id @default(uuid())
+  createdAt  DateTime         @default(now())
+  reporterId String
+  targetType ReportTargetType
+  targetId   String
+  reason     String
+  status     ReportStatus     @default(OPEN)
+  resolverId String?
+  resolvedAt DateTime?
+  note       String?
+
+  reporter User  @relation(fields: [reporterId], references: [id])
+  resolver User? @relation("ReportResolver", fields: [resolverId], references: [id])
+
+  @@index([status, createdAt])
+}
+
+model Block {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  blockerId String
+  blockedId String
+
+  blocker User @relation("Blocker", fields: [blockerId], references: [id])
+  blocked User @relation("Blocked", fields: [blockedId], references: [id])
+
+  @@unique([blockerId, blockedId])
+}
+
+model Restriction {
+  id        String             @id @default(uuid())
+  createdAt DateTime           @default(now())
+  userId    String
+  feature   RestrictionFeature
+  until     DateTime
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  createdAt  DateTime @default(now())
+  actorId    String
+  action     String
+  targetType String
+  targetId   String
+  meta       Json?
+
+  actor User @relation(fields: [actorId], references: [id])
+
+  @@index([createdAt])
+}
+
+// ---------- learning ----------
+
+model Question {
+  id               String   @id @default(uuid())
+  createdAt        DateTime @default(now())
+  courseId         String
+  authorId         String
+  title            String
+  body             String
+  sourceMessageId  String?
+  acceptedAnswerId String?  @unique
+  hiddenAt         DateTime?
+
+  course         Course   @relation(fields: [courseId], references: [id])
+  author         User     @relation(fields: [authorId], references: [id])
+  answers        Answer[] @relation("QuestionAnswers")
+  acceptedAnswer Answer?  @relation("AcceptedAnswer", fields: [acceptedAnswerId], references: [id])
+
+  @@index([courseId])
+}
+
+model Answer {
+  id         String   @id @default(uuid())
+  createdAt  DateTime @default(now())
+  questionId String
+  authorId   String
+  body       String
+  hiddenAt   DateTime?
+
+  question   Question  @relation("QuestionAnswers", fields: [questionId], references: [id], onDelete: Cascade)
+  author     User      @relation(fields: [authorId], references: [id])
+  acceptedBy Question? @relation("AcceptedAnswer")
+}
+
+model CourseReview {
+  id         String   @id @default(uuid())
+  createdAt  DateTime @default(now())
+  courseId   String
+  userId     String
+  body       String
+  difficulty Int
+  hiddenAt   DateTime?
+
+  course Course @relation(fields: [courseId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@unique([courseId, userId])
+}
+
+// ---------- market ----------
+
+model Listing {
+  id        String        @id @default(uuid())
+  createdAt DateTime      @default(now())
+  sellerId  String
+  title     String
+  price     Int
+  courseId  String?
+  category  String
+  status    ListingStatus @default(OPEN)
+  buyerId   String?
+  hiddenAt  DateTime?
+
+  seller User          @relation("Seller", fields: [sellerId], references: [id])
+  buyer  User?         @relation("Buyer", fields: [buyerId], references: [id])
+  course Course?       @relation(fields: [courseId], references: [id])
+  review SellerReview?
+  photos Attachment[]
+
+  @@index([createdAt, id])
+}
+
+model SellerReview {
+  id         String   @id @default(uuid())
+  createdAt  DateTime @default(now())
+  listingId  String   @unique
+  reviewerId String
+  stars      Int
+
+  listing  Listing @relation(fields: [listingId], references: [id])
+  reviewer User    @relation(fields: [reviewerId], references: [id])
+}
+
+// ---------- community ----------
+
+model StudyPost {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  authorId  String
+  kind      StudyKind
+  courseId  String?
+  body      String
+  hiddenAt  DateTime?
+
+  author User    @relation(fields: [authorId], references: [id])
+  course Course? @relation(fields: [courseId], references: [id])
+
+  @@index([createdAt, id])
+}
+
+model Classified {
+  id        String         @id @default(uuid())
+  createdAt DateTime       @default(now())
+  authorId  String
+  kind      ClassifiedKind
+  title     String
+  body      String
+  hiddenAt  DateTime?
+
+  author User @relation(fields: [authorId], references: [id])
+
+  @@index([createdAt, id])
+}
+
+model PointEntry {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  userId    String
+  reason    String
+  sourceId  String
+  points    Int
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([reason, sourceId])
+  @@index([userId])
+}
+
+// ---------- ai ----------
+
+model DocumentChunk {
+  id         String                       @id @default(uuid())
+  createdAt  DateTime                     @default(now())
+  documentId String
+  page       Int?
+  text       String
+  embedding  Unsupported("vector(384)")?
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+}

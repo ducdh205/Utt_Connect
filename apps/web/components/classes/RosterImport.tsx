@@ -1,0 +1,206 @@
+'use client';
+
+import { useState } from 'react';
+import { ErrorNote } from '@/components/ui/ErrorNote';
+import { ApiError, apiFetch } from '@/lib/api';
+
+interface RosterRow {
+  row: number;
+  studentCode: string;
+  name: string;
+  email: string;
+  courseCode: string;
+  sectionCode: string;
+}
+interface Preview {
+  importId: string;
+  added: RosterRow[];
+  removed: { userId: string; sectionId: string }[];
+  removedDetails: { userId: string; sectionId: string; name: string; studentCode: string | null; courseCode: string; sectionCode: string }[];
+  errors: { row: number; message: string }[];
+  sections: { courseCode: string; courseName: string; code: string; studentCount: number; isNew: boolean }[];
+}
+
+type Tab = 'added' | 'removed' | 'errors';
+const TAB_LABEL: Record<Tab, string> = { added: 'Thêm', removed: 'Rút', errors: 'Lỗi' };
+const MAX_ROWS_SHOWN = 200;
+
+const buttonClass = 'min-h-11 rounded-lg bg-accent px-4 font-semibold text-brand disabled:opacity-60';
+const cellClass = 'border-b border-line px-2 py-2 text-left align-top';
+
+export function RosterImport({ onApplied }: { onApplied?: () => void }) {
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [tab, setTab] = useState<Tab>('added');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function upload(file: File | undefined) {
+    if (!file) return;
+    setBusy(true);
+    setMessage(null);
+    setPreview(null);
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      const result = await apiFetch<Preview>('/rosters/preview', { method: 'POST', body });
+      setPreview(result);
+      setTab(result.added.length ? 'added' : result.errors.length ? 'errors' : 'added');
+    } catch (e) {
+      setMessage({ ok: false, text: e instanceof ApiError ? e.message : 'Không tải được tệp lên.' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function apply() {
+    if (!preview) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await apiFetch(`/rosters/${preview.importId}/apply`, { method: 'POST' });
+      setMessage({ ok: true, text: `Đã áp dụng danh sách cho ${preview.sections.length} lớp.` });
+      setPreview(null);
+      onApplied?.();
+    } catch (e) {
+      setMessage({ ok: false, text: e instanceof ApiError ? e.message : 'Không áp dụng được danh sách.' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const counts: Record<Tab, number> = {
+    added: preview?.added.length ?? 0,
+    removed: preview?.removed.length ?? 0,
+    errors: preview?.errors.length ?? 0,
+  };
+
+  return (
+    <section className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4" aria-labelledby="roster-title">
+      <h2 id="roster-title" className="text-lg font-bold text-brand">
+        Nhập danh sách
+      </h2>
+      <p className="text-muted">
+        Tải lên tệp Excel (.xlsx) gồm các cột Mã SV, Họ tên, Email, Mã môn, Tên môn, Mã lớp, Email GV. Hãy xem trước rồi mới áp dụng.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex min-h-11 cursor-pointer items-center rounded-lg border border-line px-4 font-semibold text-brand">
+          Chọn tệp Excel
+          <input
+            type="file"
+            accept=".xlsx"
+            className="sr-only"
+            disabled={busy}
+            onChange={(e) => {
+              void upload(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+        </label>
+        <a href="/mau-danh-sach.xlsx" download className="flex min-h-11 items-center font-semibold text-brand underline">
+          Tải tệp mẫu
+        </a>
+      </div>
+
+      {message && (
+        message.ok ? (
+          <p role="status" className="text-brand">
+            {message.text}
+          </p>
+        ) : (
+          <ErrorNote>{message.text}</ErrorNote>
+        )
+      )}
+
+      {preview && (
+        <div className="flex flex-col gap-3">
+          <p data-testid="roster-summary" className="font-semibold text-ink">
+            Tệp có {preview.sections.length} lớp
+          </p>
+          <ul className="text-sm text-muted">
+            {preview.sections.map((s) => (
+              <li key={`${s.courseCode}-${s.code}`}>
+                {s.courseCode} - {s.courseName}, lớp {s.code}: {s.studentCount} sinh viên{s.isNew ? ' (lớp mới)' : ''}
+              </li>
+            ))}
+          </ul>
+
+          <div role="tablist" aria-label="Kết quả xem trước" className="flex gap-2">
+            {(Object.keys(TAB_LABEL) as Tab[]).map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={tab === t}
+                onClick={() => setTab(t)}
+                className={`min-h-11 flex-1 rounded-lg border px-2 font-semibold ${tab === t ? 'border-brand bg-brand text-surface' : 'border-line text-brand'}`}
+              >
+                {TAB_LABEL[t]} ({counts[t]})
+              </button>
+            ))}
+          </div>
+
+          <div role="tabpanel" className="overflow-x-auto">
+            {counts[tab] === 0 ? (
+              <p className="text-muted">Không có dòng nào.</p>
+            ) : (
+              <table className="w-full min-w-[480px] text-sm">
+                <thead>
+                  {tab === 'errors' ? (
+                    <tr>
+                      <th className={cellClass}>Dòng</th>
+                      <th className={cellClass}>Lỗi</th>
+                    </tr>
+                  ) : (
+                    <tr>
+                      {tab === 'added' && <th className={cellClass}>Dòng</th>}
+                      <th className={cellClass}>Mã SV</th>
+                      <th className={cellClass}>Họ tên</th>
+                      <th className={cellClass}>Lớp</th>
+                    </tr>
+                  )}
+                </thead>
+                <tbody>
+                  {tab === 'added' &&
+                    preview.added.slice(0, MAX_ROWS_SHOWN).map((r) => (
+                      <tr key={`${r.row}`}>
+                        <td className={cellClass}>{r.row}</td>
+                        <td className={cellClass}>{r.studentCode}</td>
+                        <td className={cellClass}>{r.name}</td>
+                        <td className={cellClass}>
+                          {r.courseCode} - {r.sectionCode}
+                        </td>
+                      </tr>
+                    ))}
+                  {tab === 'removed' &&
+                    preview.removedDetails.slice(0, MAX_ROWS_SHOWN).map((r) => (
+                      <tr key={`${r.userId}-${r.sectionId}`}>
+                        <td className={cellClass}>{r.studentCode ?? ''}</td>
+                        <td className={cellClass}>{r.name}</td>
+                        <td className={cellClass}>
+                          {r.courseCode} - {r.sectionCode}
+                        </td>
+                      </tr>
+                    ))}
+                  {tab === 'errors' &&
+                    preview.errors.slice(0, MAX_ROWS_SHOWN).map((r) => (
+                      <tr key={r.row}>
+                        <td className={cellClass}>{r.row}</td>
+                        <td className={cellClass}>{r.message}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            )}
+            {counts[tab] > MAX_ROWS_SHOWN && (
+              <p className="pt-2 text-sm text-muted">Chỉ hiện {MAX_ROWS_SHOWN} dòng đầu, còn lại vẫn được xử lý.</p>
+            )}
+          </div>
+
+          <button type="button" className={buttonClass} disabled={busy} onClick={() => void apply()}>
+            Áp dụng
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
