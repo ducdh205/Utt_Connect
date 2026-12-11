@@ -4,6 +4,7 @@ import {
   POST_BODY_MAX,
   POST_IMAGES_MAX,
   TOPICS,
+  attachmentUrl,
   type CommentDto,
   type Page,
   type PostAuthorDto,
@@ -22,7 +23,7 @@ import { paginate } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
 import { Prisma } from '../generated/prisma/client';
 import { SafetyService } from '../moderation/safety.service';
-import { UsersService } from '../users/users.service';
+import { UsersService, avatarUrlOf } from '../users/users.service';
 
 export const FEED_DEFAULT_LIMIT = 20;
 export const FEED_MAX_LIMIT = 50;
@@ -167,6 +168,25 @@ export class FeedService implements PostAccess, OnModuleInit {
     return { items: await this.toDtos(page.items), nextCursor: page.nextCursor };
   }
 
+  /** Bài của một người trên trang cá nhân (không gồm bài thay mặt trang). Cùng quy tắc xem hồ sơ: chặn → 404, chính sách → 403. */
+  async listUserPosts(viewerId: string, userId: string, q: { cursor?: string; limit?: number } = {}): Promise<Page<PostDto>> {
+    await this.users.getProfile(viewerId, userId);
+    const limit = clampLimit(q.limit);
+    const where: Prisma.PostWhereInput = { hiddenAt: null, authorId: userId, pageId: null };
+    if (q.cursor) {
+      const c = decodeCursor(q.cursor);
+      where.AND = [{ OR: [{ createdAt: { lt: c.createdAt } }, { createdAt: c.createdAt, id: { lt: c.id } }] }];
+    }
+    const rows = await this.prisma.post.findMany({
+      where,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      include: postInclude(viewerId),
+    });
+    const page = paginate(rows, limit, (r) => encodeCursor(r.createdAt, r.id));
+    return { items: await this.toDtos(page.items), nextCursor: page.nextCursor };
+  }
+
   async react(userId: string, postId: string): Promise<ReactionDto> {
     await this.requireVisible(postId);
     await this.prisma.reaction.upsert({
@@ -282,19 +302,19 @@ export class FeedService implements PostAccess, OnModuleInit {
 
   private async authorsOf(ids: string[]): Promise<Map<string, PostAuthorDto>> {
     const users = await this.users.findByIds([...new Set(ids)]);
-    return new Map(users.map((u) => [u.id, { id: u.id, name: u.name, role: u.role }]));
+    return new Map(users.map((u) => [u.id, { id: u.id, name: u.name, role: u.role, avatarUrl: avatarUrlOf(u) }]));
   }
 
   private async toDtos(rows: PostRow[]): Promise<PostDto[]> {
     const authors = await this.authorsOf(rows.map((r) => r.authorId));
     return rows.map((r) => ({
       id: r.id,
-      author: authors.get(r.authorId) ?? { id: r.authorId, name: 'Người dùng đã xóa', role: 'STUDENT' },
+      author: authors.get(r.authorId) ?? { id: r.authorId, name: 'Người dùng đã xóa', role: 'STUDENT', avatarUrl: null },
       topic: r.topic as Topic,
       page: r.page ? ({ id: r.page.id, name: r.page.name, kind: r.page.kind } satisfies PageRefDto) : null,
       departmentId: r.departmentId,
       body: r.body,
-      images: r.images.map((i) => ({ id: i.id, url: `/api/attachments/${i.id}/content` })),
+      images: r.images.map((i) => ({ id: i.id, url: attachmentUrl(i.id) })),
       reactionCount: r._count.reactions,
       commentCount: r._count.comments,
       reactedByMe: r.reactions.length > 0,
@@ -307,7 +327,7 @@ export class FeedService implements PostAccess, OnModuleInit {
     return rows.map((r) => ({
       id: r.id,
       postId: r.postId,
-      author: authors.get(r.authorId) ?? { id: r.authorId, name: 'Người dùng đã xóa', role: 'STUDENT' },
+      author: authors.get(r.authorId) ?? { id: r.authorId, name: 'Người dùng đã xóa', role: 'STUDENT', avatarUrl: null },
       body: r.body,
       createdAt: r.createdAt.toISOString(),
     }));

@@ -1,14 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { loginDemo } from './helpers';
 
-const LABELS = ['Bảng tin', 'Tin nhắn', 'Lớp học', 'Lịch', 'Chợ', 'Cá nhân'];
+const LABELS = ['Bảng tin', 'Tin nhắn', 'Lớp học', 'Lịch', 'Chợ', 'Menu'];
 
 test.describe('khung giao diện', () => {
   test.beforeEach(async ({ page }) => {
     await loginDemo(page);
   });
 
-  test('375px: thấy thanh dưới 6 mục, không thấy SideNav, TopBar nền brand', async ({ page }) => {
+  test('375px: thấy thanh dưới 6 mục, không thấy cột trái, TopBar nền brand', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/');
     const bottom = page.getByTestId('bottom-nav');
@@ -28,15 +28,43 @@ test.describe('khung giao diện', () => {
     expect(await active.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe('rgb(247, 148, 33)');
   });
 
-  test('1280px: thấy SideNav, không thấy thanh dưới, nội dung tối đa 680px', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
+  test('375px: Menu có hồ sơ của mình, lối tắt và Đăng xuất', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/');
-    const side = page.getByTestId('side-nav');
-    await expect(side).toBeVisible();
-    // 6 mục điều hướng + Cộng đồng (Việc 12) + Thông báo (Việc 5)
-    await expect(side.getByRole('link')).toHaveCount(8);
+    await page.getByTestId('bottom-nav').getByRole('link', { name: 'Menu' }).click();
+    await expect(page.getByRole('heading', { name: 'Menu' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Xem trang cá nhân của bạn/ })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('link', { name: 'Cộng đồng' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Đăng xuất' })).toBeVisible();
+  });
+
+  test('1440px: thanh trên có tab giữa, cột trái và cột phải, không thấy thanh dưới, bảng tin tối đa 680px', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    const top = page.getByTestId('topbar');
+    const tabs = top.getByRole('navigation', { name: 'Điều hướng chính' });
+    await expect(tabs.getByRole('link')).toHaveCount(5);
+    await expect(tabs.getByRole('link', { name: 'Bảng tin' })).toHaveAttribute('aria-current', 'page');
+    await expect(top.getByRole('searchbox', { name: 'Tìm trên UTT Connect' })).toBeVisible();
+    await expect(page.getByTestId('side-nav')).toBeVisible();
+    await expect(page.getByRole('complementary', { name: 'Bên lề' })).toBeVisible();
     await expect(page.getByTestId('bottom-nav')).toBeHidden();
     const width = await page.locator('main').evaluate((el) => el.getBoundingClientRect().width);
     expect(width).toBeLessThanOrEqual(680);
+  });
+
+  test('1280px: menu tài khoản có trang cá nhân và Đăng xuất; tìm kiếm dẫn tới Tìm người', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Tài khoản của bạn' }).click();
+    await expect(page.getByRole('link', { name: /Xem trang cá nhân của bạn/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Đăng xuất' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Đăng xuất' })).toBeHidden();
+    const search = page.getByRole('searchbox', { name: 'Tìm trên UTT Connect' });
+    await search.fill('Sinh');
+    await search.press('Enter');
+    await expect(page).toHaveURL(/\/people\?q=Sinh$/);
+    await expect(page.getByRole('searchbox', { name: /Tìm theo tên/ })).toHaveValue('Sinh');
   });
 });

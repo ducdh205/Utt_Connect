@@ -52,7 +52,7 @@ export function DeadlinesTab({ sectionId, canCreate }: { sectionId: string; canC
     <div className="flex flex-col gap-4">
       <h2 className="text-lg font-bold text-brand">Hạn nộp</h2>
       {canCreate && (
-        <form onSubmit={submit} className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-3">
+        <form onSubmit={submit} className="flex flex-col gap-3 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3">
           <label className="flex flex-col gap-1">
             <span>Tiêu đề</span>
             <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base text-ink" />

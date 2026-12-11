@@ -10,6 +10,17 @@
   --surface: #fff;
   --canvas: #f5f5f5;
   --muted: #666;
+  /* Nền nút xám, hàng đang rê chuột; nền nhạt của brand cho mục đang chọn. */
+  --hover: #e9eaf0;
+  --brand-soft: #e6e6f2;
+  /* Nền ảnh đại diện chữ cái: chữ trắng trên các màu này đều đạt ≥ 4,5:1. */
+  --av1: #262262;
+  --av2: #1f5c99;
+  --av3: #7b2d6b;
+  --av4: #2e6b3a;
+  --av5: #8a3b12;
+  --av6: #4a4a8f;
+  --online: #2e7d32;
 }
 
 html {
@@ -27,4 +38,12 @@ body {
 :focus-visible {
   outline: 2px solid var(--info);
   outline-offset: 2px;
+}
+
+/* Ẩn thanh cuộn cho hàng chip cuộn ngang. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

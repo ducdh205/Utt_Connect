@@ -9,7 +9,18 @@ import { useMe } from '@/lib/chat';
 import { enqueue } from '@/lib/outbox';
 import { PollDialog } from './PollDialog';
 
-export function Composer({ conversationId, replyTo, onClearReply }: { conversationId: string; replyTo: MessageDto | null; onClearReply: () => void }) {
+export function Composer({
+  conversationId,
+  replyTo,
+  onClearReply,
+  compact,
+}: {
+  conversationId: string;
+  replyTo: MessageDto | null;
+  onClearReply: () => void;
+  /** Cửa sổ chat nổi: ẩn nút bình chọn cho gọn. */
+  compact?: boolean;
+}) {
   const [text, setText] = useState('');
   const [files, setFiles] = useState<AttachmentDto[]>([]);
   const [busy, setBusy] = useState(false);
@@ -48,7 +59,7 @@ export function Composer({ conversationId, replyTo, onClearReply }: { conversati
   }
 
   return (
-    <div className="flex flex-col gap-2 border-t border-line bg-surface p-2">
+    <div className="flex flex-col gap-2 bg-surface p-2">
       {replyTo && (
         <div className="flex items-center justify-between gap-2 border-l-4 border-accent pl-2 text-sm text-muted">
           <span className="truncate">Trả lời {replyTo.sender.name}: {replyTo.body || '[Tệp đính kèm]'}</span>
@@ -60,7 +71,7 @@ export function Composer({ conversationId, replyTo, onClearReply }: { conversati
       {files.length > 0 && (
         <ul className="flex flex-wrap gap-2 text-sm">
           {files.map((f) => (
-            <li key={f.id} className="flex items-center gap-1 rounded-lg border border-line px-2">
+            <li key={f.id} className="flex items-center gap-1 rounded-lg bg-hover px-2">
               <span className="max-w-40 truncate">{f.name}</span>
               <button type="button" aria-label={`Bỏ ${f.name}`} onClick={() => setFiles((l) => l.filter((x) => x.id !== f.id))} className="flex h-11 w-11 items-center justify-center">
                 <X size={16} aria-hidden />
@@ -74,13 +85,13 @@ export function Composer({ conversationId, replyTo, onClearReply }: { conversati
           "Đăng bình chọn" không chạy. Gửi bằng nút Gửi, hoặc Enter ở màn rộng. */}
       <div className="flex items-end gap-1">
         <input ref={fileRef} type="file" hidden onChange={pick} data-testid="file-input" />
-        <button type="button" aria-label="Đính kèm tệp" onClick={() => fileRef.current?.click()} disabled={busy} className="flex h-11 w-11 shrink-0 items-center justify-center text-brand">
+        <button type="button" aria-label="Đính kèm tệp" onClick={() => fileRef.current?.click()} disabled={busy} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-brand hover:bg-hover">
           <Paperclip size={22} aria-hidden />
         </button>
-        <PollDialog conversationId={conversationId} />
+        {!compact && <PollDialog conversationId={conversationId} />}
         <textarea
           aria-label="Nhập tin nhắn"
-          placeholder="Nhập tin nhắn..."
+          placeholder="Aa"
           rows={1}
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -90,9 +101,9 @@ export function Composer({ conversationId, replyTo, onClearReply }: { conversati
               submit();
             }
           }}
-          className="max-h-32 min-h-11 flex-1 resize-none rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink"
+          className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] bg-hover px-4 py-2.5 text-base text-ink placeholder:text-muted focus:outline-none focus-visible:outline-2 focus-visible:outline-info"
         />
-        <button type="button" aria-label="Gửi" disabled={!canSend} onClick={submit} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent text-brand disabled:opacity-50">
+        <button type="button" aria-label="Gửi" disabled={!canSend} onClick={submit} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-brand disabled:opacity-40">
           <Send size={22} aria-hidden />
         </button>
       </div>

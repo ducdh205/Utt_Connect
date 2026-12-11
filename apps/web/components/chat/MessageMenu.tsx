@@ -92,7 +92,7 @@ export function MessageMenu({ message }: { message: MessageDto }) {
         </ul>
       )}
       {notice && (
-        <p role="status" data-testid="message-menu-notice" className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md flex-col gap-1 rounded-lg border border-line bg-surface p-3 text-ink shadow-lg">
+        <p role="status" data-testid="message-menu-notice" className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md flex-col gap-1 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3 text-ink shadow-lg">
           <span>{notice.text}</span>
           {notice.href && (
             <Link href={notice.href} className="flex min-h-11 items-center font-semibold text-brand underline">

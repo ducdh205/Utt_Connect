@@ -103,6 +103,9 @@ describe('users', () => {
       name: 'Nguyễn Văn A',
       role: 'STUDENT',
       department: { id: dept.id, name: 'Khoa Công nghệ thông tin' },
+      bio: null,
+      avatarUrl: null,
+      coverUrl: null,
     });
     const missing = await agent.get('/api/users/khong-co');
     expect(missing.status).toBe(404);

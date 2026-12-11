@@ -1,31 +1,43 @@
 'use client';
 
 import { TOPIC_LABELS, type PostDto, type ReactionDto } from '@utt/shared';
-import { Heart, MessageCircle, Trash2 } from 'lucide-react';
+import { Heart, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
+import { Avatar } from '@/components/ui/Avatar';
+import { Card } from '@/components/ui/Card';
+import { ImageGrid } from '@/components/ui/ImageGrid';
 import { ApiError, apiFetch } from '@/lib/api';
-import { formatRelative } from '@/lib/time';
+import { formatDateTime, formatRelative } from '@/lib/time';
+import { CommentSection } from './CommentSection';
+
+const LONG_CHARS = 400;
+const LONG_LINES = 6;
 
 export function PostCard({
   post,
   canDelete,
   viewerId,
-  onComments,
   onDeleted,
   onError,
 }: {
   post: PostDto;
   canDelete: boolean;
   viewerId?: string;
-  onComments: (p: PostDto) => void;
   onDeleted: (id: string) => void;
   onError: (message: string) => void;
 }) {
   const [liked, setLiked] = useState(post.reactedByMe);
   const [likes, setLikes] = useState(post.reactionCount);
+  const [comments, setComments] = useState(post.commentCount);
+  const [showComments, setShowComments] = useState(false);
+  const [focusComment, setFocusComment] = useState(false);
   const [busy, setBusy] = useState(false);
+  const isLong = post.body.length > LONG_CHARS || post.body.split('\n').length > LONG_LINES;
+  const [expanded, setExpanded] = useState(!isLong);
+  const mine = viewerId === post.author.id;
+  const big = post.images.length === 0 && post.body.length <= 85 && !post.body.includes('\n');
 
   async function toggleLike() {
     if (busy) return;
@@ -42,7 +54,6 @@ export function PostCard({
   }
 
   async function remove() {
-    if (!window.confirm('Xóa bài viết này?')) return;
     try {
       await apiFetch(`/posts/${post.id}`, { method: 'DELETE' });
       onDeleted(post.id);
@@ -51,58 +62,86 @@ export function PostCard({
     }
   }
 
+  const authorHref = post.page ? `/pages/${post.page.id}` : `/u/${post.author.id}`;
+  const authorName = post.page ? post.page.name : post.author.name;
+  const action = 'flex min-h-10 flex-1 items-center justify-center gap-2 rounded-md font-semibold hover:bg-hover';
+
   return (
-    <article data-testid="post" className="rounded-lg border border-line bg-surface p-4">
-      <header className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {post.page ? (
-              <Link href={`/pages/${post.page.id}`} data-testid="post-page" className="font-bold text-brand underline">
-                {post.page.name}
-              </Link>
-            ) : (
-              <span className="font-bold text-ink">{post.author.name}</span>
-            )}
-            <span className="rounded-full border border-info px-2 text-sm text-ink">{TOPIC_LABELS[post.topic]}</span>
+    <Card as="article" data-testid="post" className="flex flex-col">
+      <header className="flex items-start gap-2 px-4 pt-3">
+        <Link href={authorHref} aria-label={authorName} className="shrink-0">
+          <Avatar name={authorName} id={post.page?.id ?? post.author.id} src={post.page ? null : post.author.avatarUrl} size="md" />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <p className="leading-tight">
+            <Link href={authorHref} data-testid={post.page ? 'post-page' : undefined} className="font-semibold text-ink hover:underline">
+              {authorName}
+            </Link>
+            {post.page && <span className="text-sm text-muted"> · đăng bởi {post.author.name}</span>}
           </p>
-          <p className="text-sm text-muted">{formatRelative(post.createdAt)}</p>
+          <p className="flex flex-wrap items-center gap-x-1 text-sm text-muted">
+            <time dateTime={post.createdAt} title={formatDateTime(post.createdAt)}>
+              {formatRelative(post.createdAt)}
+            </time>
+            <span aria-hidden>·</span>
+            <span className="font-semibold text-info">{TOPIC_LABELS[post.topic]}</span>
+          </p>
         </div>
-        <div className="-mt-2 -mr-2 flex shrink-0">
-          {viewerId && viewerId !== post.author.id && (
-            <SafetyMenu targetType="POST" targetId={post.id} noun="bài viết" block={{ userId: post.author.id, name: post.author.name }} onBlocked={() => onDeleted(post.id)} />
-          )}
-          {canDelete && (
-          <button type="button" aria-label="Xóa bài viết" onClick={() => void remove()} className="flex h-11 w-11 shrink-0 items-center justify-center text-ink">
-            <Trash2 size={20} aria-hidden />
-          </button>
-          )}
-        </div>
+        {(!mine || canDelete) && (
+          <SafetyMenu
+            className="-mt-1 -mr-2 shrink-0"
+            targetType="POST"
+            targetId={post.id}
+            noun="bài viết"
+            report={!mine}
+            block={mine ? undefined : { userId: post.author.id, name: post.author.name }}
+            onBlocked={() => onDeleted(post.id)}
+            remove={canDelete ? { confirm: 'Xóa bài viết này? Bài sẽ biến mất khỏi bảng tin.', onConfirm: remove } : undefined}
+          />
+        )}
       </header>
-      <p className="mt-2 text-base break-words whitespace-pre-wrap text-ink">{post.body}</p>
-      {post.images.length > 0 && (
-        <div className={`mt-3 grid gap-1 overflow-hidden rounded-lg ${post.images.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
-          {post.images.map((img) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img key={img.id} src={img.url} alt="Ảnh trong bài viết" loading="lazy" className={`w-full bg-canvas object-cover ${post.images.length === 1 ? 'max-h-96' : 'aspect-square'}`} />
-          ))}
-        </div>
-      )}
-      <footer className="mt-2 flex items-center gap-2">
+      <div className="px-4 pt-2 pb-3">
+        <p className={`break-words whitespace-pre-wrap text-ink ${big ? 'text-2xl' : 'text-base'} ${expanded ? '' : 'line-clamp-5'}`}>{post.body}</p>
+        {!expanded && (
+          <button type="button" onClick={() => setExpanded(true)} className="font-semibold text-ink hover:underline">
+            Xem thêm
+          </button>
+        )}
+      </div>
+      {post.images.length > 0 && <ImageGrid images={post.images} alt="Ảnh trong bài viết" />}
+      <div className="mx-4 flex items-center justify-between py-2 text-sm text-muted">
+        <span className="flex items-center gap-1">
+          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent" aria-hidden>
+            <Heart size={11} className="fill-brand text-brand" />
+          </span>
+          <span data-testid="like-count" aria-label={`${likes} lượt thích`}>
+            {likes}
+          </span>
+        </span>
+        <button type="button" onClick={() => setShowComments((v) => !v)} className="hover:underline">
+          <span data-testid="comment-count">{comments}</span> bình luận
+        </button>
+      </div>
+      <footer className="mx-4 flex gap-1 border-t border-line py-1">
+        <button type="button" aria-pressed={liked} aria-label={liked ? 'Bỏ thích' : 'Thích'} onClick={() => void toggleLike()} className={`${action} ${liked ? 'text-brand' : 'text-muted'}`}>
+          <Heart size={20} aria-hidden className={liked ? 'fill-accent text-brand' : undefined} />
+          <span aria-hidden>Thích</span>
+        </button>
         <button
           type="button"
-          aria-pressed={liked}
-          aria-label={liked ? 'Bỏ thích' : 'Thích'}
-          onClick={() => void toggleLike()}
-          className="flex min-h-11 min-w-11 items-center gap-1 rounded-lg px-2 text-ink"
+          aria-label="Bình luận"
+          aria-expanded={showComments}
+          onClick={() => {
+            setShowComments(true);
+            setFocusComment(true);
+          }}
+          className={`${action} text-muted`}
         >
-          <Heart size={22} aria-hidden className={liked ? 'fill-accent text-brand' : 'text-brand'} />
-          <span data-testid="like-count">{likes}</span>
-        </button>
-        <button type="button" aria-label="Bình luận" onClick={() => onComments(post)} className="flex min-h-11 min-w-11 items-center gap-1 rounded-lg px-2 text-ink">
-          <MessageCircle size={22} aria-hidden className="text-brand" />
-          <span data-testid="comment-count">{post.commentCount}</span>
+          <MessageCircle size={20} aria-hidden />
+          <span aria-hidden>Bình luận</span>
         </button>
       </footer>
-    </article>
+      {showComments && <CommentSection postId={post.id} autoFocus={focusComment} onCommented={() => setComments((n) => n + 1)} />}
+    </Card>
   );
 }

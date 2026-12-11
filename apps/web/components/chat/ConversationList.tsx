@@ -1,65 +1,93 @@
 'use client';
 
-import type { ConversationDto } from '@utt/shared';
 import Link from 'next/link';
-import { Search } from 'lucide-react';
+import { Search, SquarePen } from 'lucide-react';
+import { useState } from 'react';
+import { toSearch } from '@utt/shared';
 import { ErrorNote } from '@/components/ui/ErrorNote';
+import { RowSkeleton } from '@/components/ui/Skeleton';
 import { useConversations } from '@/lib/chat';
 import { ApiError } from '@/lib/api';
-import { formatShort } from '@/lib/time';
+import { ConversationRowBody } from './ConversationRow';
 
-function preview(c: ConversationDto): string {
-  const m = c.lastMessage;
-  if (!m) return 'Chưa có tin nhắn';
-  const text = m.body || (m.attachments.length ? '[Tệp đính kèm]' : '');
-  return c.type === 'DIRECT' ? text : `${m.sender.name}: ${text}`;
-}
+type Filter = 'all' | 'unread' | 'groups';
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: 'all', label: 'Tất cả' },
+  { value: 'unread', label: 'Chưa đọc' },
+  { value: 'groups', label: 'Nhóm lớp' },
+];
 
 export function ConversationList({ activeId }: { activeId?: string }) {
   const { data, error, isLoading } = useConversations();
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
+  const needle = toSearch(q);
+  const items = (data ?? []).filter(
+    (c) =>
+      (filter === 'all' || (filter === 'unread' ? c.unreadCount > 0 : c.type !== 'DIRECT')) && (!needle || toSearch(c.title).includes(needle)),
+  );
   return (
-    <section aria-label="Danh sách hội thoại" className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold text-brand">Tin nhắn</h1>
-        <Link href="/people" className="flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-brand">
-          <Search size={20} aria-hidden />
-          Tìm người
-        </Link>
-      </div>
-      {error && <ErrorNote>{error instanceof ApiError ? error.message : 'Không tải được danh sách hội thoại.'}</ErrorNote>}
-      {isLoading && <p className="text-muted">Đang tải...</p>}
-      {data?.length === 0 && <p className="text-muted">Bạn chưa có hội thoại nào. Hãy tìm một người để nhắn tin.</p>}
-      <ul className="flex flex-col gap-2">
-        {data?.map((c) => (
-          <li key={c.id}>
-            <Link
-              href={`/chat/${c.id}`}
-              data-testid="conversation-item"
-              aria-current={c.id === activeId ? 'page' : undefined}
-              className={`flex min-h-16 items-center gap-3 rounded-lg border bg-surface p-3 ${
-                c.id === activeId ? 'border-brand' : 'border-line'
-              }`}
+    <section aria-label="Danh sách hội thoại" className="flex min-h-0 flex-1 flex-col">
+      <div className="flex flex-col gap-3 px-4 pt-4 pb-2">
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-2xl font-bold text-ink">Đoạn chat</h1>
+          <Link href="/people" aria-label="Tìm người để nhắn tin" title="Tìm người để nhắn tin" className="flex h-10 w-10 items-center justify-center rounded-full bg-hover text-ink">
+            <SquarePen size={20} aria-hidden />
+          </Link>
+        </div>
+        <label className="flex min-h-10 items-center gap-2 rounded-full bg-hover px-3">
+          <Search size={18} aria-hidden className="text-muted" />
+          <input
+            type="search"
+            aria-label="Tìm trong đoạn chat"
+            placeholder="Tìm trong đoạn chat"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            className="min-h-10 min-w-0 flex-1 bg-transparent text-ink focus:outline-none"
+          />
+        </label>
+        <div role="group" aria-label="Lọc hội thoại" className="flex gap-2">
+          {FILTERS.map((f) => (
+            <button
+              key={f.value}
+              type="button"
+              aria-pressed={filter === f.value}
+              onClick={() => setFilter(f.value)}
+              className={`min-h-9 rounded-full px-3 font-semibold ${filter === f.value ? 'bg-brand-soft text-brand' : 'text-ink hover:bg-hover'}`}
             >
-              <span className="min-w-0 flex-1">
-                <span className="flex items-baseline justify-between gap-2">
-                  <span className="truncate font-bold text-brand">{c.title}</span>
-                  {c.lastMessage && <span className="shrink-0 text-sm text-muted">{formatShort(c.lastMessage.createdAt)}</span>}
-                </span>
-                <span className="block truncate text-muted">{preview(c)}</span>
-              </span>
-              {c.unreadCount > 0 && (
-                <span
-                  data-testid="unread-badge"
-                  aria-label={`${c.unreadCount} tin chưa đọc`}
-                  className="flex h-6 min-w-6 items-center justify-center rounded-full bg-accent px-2 text-sm font-bold text-brand"
-                >
-                  {c.unreadCount > 99 ? '99+' : c.unreadCount}
-                </span>
-              )}
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+        {error && <ErrorNote>{error instanceof ApiError ? error.message : 'Không tải được danh sách hội thoại.'}</ErrorNote>}
+        {isLoading && <RowSkeleton />}
+        {data?.length === 0 && (
+          <p className="p-2 text-muted">
+            Bạn chưa có hội thoại nào.{' '}
+            <Link href="/people" className="text-info underline">
+              Tìm người để nhắn tin
             </Link>
-          </li>
-        ))}
-      </ul>
+            .
+          </p>
+        )}
+        {data && data.length > 0 && items.length === 0 && <p className="p-2 text-muted">Không có hội thoại phù hợp.</p>}
+        <ul className="flex flex-col">
+          {items.map((c) => (
+            <li key={c.id}>
+              <Link
+                href={`/chat/${c.id}`}
+                data-testid="conversation-item"
+                aria-current={c.id === activeId ? 'page' : undefined}
+                className={`flex min-h-16 items-center gap-3 rounded-lg p-2 ${c.id === activeId ? 'bg-brand-soft' : 'hover:bg-hover'}`}
+              >
+                <ConversationRowBody c={c} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }

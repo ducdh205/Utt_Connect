@@ -66,7 +66,7 @@ describe('chat: hội thoại, gửi tin, thành viên', () => {
         pinnedAt: null,
         attachments: [],
       });
-      expect(r1.body.sender).toEqual({ id: sv1.id, name: 'Sinh Viên Một' });
+      expect(r1.body.sender).toEqual({ id: sv1.id, name: 'Sinh Viên Một', avatarUrl: null });
     } finally {
       events.off(CHAT_EVENTS.messageCreated, on);
     }
@@ -170,8 +170,8 @@ describe('chat: hội thoại, gửi tin, thành viên', () => {
     const [b, c] = await Promise.all([chat.openDirect(sv2.id, sv1.id, {}), chat.openDirect(sv1.id, sv2.id, {})]);
     expect(b.id).toBe(a.id);
     expect(c.id).toBe(a.id);
-    expect(a.peer).toEqual({ id: sv2.id, name: 'Sinh Viên Hai' });
-    expect(b.peer).toEqual({ id: sv1.id, name: 'Sinh Viên Một' });
+    expect(a.peer).toEqual({ id: sv2.id, name: 'Sinh Viên Hai', avatarUrl: null });
+    expect(b.peer).toEqual({ id: sv1.id, name: 'Sinh Viên Một', avatarUrl: null });
     expect(await ctx.prisma.conversation.count({ where: { type: 'DIRECT' } })).toBe(1);
     await expect(chat.openDirect(sv1.id, sv1.id, {})).rejects.toMatchObject({ status: 422 });
     await expect(chat.openDirect(sv1.id, pending.id, {})).rejects.toMatchObject({ status: 404 });
