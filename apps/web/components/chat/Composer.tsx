@@ -70,13 +70,9 @@ export function Composer({ conversationId, replyTo, onClearReply }: { conversati
         </ul>
       )}
       {error && <ErrorNote>{error}</ErrorNote>}
-      <form
-        className="flex items-end gap-1"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
+      {/* Không bọc bằng <form>: PollDialog có <form> riêng, form lồng form làm lệch hydrate (React #418) và nút
+          "Đăng bình chọn" không chạy. Gửi bằng nút Gửi, hoặc Enter ở màn rộng. */}
+      <div className="flex items-end gap-1">
         <input ref={fileRef} type="file" hidden onChange={pick} data-testid="file-input" />
         <button type="button" aria-label="Đính kèm tệp" onClick={() => fileRef.current?.click()} disabled={busy} className="flex h-11 w-11 shrink-0 items-center justify-center text-brand">
           <Paperclip size={22} aria-hidden />
@@ -96,10 +92,10 @@ export function Composer({ conversationId, replyTo, onClearReply }: { conversati
           }}
           className="max-h-32 min-h-11 flex-1 resize-none rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink"
         />
-        <button type="submit" aria-label="Gửi" disabled={!canSend} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent text-brand disabled:opacity-50">
+        <button type="button" aria-label="Gửi" disabled={!canSend} onClick={submit} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent text-brand disabled:opacity-50">
           <Send size={22} aria-hidden />
         </button>
-      </form>
+      </div>
     </div>
   );
 }
