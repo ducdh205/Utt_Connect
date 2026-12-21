@@ -19,7 +19,7 @@ export function ListingCard({ listing: l }: { listing: ListingDto }) {
               Không ảnh
             </span>
           )}
-          {l.status === 'SOLD' && <span className="absolute top-2 left-2 rounded bg-ink/80 px-2 text-sm font-bold text-surface">Đã bán</span>}
+          {l.status === 'SOLD' && <span className="absolute top-2 left-2 rounded bg-black/80 px-2 text-sm font-bold text-white">Đã bán</span>}
         </span>
         <span className="text-lg font-bold text-ink">{formatVnd(l.price)}</span>
         <span className="line-clamp-2 break-words text-ink">{l.title}</span>

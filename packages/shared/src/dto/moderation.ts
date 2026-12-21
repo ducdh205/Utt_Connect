@@ -17,10 +17,34 @@ export const REPORT_REASON_MAX = 500;
 export type ReportStatus = 'OPEN' | 'RESOLVED' | 'DISMISSED';
 
 export interface ReportTargetPreview {
-  /** Đoạn trích nội dung bị báo cáo (nhãn tiếng Việt nếu nội dung đã bị ẩn hoặc gỡ). */
+  /** Đoạn trích nội dung bị báo cáo; vẫn giữ nguyên văn khi đã bị ẩn để người điều hành xem lại làm bằng chứng. */
   summary: string;
   authorId: string | null;
   authorName: string | null;
+  /** Nội dung đang bị ẩn hoặc gỡ. */
+  hidden?: boolean;
+}
+
+/** Hạn chế còn hiệu lực của một người dùng. */
+export interface RestrictionDto {
+  id: string;
+  userId: string;
+  userName: string;
+  feature: RestrictionFeature;
+  until: string;
+  createdAt: string;
+}
+
+/** Người dùng trong trang quản trị: đủ thông tin để nhận diện và xử lý (email, trạng thái). */
+export interface AdminUserDto {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  status: string;
+  studentCode: string | null;
+  department: string | null;
+  createdAt: string;
 }
 
 export interface ReportDto {
@@ -84,4 +108,7 @@ export interface MessageUpdatedPayload {
   hidden?: true;
   pinnedAt?: string | null;
   pollId?: string;
+  /** Người gửi sửa tin: nội dung mới. */
+  body?: string;
+  editedAt?: string;
 }

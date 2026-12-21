@@ -73,7 +73,7 @@ export function GroupsTab({ sectionId, canManage, names }: { sectionId: string; 
                 </p>
               ))}
               {proposal.length > 0 && (
-                <button type="button" disabled={busy} onClick={() => void save()} className="min-h-11 rounded-lg bg-accent px-4 font-bold text-brand disabled:opacity-50">
+                <button type="button" disabled={busy} onClick={() => void save()} className="min-h-11 rounded-lg bg-accent px-4 font-bold text-on-accent disabled:opacity-50">
                   Lưu các nhóm
                 </button>
               )}

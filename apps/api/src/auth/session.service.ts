@@ -47,7 +47,8 @@ export class SessionService {
     const userId = await this.redis.client.get(sessKey(sid));
     if (!userId) return null;
     const user = await this.users.findById(userId);
-    if (!user) {
+    // Tài khoản bị xóa hoặc bị khóa: hủy phiên ngay ở lần dùng kế tiếp (khóa cũng hủy mọi phiên, đây là lớp chặn thứ hai).
+    if (!user || user.status === 'LOCKED') {
       await this.destroy(sid);
       return null;
     }

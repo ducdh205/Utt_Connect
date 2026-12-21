@@ -1,7 +1,7 @@
 'use client';
 
-import { TOPIC_LABELS, type PostDto, type ReactionDto } from '@utt/shared';
-import { Heart, MessageCircle } from 'lucide-react';
+import { TOPIC_LABELS, type PostDto, type ReactionDto, type ReactionKind } from '@utt/shared';
+import { MessageCircle, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
@@ -11,27 +11,38 @@ import { ImageGrid } from '@/components/ui/ImageGrid';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { formatDateTime, formatRelative } from '@/lib/time';
 import { CommentSection } from './CommentSection';
+import { PostEditDialog } from './PostEditDialog';
+import { ReactionButton, ReactionSummary } from './ReactionButton';
 
 const LONG_CHARS = 400;
 const LONG_LINES = 6;
 
 export function PostCard({
-  post,
+  post: initial,
   canDelete,
   viewerId,
+  initialComments,
   onDeleted,
   onError,
 }: {
+  /** Mở sẵn khung bình luận (bài mở từ thông báo). */
+  initialComments?: boolean;
   post: PostDto;
   canDelete: boolean;
   viewerId?: string;
   onDeleted: (id: string) => void;
   onError: (message: string) => void;
 }) {
-  const [liked, setLiked] = useState(post.reactedByMe);
-  const [likes, setLikes] = useState(post.reactionCount);
+  const [post, setPost] = useState(initial);
+  const [editing, setEditing] = useState(false);
+  const [reaction, setReaction] = useState<Pick<ReactionDto, 'reactionCount' | 'myReaction' | 'topReactions'>>({
+    reactionCount: post.reactionCount,
+    myReaction: post.myReaction,
+    topReactions: post.topReactions,
+  });
+  const likes = reaction.reactionCount;
   const [comments, setComments] = useState(post.commentCount);
-  const [showComments, setShowComments] = useState(false);
+  const [showComments, setShowComments] = useState(!!initialComments);
   const [focusComment, setFocusComment] = useState(false);
   const [busy, setBusy] = useState(false);
   const isLong = post.body.length > LONG_CHARS || post.body.split('\n').length > LONG_LINES;
@@ -39,13 +50,13 @@ export function PostCard({
   const mine = viewerId === post.author.id;
   const big = post.images.length === 0 && post.body.length <= 85 && !post.body.includes('\n');
 
-  async function toggleLike() {
+  /** kind = null: bỏ cảm xúc. */
+  async function react(kind: ReactionKind | null) {
     if (busy) return;
     setBusy(true);
     try {
-      const r = await apiFetch<ReactionDto>(`/posts/${post.id}/react`, { method: liked ? 'DELETE' : 'POST' });
-      setLiked(r.reactedByMe);
-      setLikes(r.reactionCount);
+      const r = await apiFetch<ReactionDto>(`/posts/${post.id}/react`, kind ? { method: 'POST', body: JSON.stringify({ kind }) } : { method: 'DELETE' });
+      setReaction(r);
     } catch (e) {
       onError(errorMessage(e, 'Không thả được cảm xúc.'));
     } finally {
@@ -85,20 +96,25 @@ export function PostCard({
             </time>
             <span aria-hidden>·</span>
             <span className="font-semibold text-info">{TOPIC_LABELS[post.topic]}</span>
+            {post.editedAt && (
+              <>
+                <span aria-hidden>·</span>
+                <span title={`Sửa lúc ${formatDateTime(post.editedAt)}`}>Đã chỉnh sửa</span>
+              </>
+            )}
           </p>
         </div>
-        {(!mine || canDelete) && (
-          <SafetyMenu
-            className="-mt-1 -mr-2 shrink-0"
-            targetType="POST"
-            targetId={post.id}
-            noun="bài viết"
-            report={!mine}
-            block={mine ? undefined : { userId: post.author.id, name: post.author.name }}
-            onBlocked={() => onDeleted(post.id)}
-            remove={canDelete ? { confirm: 'Xóa bài viết này? Bài sẽ biến mất khỏi bảng tin.', onConfirm: remove } : undefined}
-          />
-        )}
+        <SafetyMenu
+          className="-mt-1 -mr-2 shrink-0"
+          targetType="POST"
+          targetId={post.id}
+          noun="bài viết"
+          actions={mine ? [{ label: 'Sửa bài viết', icon: <Pencil size={18} aria-hidden />, onSelect: () => setEditing(true) }] : []}
+          report={!mine}
+          block={mine ? undefined : { userId: post.author.id, name: post.author.name }}
+          onBlocked={() => onDeleted(post.id)}
+          remove={canDelete ? { confirm: 'Xóa bài viết này? Bài sẽ biến mất khỏi bảng tin.', onConfirm: remove } : undefined}
+        />
       </header>
       <div className="px-4 pt-2 pb-3">
         <p className={`break-words whitespace-pre-wrap text-ink ${big ? 'text-2xl' : 'text-base'} ${expanded ? '' : 'line-clamp-5'}`}>{post.body}</p>
@@ -111,10 +127,8 @@ export function PostCard({
       {post.images.length > 0 && <ImageGrid images={post.images} alt="Ảnh trong bài viết" />}
       <div className="mx-4 flex items-center justify-between py-2 text-sm text-muted">
         <span className="flex items-center gap-1">
-          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent" aria-hidden>
-            <Heart size={11} className="fill-brand text-brand" />
-          </span>
-          <span data-testid="like-count" aria-label={`${likes} lượt thích`}>
+          {likes > 0 && <ReactionSummary top={reaction.topReactions} />}
+          <span data-testid="like-count" aria-label={`${likes} lượt bày tỏ cảm xúc`} className={likes === 0 ? 'sr-only' : undefined}>
             {likes}
           </span>
         </span>
@@ -123,10 +137,7 @@ export function PostCard({
         </button>
       </div>
       <footer className="mx-4 flex gap-1 border-t border-line py-1">
-        <button type="button" aria-pressed={liked} aria-label={liked ? 'Bỏ thích' : 'Thích'} onClick={() => void toggleLike()} className={`${action} ${liked ? 'text-brand' : 'text-muted'}`}>
-          <Heart size={20} aria-hidden className={liked ? 'fill-accent text-brand' : undefined} />
-          <span aria-hidden>Thích</span>
-        </button>
+        <ReactionButton mine={reaction.myReaction} disabled={busy} className={action} onPick={(k) => void react(k)} onClear={() => void react(null)} />
         <button
           type="button"
           aria-label="Bình luận"
@@ -141,6 +152,7 @@ export function PostCard({
           <span aria-hidden>Bình luận</span>
         </button>
       </footer>
+      {editing && <PostEditDialog open post={post} onClose={() => setEditing(false)} onSaved={(p) => setPost((old) => ({ ...old, body: p.body, topic: p.topic, editedAt: p.editedAt }))} />}
       {showComments && <CommentSection postId={post.id} autoFocus={focusComment} onCommented={() => setComments((n) => n + 1)} />}
     </Card>
   );

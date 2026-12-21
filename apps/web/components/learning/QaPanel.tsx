@@ -56,7 +56,7 @@ export function QaPanel({ courseId, openQuestionId }: { courseId: string; openQu
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-brand">Hỏi đáp</h2>
-        <button type="button" data-testid="ask-open" onClick={() => setAsking(true)} className="flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-brand">
+        <button type="button" data-testid="ask-open" onClick={() => setAsking(true)} className="flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-on-accent">
           <MessageSquarePlus size={20} aria-hidden />
           Đặt câu hỏi
         </button>
@@ -225,7 +225,7 @@ function QuestionDetail({ id, onChanged }: { id: string; onChanged: () => void }
               <span className="font-semibold">Câu trả lời của bạn</span>
               <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={ANSWER_BODY_MAX} rows={3} className="rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink" />
             </label>
-            <button type="submit" disabled={busy || !body.trim()} className="min-h-11 rounded-lg bg-accent px-4 font-bold text-brand disabled:opacity-50">
+            <button type="submit" disabled={busy || !body.trim()} className="min-h-11 rounded-lg bg-accent px-4 font-bold text-on-accent disabled:opacity-50">
               Gửi trả lời
             </button>
           </form>
@@ -262,7 +262,7 @@ function AskDialog({ open, courseId, onClose, onAsked }: { open: boolean; course
   }
 
   return (
-    <dialog ref={ref} aria-label="Đặt câu hỏi" onClose={onClose} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface p-4 text-ink backdrop:bg-ink/50">
+    <dialog ref={ref} aria-label="Đặt câu hỏi" onClose={onClose} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface p-4 text-ink backdrop:bg-black/50">
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
         <h2 className="text-lg font-bold text-brand">Đặt câu hỏi</h2>
         <label className="flex flex-col gap-1">
@@ -278,7 +278,7 @@ function AskDialog({ open, courseId, onClose, onAsked }: { open: boolean; course
           <button type="button" onClick={onClose} className="min-h-11 flex-1 rounded-lg border border-brand bg-surface px-4 font-bold text-brand">
             Hủy
           </button>
-          <button type="submit" disabled={busy || !title.trim() || !body.trim()} className="min-h-11 flex-1 rounded-lg bg-accent px-4 font-bold text-brand disabled:opacity-50">
+          <button type="submit" disabled={busy || !title.trim() || !body.trim()} className="min-h-11 flex-1 rounded-lg bg-accent px-4 font-bold text-on-accent disabled:opacity-50">
             Đăng câu hỏi
           </button>
         </div>

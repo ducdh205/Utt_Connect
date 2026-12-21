@@ -59,6 +59,7 @@ export class DeadlinesService {
     }
     const data = parseInput(createSchema, input ?? {});
     if (brief.status === 'ARCHIVED') throw new AppError(409, 'CONFLICT', 'Lớp đã lưu trữ, không tạo được hạn nộp.');
+    if (data.dueAt.getTime() <= this.clock.now().getTime()) throw new AppError(422, 'VALIDATION', 'Thời điểm này đã qua. Hãy chọn hạn nộp trong tương lai.');
     const row = await this.prisma.deadline.create({ data: { sectionId, ...data }, include: INCLUDE });
     return toDto(row);
   }

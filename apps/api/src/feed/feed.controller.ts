@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import type { SessionUser } from '../auth/session.service';
 import { parseLimit } from '../chat/chat.controller';
 import { CurrentUser } from '../common/decorators/current-user';
@@ -50,6 +50,21 @@ export class FeedController {
     });
   }
 
+  @Get('search/posts')
+  searchPosts(@CurrentUser() user: SessionUser, @Query('q') q?: string, @Query('cursor') cursor?: string, @Query('limit') limit?: string) {
+    return this.feed.searchPosts(user.id, typeof q === 'string' ? q : '', { cursor: cursor || undefined, limit: parseLimit(limit) });
+  }
+
+  @Get('posts/:id')
+  get(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string) {
+    return this.feed.getPost(user.id, id);
+  }
+
+  @Patch('posts/:id')
+  update(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string, @Body() body: Record<string, unknown> | undefined) {
+    return this.feed.updatePost(user.id, id, { body: body?.body, topic: body?.topic });
+  }
+
   @Delete('posts/:id')
   @HttpCode(200)
   async remove(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string) {
@@ -59,8 +74,8 @@ export class FeedController {
 
   @Post('posts/:id/react')
   @HttpCode(200)
-  react(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string) {
-    return this.feed.react(user.id, id);
+  react(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string, @Body() body: { kind?: unknown } | undefined) {
+    return this.feed.react(user.id, id, body?.kind);
   }
 
   @Delete('posts/:id/react')

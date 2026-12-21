@@ -39,6 +39,7 @@ export class AuthController {
   }
 
   private async startSession(res: Response, user: User) {
+    if (user.status === 'LOCKED') throw new AppError(403, 'FORBIDDEN', 'Tài khoản của bạn đã bị khóa. Hãy liên hệ quản trị viên của trường.');
     const sid = await this.sessions.create(user.id);
     res.cookie(SESSION_COOKIE, sid, this.cookieOptions(SESSION_TTL_SECONDS));
   }

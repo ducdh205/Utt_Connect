@@ -50,22 +50,22 @@ function ImageViewer({ images, start, alt, onClose }: { images: { id: string; ur
         if (e.key === 'ArrowLeft') go(-1);
         if (e.key === 'ArrowRight') go(1);
       }}
-      className="m-0 h-dvh max-h-none w-screen max-w-none bg-ink/95 p-0 backdrop:bg-ink/90"
+      className="m-0 h-dvh max-h-none w-screen max-w-none bg-black/95 p-0 backdrop:bg-black/90"
     >
       <div className="relative flex h-full w-full items-center justify-center">
         <img src={images[i].url} alt={alt} className="max-h-full max-w-full object-contain" />
-        <button type="button" aria-label="Đóng" onClick={() => ref.current?.close()} className="absolute top-3 right-3 flex h-11 w-11 items-center justify-center rounded-full bg-surface/20 text-surface">
+        <button type="button" aria-label="Đóng" onClick={() => ref.current?.close()} className="absolute top-3 right-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/20 text-white">
           <X size={24} aria-hidden />
         </button>
         {n > 1 && (
           <>
-            <button type="button" aria-label="Ảnh trước" onClick={() => go(-1)} className="absolute left-3 flex h-12 w-12 items-center justify-center rounded-full bg-surface/20 text-surface">
+            <button type="button" aria-label="Ảnh trước" onClick={() => go(-1)} className="absolute left-3 flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-white">
               <ChevronLeft size={28} aria-hidden />
             </button>
-            <button type="button" aria-label="Ảnh sau" onClick={() => go(1)} className="absolute right-3 flex h-12 w-12 items-center justify-center rounded-full bg-surface/20 text-surface">
+            <button type="button" aria-label="Ảnh sau" onClick={() => go(1)} className="absolute right-3 flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-white">
               <ChevronRight size={28} aria-hidden />
             </button>
-            <p className="absolute bottom-4 rounded-full bg-surface/20 px-3 text-surface">
+            <p className="absolute bottom-4 rounded-full bg-white/20 px-3 text-white">
               {i + 1}/{n}
             </p>
           </>

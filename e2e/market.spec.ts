@@ -12,7 +12,7 @@ test('đăng tin trong dialog, xem chi tiết với giá VND, người mua nhắ
   await dlg.getByLabel('Tiêu đề').fill(title);
   await dlg.getByLabel('Giá (đồng)').fill('-5');
   await dlg.getByRole('button', { name: 'Đăng tin', exact: true }).click();
-  await expect(dlg.getByRole('alert')).toContainText('Giá phải là số nguyên');
+  await expect(dlg.getByRole('alert')).toContainText('Chưa hiểu giá bạn nhập');
   await dlg.getByLabel('Giá (đồng)').fill('50000');
   await dlg.getByTestId('listing-photos').setInputFiles({ name: 'anh.png', mimeType: 'image/png', buffer: PNG });
   await expect(dlg.getByRole('img', { name: 'anh.png' })).toBeVisible();

@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import type { NotificationDto } from '@utt/shared';
-import { Bell } from 'lucide-react';
+import { Bell, CalendarClock, CheckCircle2, GraduationCap, Heart, HelpCircle, MessageCircle, ShieldAlert, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { RowSkeleton } from '@/components/ui/Skeleton';
@@ -10,6 +10,23 @@ import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { notificationsKey, useNotifications } from '@/lib/notifications';
 import { formatRelative } from '@/lib/time';
+
+/** Biểu tượng theo loại thông báo, để lướt là biết ai làm gì (như Facebook). */
+function iconFor(type: string): LucideIcon {
+  if (type === 'post.reacted') return Heart;
+  if (type === 'post.commented') return MessageCircle;
+  if (type === 'question.answered') return HelpCircle;
+  if (type === 'answer.accepted') return CheckCircle2;
+  if (type === 'deadline.due') return CalendarClock;
+  if (type.startsWith('user.')) return ShieldAlert;
+  if (type.startsWith('section.') || type.startsWith('course.')) return GraduationCap;
+  return Bell;
+}
+
+function TypeIcon({ type }: { type: string }) {
+  const Icon = iconFor(type);
+  return <Icon size={22} />;
+}
 
 /** Danh sách thông báo có bộ lọc Tất cả / Chưa đọc; dùng ở trang /notifications và bảng thả xuống trên thanh trên. */
 export function NotificationList({ onOpen, limit }: { onOpen?: () => void; limit?: number }) {
@@ -59,8 +76,8 @@ export function NotificationList({ onOpen, limit }: { onOpen?: () => void; limit
               onClick={() => void open(n)}
               className={`flex min-h-11 w-full items-start gap-3 rounded-lg p-2 text-left hover:bg-hover ${n.readAt ? '' : 'bg-brand-soft/60'}`}
             >
-              <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand text-surface">
-                <Bell size={22} />
+              <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand">
+                <TypeIcon type={n.type} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className={`block ${n.readAt ? 'text-ink' : 'font-bold text-brand'}`}>{n.payload.title}</span>

@@ -25,6 +25,7 @@ enum Policy {
 enum UserStatus {
   PENDING
   ACTIVE
+  LOCKED
 }
 
 enum SectionStatus {
@@ -351,6 +352,12 @@ model Message {
   replyToId      String?
   pinnedAt       DateTime?
   hiddenAt       DateTime?
+  /** Người gửi thu hồi (khác hiddenAt của kiểm duyệt; tin thu hồi cũng có hiddenAt để mọi truy vấn bỏ qua). */
+  recalledAt     DateTime?
+  /** Lần người gửi sửa nội dung gần nhất. */
+  editedAt       DateTime?
+  /** Tin được chuyển tiếp từ hội thoại khác. */
+  forwarded      Boolean   @default(false)
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender       User         @relation(fields: [senderId], references: [id])
@@ -503,6 +510,7 @@ model Post {
   topic        String
   body         String
   hiddenAt     DateTime?
+  editedAt     DateTime?
 
   author     User        @relation(fields: [authorId], references: [id])
   page       Page?       @relation(fields: [pageId], references: [id])
@@ -533,6 +541,8 @@ model Reaction {
   createdAt DateTime @default(now())
   postId    String
   userId    String
+  /// LIKE, LOVE, HAHA, WOW, SAD, ANGRY (REACTION_KINDS ở @utt/shared).
+  kind      String   @default("LIKE")
 
   post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id])
@@ -681,6 +691,7 @@ model Listing {
   price     Int
   courseId  String?
   category  String
+  description String      @default("")
   status    ListingStatus @default(OPEN)
   buyerId   String?
   hiddenAt  DateTime?

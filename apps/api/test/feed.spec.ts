@@ -118,13 +118,13 @@ describe('feed: bảng tin', () => {
     const r2 = await a2.post(`/api/posts/${post.id}/react`);
     expect(r1.status).toBe(200);
     expect(r2.status).toBe(200);
-    expect(r2.body).toEqual({ reactionCount: 1, reactedByMe: true });
+    expect(r2.body).toEqual({ reactionCount: 1, reactedByMe: true, myReaction: 'LIKE', topReactions: ['LIKE'] });
     const mine = (await feed.listFeed(sv2.id, {})).items[0];
     expect(mine.reactionCount).toBe(1);
     expect(mine.reactedByMe).toBe(true);
     expect((await feed.listFeed(sv1.id, {})).items[0].reactedByMe).toBe(false);
     const un = await a2.delete(`/api/posts/${post.id}/react`);
-    expect(un.body).toEqual({ reactionCount: 0, reactedByMe: false });
+    expect(un.body).toEqual({ reactionCount: 0, reactedByMe: false, myReaction: null, topReactions: [] });
     expect((await a2.delete(`/api/posts/${post.id}/react`)).status).toBe(200);
     expect((await a2.post(`/api/posts/${NIL}/react`)).status).toBe(404);
   });

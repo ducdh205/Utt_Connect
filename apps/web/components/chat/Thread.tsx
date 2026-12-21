@@ -128,11 +128,11 @@ export function Thread({
       className={
         dock
           ? 'flex h-full flex-col overflow-hidden bg-surface'
-          : 'fixed inset-x-0 top-0 bottom-[calc(3.5rem+1px+env(safe-area-inset-bottom))] z-10 flex overflow-hidden bg-surface lg:relative lg:inset-auto lg:z-auto lg:h-full'
+          : 'fixed inset-x-0 top-0 bottom-0 z-10 pb-[env(safe-area-inset-bottom)] flex overflow-hidden bg-surface lg:relative lg:inset-auto lg:z-auto lg:h-full'
       }
       aria-label={dock ? `Chat với ${conv?.title ?? 'hội thoại'}` : 'Khung tin nhắn'}
     >
-      <div className="relative flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <header className={`relative flex shrink-0 items-center gap-1 border-b border-line bg-surface px-2 text-ink ${dock ? 'min-h-12' : 'min-h-16'}`}>
           {!dock && (
             <Link href="/chat" aria-label="Quay lại danh sách" className={`${iconBtn} lg:hidden`}>
@@ -169,7 +169,7 @@ export function Thread({
             </>
           ) : (
             <button type="button" aria-label="Thông tin hội thoại" aria-expanded={info} onClick={() => setInfo((v) => !v)} className={iconBtn}>
-              <Info size={22} aria-hidden className={info ? 'fill-brand text-surface' : undefined} />
+              <Info size={22} aria-hidden className={info ? 'fill-brand text-on-brand' : undefined} />
             </button>
           )}
         </header>
@@ -227,7 +227,7 @@ export function Thread({
               ))}
               {pending.map((e) => (
                 <div key={e.clientId} data-testid="pending-message" className="mt-1 flex flex-col items-end">
-                  <div className="max-w-[85%] rounded-[18px] bg-brand px-3 py-2 break-words whitespace-pre-wrap text-surface opacity-70">
+                  <div className="max-w-[85%] rounded-[18px] bg-brand px-3 py-2 break-words whitespace-pre-wrap text-on-brand opacity-70">
                     {e.body}
                     {e.attachmentIds.length > 0 && <p className="text-sm">[{e.attachmentIds.length} tệp đính kèm]</p>}
                   </div>

@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { ClassesService } from '../classes/classes.service';
 import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
+import { assertClean } from '../common/text';
 import { PrismaService } from '../common/prisma.service';
 import { parseInput } from '../common/validation';
 import { SafetyService } from '../moderation/safety.service';
@@ -39,6 +40,7 @@ export class PollsService {
   /** Thành viên hội thoại tạo được (cùng quy tắc gửi tin: kênh ANNOUNCEMENT chỉ giảng viên, lớp ARCHIVED chỉ đọc). */
   async createPoll(conversationId: string, actorId: string, input: CreatePollInput): Promise<PollDto> {
     const { question, options } = parseInput(createSchema, input ?? {});
+    assertClean(question, ...options);
     await this.chat.assertCanPost(actorId, conversationId);
     await this.safety.assertNotRestricted(actorId, 'CHAT');
 

@@ -4,7 +4,7 @@ import JSZip from 'jszip';
 import type { Queue } from 'bullmq';
 import { AiService, NOT_FOUND_ANSWER } from '../src/ai/ai.service';
 import { AI_INGEST_QUEUE } from '../src/ai/ai.module';
-import { buildPrompt } from '../src/ai/ai-provider';
+import { AI_PROVIDER, buildPrompt } from '../src/ai/ai-provider';
 import { chunk } from '../src/ai/chunker';
 import { FakeAiProvider } from '../src/ai/fake-ai.provider';
 import { IngestProcessor } from '../src/ai/ingest.processor';
@@ -111,9 +111,39 @@ describe('ai: trợ lý theo môn', () => {
       expect(Math.hypot(...a)).toBeCloseTo(1, 6);
     });
     it('answer nối các đoạn trích kèm tiêu đề', async () => {
-      const out = await new FakeAiProvider().answer('hỏi gì', [{ title: 'Giáo trình', text: 'Nội dung A' }]);
-      expect(out).toContain('Giáo trình');
-      expect(out).toContain('Nội dung A');
+      const out = await new FakeAiProvider().answer('nội dung A là gì', [{ title: 'Giáo trình', text: 'Nội dung A' }]);
+      expect(out.text).toContain('Giáo trình');
+      expect(out.text).toContain('Nội dung A');
+      expect(out.used).toEqual([0]);
+    });
+    it('answer bỏ đoạn không chung cụm từ nào với câu hỏi', async () => {
+      const out = await new FakeAiProvider().answer('Độ phức tạp của sắp xếp nổi bọt?', [
+        { title: 'Điện', text: OTHER },
+        { title: 'Giải thuật', text: TOPIC },
+      ]);
+      expect(out.used).toEqual([1]);
+      expect(out.text).toContain('noi bot');
+      expect(out.text).not.toContain('Mach dien');
+    });
+    it('câu hỏi ngoài phạm vi tài liệu → không dùng đoạn nào', async () => {
+      const out = await new FakeAiProvider().answer('Thời tiết Hà Nội hôm nay thế nào? Và cho mình công thức tính đạo hàm của sin x', [
+        { title: 'Giải thuật', text: TOPIC },
+        { title: 'Đề cương', text: 'Cong thuc tinh diem hoc phan: diem qua trinh 40%, diem thi cuoi ky 60%' },
+      ]);
+      expect(out.used).toEqual([]);
+    });
+    it('đoạn trùng nội dung (bản sao tài liệu) chỉ dùng một lần', async () => {
+      const out = await new FakeAiProvider().answer('sắp xếp nổi bọt', [
+        { title: 'Gốc', text: TOPIC },
+        { title: 'Bản sao', text: `  ${TOPIC.toUpperCase()} ` },
+      ]);
+      expect(out.used).toEqual([0]);
+    });
+    it('không lặp tiêu đề ở đầu đoạn, không cắt giữa từ', async () => {
+      const words = Array.from({ length: 120 }, (_, i) => `tu${i} sap xep noi bot`).join(' ');
+      const out = await new FakeAiProvider().answer('sắp xếp nổi bọt', [{ title: 'Chương 2', text: `Chương 2 ${words}` }]);
+      expect(out.text.match(/Chương 2/g)).toHaveLength(1);
+      expect(out.text).toMatch(/ (tu\d+|sap|xep|noi|bot)…$/);
     });
   });
 
@@ -286,6 +316,31 @@ describe('ai: trợ lý theo môn', () => {
       const out = await ai.ask(sv1.id, courseId, TOPIC);
       expect(out.answer).toContain('sap xep noi bot');
       expect(out.sources).toEqual([{ documentId: d.id, title: 'Giáo trình', page: 2 }]);
+    });
+    it('nguồn chỉ gồm tài liệu có đoạn được dùng trong câu trả lời', async () => {
+      const { sv1, section, courseId } = await setup();
+      const a = await pdfDoc(sv1.id, courseId, section.id, 'COURSE', 'Dùng', [TOPIC]);
+      const b = await pdfDoc(sv1.id, courseId, section.id, 'COURSE', 'Không dùng', [TOPIC]);
+      await ingest.indexPages(a.id, [{ page: 1, text: TOPIC }]);
+      await ingest.indexPages(b.id, [{ page: 1, text: `${TOPIC} (bản sao)` }]);
+      const provider = ctx.app.get<FakeAiProvider>(AI_PROVIDER);
+      const spy = jest.spyOn(provider, 'answer').mockImplementation(async (_q, chunks) => ({
+        text: 'đáp',
+        used: [chunks.findIndex((c) => c.title === 'Dùng')],
+      }));
+      const out = await ai.ask(sv1.id, courseId, TOPIC);
+      spy.mockRestore();
+      expect(out.sources.map((s) => s.title)).toEqual(['Dùng']);
+    });
+    it('nhà cung cấp không dùng đoạn nào → câu cố định, sources []', async () => {
+      const { sv1, section, courseId } = await setup();
+      const d = await pdfDoc(sv1.id, courseId, section.id, 'COURSE', 'Giáo trình', [TOPIC]);
+      await ingest.indexPages(d.id, [{ page: 1, text: TOPIC }]);
+      const provider = ctx.app.get<FakeAiProvider>(AI_PROVIDER);
+      const spy = jest.spyOn(provider, 'answer').mockResolvedValue({ text: 'x', used: [] });
+      const out = await ai.ask(sv1.id, courseId, TOPIC);
+      spy.mockRestore();
+      expect(out).toEqual({ answer: NOT_FOUND_ANSWER, sources: [] });
     });
     it('tài liệu bị gỡ → chunk bị xóa, không còn được dùng', async () => {
       const { sv1, section, courseId } = await setup();

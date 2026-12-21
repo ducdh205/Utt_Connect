@@ -134,12 +134,15 @@ export class AiService implements OnApplicationBootstrap {
     const hits = (await this.search(userId, isStaff(user.role), courseId, vector)).filter((h) => h.similarity >= this.env.AI_MIN_SIMILARITY);
     if (hits.length === 0) return { answer: NOT_FOUND_ANSWER, sources: [] };
 
-    const answer = await this.provider.answer(q, hits.map((h) => ({ text: h.text, title: h.title })));
+    const { text, used } = await this.provider.answer(q, hits.map((h) => ({ text: h.text, title: h.title })));
+    const usedHits = [...new Set(used)].filter((i) => i >= 0 && i < hits.length).sort((a, b) => a - b).map((i) => hits[i]);
+    if (usedHits.length === 0) return { answer: NOT_FOUND_ANSWER, sources: [] };
+    // Nguồn chỉ gồm tài liệu có đoạn thực sự được dùng, theo thứ tự độ giống.
     const sources: AiSource[] = [];
-    for (const h of hits) {
+    for (const h of usedHits) {
       if (sources.some((s) => s.documentId === h.documentId)) continue;
       sources.push({ documentId: h.documentId, title: h.title, ...(h.page !== null ? { page: h.page } : {}) });
     }
-    return { answer, sources };
+    return { answer: text, sources };
   }
 }

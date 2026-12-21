@@ -19,7 +19,7 @@ const OAUTH_ERRORS: Record<string, string> = {
 
 const inputClass = 'min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink';
 const buttonClass =
-  'flex min-h-11 w-full items-center justify-center rounded-lg bg-accent px-4 text-base font-bold text-brand disabled:opacity-60';
+  'flex min-h-11 w-full items-center justify-center rounded-lg bg-accent px-4 text-base font-bold text-on-accent disabled:opacity-60';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -34,9 +34,17 @@ export default function LoginPage() {
     setLoggingOut(false);
     const code = new URLSearchParams(window.location.search).get('error');
     if (code) setError(OAUTH_ERRORS[code] ?? OAUTH_ERRORS.failed);
+    // Đã đăng nhập sẵn (mở lại /login từ lịch sử hay dấu trang): đưa thẳng vào trong, khỏi nhập lại.
+    apiFetch<{ status: string }>('/me')
+      .then((me) => {
+        const next = safeNext(new URLSearchParams(window.location.search).get('next'));
+        router.replace(me.status === 'PENDING' ? '/pending' : (next ?? '/'));
+      })
+      .catch(() => undefined);
     apiFetch<AuthConfig>('/auth/config')
       .then(setConfig)
       .catch((e: unknown) => setError(errorMessage(e, 'Đã xảy ra lỗi, hãy thử lại sau.')));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function submit(e: FormEvent) {

@@ -8,7 +8,7 @@ import {
   Settings,
   ShieldCheck,
   ShoppingBag,
-  UserSearch,
+  Search,
   Users,
   Wrench,
   type LucideIcon,
@@ -48,7 +48,7 @@ export const SHORTCUTS: NavItem[] = [
   { href: '/calendar', label: 'Lịch', icon: CalendarDays },
   { href: '/market', label: 'Chợ', icon: ShoppingBag },
   { href: '/notifications', label: 'Thông báo', icon: Bell },
-  { href: '/people', label: 'Tìm người', icon: UserSearch },
+  { href: '/search', label: 'Tìm kiếm', icon: Search },
   { href: '/settings', label: 'Cài đặt', icon: Settings },
 ];
 

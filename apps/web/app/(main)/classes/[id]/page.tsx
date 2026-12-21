@@ -133,7 +133,7 @@ function SectionView() {
           type="button"
           disabled={busy}
           onClick={() => void act('reopen')}
-          className="min-h-11 rounded-lg bg-accent px-4 font-bold text-brand disabled:opacity-60"
+          className="min-h-11 rounded-lg bg-accent px-4 font-bold text-on-accent disabled:opacity-60"
         >
           Mở lại
         </button>
@@ -163,7 +163,7 @@ function SectionView() {
             {chatConv ? (
               <Link
                 href={`/chat/${chatConv.id}`}
-                className="flex min-h-11 items-center rounded-lg bg-accent px-4 font-bold text-brand"
+                className="flex min-h-11 items-center rounded-lg bg-accent px-4 font-bold text-on-accent"
                 data-testid="open-chat"
               >
                 Mở nhóm chat của lớp
@@ -196,7 +196,7 @@ function SectionView() {
         onCancel={(e) => {
           if (busy) e.preventDefault();
         }}
-        className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-ink/50 lg:m-auto lg:max-w-md lg:rounded-2xl"
+        className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-black/50 lg:m-auto lg:max-w-md lg:rounded-2xl"
       >
         <div className="flex flex-col gap-3 p-4">
           <p className="text-lg font-bold text-brand">Kết thúc môn?</p>
@@ -208,7 +208,7 @@ function SectionView() {
             type="button"
             disabled={busy}
             onClick={() => void act('close')}
-            className="min-h-11 rounded-lg bg-accent px-3 font-semibold text-brand disabled:opacity-60"
+            className="min-h-11 rounded-lg bg-accent px-3 font-semibold text-on-accent disabled:opacity-60"
           >
             Kết thúc môn
           </button>

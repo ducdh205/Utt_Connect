@@ -3,14 +3,18 @@ import {
   COMMENT_BODY_MAX,
   POST_BODY_MAX,
   POST_IMAGES_MAX,
+  REACTION_EMOJI,
+  REACTION_KINDS,
   TOPICS,
   attachmentUrl,
+  toSearch,
   type CommentDto,
   type Page,
   type PostAuthorDto,
   type PageRefDto,
   type PostDto,
   type ReactionDto,
+  type ReactionKind,
   type Topic,
 } from '@utt/shared';
 import { z } from 'zod';
@@ -19,6 +23,9 @@ import type { PostAccess } from '../chat/post-access';
 import { AUDIT, type AuditPort } from '../common/audit';
 import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
+import { escapeLike } from '../common/sql';
+import { assertClean, excerpt } from '../common/text';
+import { NotificationsService } from '../notifications/notifications.service';
 import { paginate } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
 import { parseInput } from '../common/validation';
@@ -90,7 +97,7 @@ const postInclude = (userId: string) =>
   ({
     page: { select: { id: true, name: true, kind: true } },
     images: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true } },
-    reactions: { where: { userId }, select: { id: true }, take: 1 },
+    reactions: { where: { userId }, select: { kind: true }, take: 1 },
     _count: { select: { reactions: true, comments: { where: { hiddenAt: null } } } },
   }) satisfies Prisma.PostInclude;
 
@@ -105,6 +112,7 @@ export class FeedService implements PostAccess, OnModuleInit {
     private readonly safety: SafetyService,
     @Inject(AUDIT) private readonly audit: AuditPort,
     @Inject(CLOCK) private readonly clock: Clock,
+    private readonly notifications: NotificationsService,
   ) {}
 
   onModuleInit(): void {
@@ -125,6 +133,7 @@ export class FeedService implements PostAccess, OnModuleInit {
     await this.safety.assertNotRestricted(authorId, 'POST');
     if (input.pageId) await this.assertCanPostAsPage(authorId, input.pageId);
     const data = parseInput(postSchema, { topic: input.topic, body: input.body, departmentId: input.departmentId, imageIds: input.imageIds });
+    assertClean(data.body);
     const imageIds = [...new Set(data.imageIds ?? [])];
     if (imageIds.length !== (data.imageIds ?? []).length) throw new AppError(422, 'VALIDATION', 'Ảnh đính kèm bị lặp.');
     if (data.departmentId && !(await this.users.departmentExists(data.departmentId))) {
@@ -139,6 +148,46 @@ export class FeedService implements PostAccess, OnModuleInit {
       return post.id;
     });
     const row = await this.prisma.post.findUniqueOrThrow({ where: { id }, include: postInclude(authorId) });
+    return (await this.toDtos([row]))[0];
+  }
+
+  /** Tác giả sửa nội dung (và chủ đề nếu gửi kèm) bài của mình; ghi editedAt để người đọc biết bài đã sửa. */
+  async updatePost(authorId: string, postId: string, input: { body?: unknown; topic?: unknown }): Promise<PostDto> {
+    const post = await this.prisma.post.findFirst({ where: { id: postId, hiddenAt: null }, select: { authorId: true, topic: true } });
+    if (!post) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy bài viết này.');
+    if (post.authorId !== authorId) throw new AppError(403, 'FORBIDDEN', 'Bạn chỉ sửa được bài viết của mình.');
+    await this.safety.assertNotRestricted(authorId, 'POST');
+    const data = parseInput(postSchema.pick({ topic: true, body: true }), { topic: input.topic ?? post.topic, body: input.body });
+    assertClean(data.body);
+    await this.prisma.post.update({ where: { id: postId }, data: { body: data.body, topic: data.topic, editedAt: this.clock.now() } });
+    const row = await this.prisma.post.findUniqueOrThrow({ where: { id: postId }, include: postInclude(authorId) });
+    return (await this.toDtos([row]))[0];
+  }
+
+  /** Tìm bài theo nội dung, không dấu, không phân biệt hoa thường; mới nhất trước. `cursor` = id bài cuối trang trước. */
+  async searchPosts(viewerId: string, q: string, opts: { cursor?: string; limit?: number } = {}): Promise<Page<PostDto>> {
+    const needle = toSearch(q);
+    if (!needle) return { items: [], nextCursor: null };
+    const limit = clampLimit(opts.limit);
+    const pattern = `%${escapeLike(needle)}%`;
+    const cursor = opts.cursor
+      ? Prisma.sql`AND (p."createdAt", p."id") < (SELECT c."createdAt", c."id" FROM "Post" c WHERE c."id" = ${opts.cursor})`
+      : Prisma.empty;
+    const hits = await this.prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT p."id" FROM "Post" p
+      WHERE p."hiddenAt" IS NULL AND replace(unaccent(lower(p."body")), 'đ', 'd') LIKE ${pattern} ${cursor}
+      ORDER BY p."createdAt" DESC, p."id" DESC
+      LIMIT ${limit + 1}`);
+    const page = paginate(hits, limit, (r) => r.id);
+    const rows = await this.prisma.post.findMany({ where: { id: { in: page.items.map((r) => r.id) } }, include: postInclude(viewerId) });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return { items: await this.toDtos(page.items.flatMap((r) => (byId.has(r.id) ? [byId.get(r.id)!] : []))), nextCursor: page.nextCursor };
+  }
+
+  /** Một bài (mở từ thông báo hoặc liên kết). Bài đã ẩn/xóa thì 404. */
+  async getPost(viewerId: string, postId: string): Promise<PostDto> {
+    const row = await this.prisma.post.findFirst({ where: { id: postId, hiddenAt: null }, include: postInclude(viewerId) });
+    if (!row) throw new AppError(404, 'NOT_FOUND', 'Bài viết này không còn nữa.');
     return (await this.toDtos([row]))[0];
   }
 
@@ -181,14 +230,45 @@ export class FeedService implements PostAccess, OnModuleInit {
     return { items: await this.toDtos(page.items), nextCursor: page.nextCursor };
   }
 
-  async react(userId: string, postId: string): Promise<ReactionDto> {
+  /** Thả hoặc đổi cảm xúc (mặc định Thích). Mỗi người một cảm xúc cho mỗi bài. */
+  async react(userId: string, postId: string, kind: unknown = 'LIKE'): Promise<ReactionDto> {
+    const k = parseInput(z.enum(REACTION_KINDS, { error: 'Cảm xúc không hợp lệ.' }), kind ?? 'LIKE');
     await this.requireVisible(postId);
     await this.prisma.reaction.upsert({
       where: { postId_userId: { postId, userId } },
-      update: {},
-      create: { postId, userId },
+      update: { kind: k },
+      create: { postId, userId, kind: k },
     });
+    await this.notifyAuthor(userId, postId, 'post.reacted', (name) => (k === 'LIKE' ? `${name} đã thích bài viết của bạn` : `${name} đã bày tỏ cảm xúc ${REACTION_EMOJI[k]} về bài viết của bạn`), null, true);
     return this.reactionState(userId, postId);
+  }
+
+  /**
+   * Báo tác giả bài khi có người khác tương tác. `once`: mỗi người chỉ báo một lần cho mỗi bài
+   * (bỏ thích rồi thích lại không báo lại). Lỗi gửi thông báo không làm hỏng thao tác chính.
+   */
+  private async notifyAuthor(actorId: string, postId: string, type: string, title: (name: string) => string, body: string | null, once = false) {
+    try {
+      const post = await this.prisma.post.findUnique({ where: { id: postId }, select: { authorId: true, body: true } });
+      if (!post || post.authorId === actorId) return;
+      if (once) {
+        const dup = await this.prisma.notification.findFirst({
+          where: { userId: post.authorId, type, AND: [{ payload: { path: ['postId'], equals: postId } }, { payload: { path: ['actorId'], equals: actorId } }] },
+          select: { id: true },
+        });
+        if (dup) return;
+      }
+      const actor = await this.users.findById(actorId);
+      await this.notifications.notify([post.authorId], type, {
+        title: title(actor?.name ?? 'Một người'),
+        body: body ?? excerpt(post.body),
+        url: `/?post=${postId}`,
+        postId,
+        actorId,
+      });
+    } catch {
+      // Thông báo là phụ: không chặn thích/bình luận.
+    }
   }
 
   async unreact(userId: string, postId: string): Promise<ReactionDto> {
@@ -200,8 +280,10 @@ export class FeedService implements PostAccess, OnModuleInit {
   async comment(userId: string, postId: string, body: unknown): Promise<CommentDto> {
     await this.safety.assertNotRestricted(userId, 'POST');
     const data = parseInput(commentSchema, { body });
+    assertClean(data.body);
     await this.requireVisible(postId);
     const row = await this.prisma.comment.create({ data: { postId, authorId: userId, body: data.body } });
+    await this.notifyAuthor(userId, postId, 'post.commented', (name) => `${name} đã bình luận bài viết của bạn`, excerpt(data.body));
     return (await this.toCommentDtos([row]))[0];
   }
 
@@ -226,6 +308,18 @@ export class FeedService implements PostAccess, OnModuleInit {
   async hidePost(actorId: string, postId: string): Promise<void> {
     await this.users.assertStaff(actorId, 'Bạn không có quyền ẩn bài viết.');
     await this.setHidden(postId);
+  }
+
+  /** Kiểm duyệt viên bỏ ẩn bài (sửa khi ẩn nhầm). */
+  async unhidePost(actorId: string, postId: string): Promise<void> {
+    await this.users.assertStaff(actorId, 'Bạn không có quyền bỏ ẩn bài viết.');
+    await this.prisma.post.updateMany({ where: { id: postId }, data: { hiddenAt: null } });
+  }
+
+  /** Kiểm duyệt viên bỏ ẩn bình luận. */
+  async unhideComment(actorId: string, commentId: string): Promise<void> {
+    await this.users.assertStaff(actorId, 'Bạn không có quyền bỏ ẩn bình luận.');
+    await this.prisma.comment.updateMany({ where: { id: commentId }, data: { hiddenAt: null } });
   }
 
   /** Thông tin tối thiểu của bài cho hàng đợi báo cáo; không kiểm quyền. */
@@ -276,11 +370,30 @@ export class FeedService implements PostAccess, OnModuleInit {
   }
 
   private async reactionState(userId: string, postId: string): Promise<ReactionDto> {
-    const [reactionCount, mine] = await Promise.all([
+    const [reactionCount, mine, top] = await Promise.all([
       this.prisma.reaction.count({ where: { postId } }),
-      this.prisma.reaction.count({ where: { postId, userId } }),
+      this.prisma.reaction.findUnique({ where: { postId_userId: { postId, userId } }, select: { kind: true } }),
+      this.topReactions([postId]),
     ]);
-    return { reactionCount, reactedByMe: mine > 0 };
+    const myReaction = (mine?.kind as ReactionKind | undefined) ?? null;
+    return { reactionCount, reactedByMe: !!myReaction, myReaction, topReactions: top.get(postId) ?? [] };
+  }
+
+  /** Tối đa 3 loại cảm xúc nhiều nhất của mỗi bài; bằng nhau thì theo thứ tự REACTION_KINDS. */
+  private async topReactions(postIds: string[]): Promise<Map<string, ReactionKind[]>> {
+    const out = new Map<string, ReactionKind[]>();
+    if (postIds.length === 0) return out;
+    const groups = await this.prisma.reaction.groupBy({ by: ['postId', 'kind'], where: { postId: { in: postIds } }, _count: { _all: true } });
+    const order = (k: string) => REACTION_KINDS.indexOf(k as ReactionKind);
+    for (const id of postIds) {
+      const kinds = groups
+        .filter((g) => g.postId === id)
+        .sort((a, b) => b._count._all - a._count._all || order(a.kind) - order(b.kind))
+        .slice(0, 3)
+        .map((g) => g.kind as ReactionKind);
+      out.set(id, kinds);
+    }
+    return out;
   }
 
   private async authorsOf(ids: string[]): Promise<Map<string, PostAuthorDto>> {
@@ -289,7 +402,7 @@ export class FeedService implements PostAccess, OnModuleInit {
   }
 
   private async toDtos(rows: PostRow[]): Promise<PostDto[]> {
-    const authors = await this.authorsOf(rows.map((r) => r.authorId));
+    const [authors, top] = await Promise.all([this.authorsOf(rows.map((r) => r.authorId)), this.topReactions(rows.map((r) => r.id))]);
     return rows.map((r) => ({
       id: r.id,
       author: authors.get(r.authorId) ?? { id: r.authorId, name: 'Người dùng đã xóa', role: 'STUDENT', avatarUrl: null },
@@ -301,7 +414,10 @@ export class FeedService implements PostAccess, OnModuleInit {
       reactionCount: r._count.reactions,
       commentCount: r._count.comments,
       reactedByMe: r.reactions.length > 0,
+      myReaction: (r.reactions[0]?.kind as ReactionKind | undefined) ?? null,
+      topReactions: top.get(r.id) ?? [],
       createdAt: r.createdAt.toISOString(),
+      editedAt: r.editedAt?.toISOString() ?? null,
     }));
   }
 

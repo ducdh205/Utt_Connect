@@ -86,7 +86,7 @@ function People() {
                   type="button"
                   disabled={busyId === p.id}
                   onClick={() => void message(p)}
-                  className="flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-brand disabled:opacity-50"
+                  className="flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-on-accent disabled:opacity-50"
                 >
                   <MessageCircle size={18} aria-hidden />
                   Nhắn tin

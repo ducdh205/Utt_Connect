@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import { THEME_BOOT_SCRIPT } from '@/lib/theme-boot';
 
 export const metadata: Metadata = {
   title: 'UTT Connect',
@@ -13,12 +14,19 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#262262',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#262262' },
+    { media: '(prefers-color-scheme: dark)', color: '#242526' },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="vi">
+    // data-theme do THEME_BOOT_SCRIPT đặt trước khi hydrate nên khác bản dựng trên máy chủ.
+    <html lang="vi" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
       <body>{children}</body>
     </html>
   );

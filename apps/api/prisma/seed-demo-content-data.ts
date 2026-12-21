@@ -264,13 +264,13 @@ interface DemoListing {
 
 /** 12 tin bán. Tin giáo trình INT1340 là tin mới nhất để hiện đầu mục gợi ý cho sv2 (sv2 học INT1340). */
 export const LISTINGS: DemoListing[] = [
-  { title: 'Casio fx-580VN X còn mới 95%, kèm hộp', price: 350000, category: 'Đồ dùng học tập', sellerNo: 11, daysAgo: 9 },
+  { title: 'Casio fx-580VN X còn mới 95%, kèm hộp', price: 350000, category: 'Dụng cụ học tập', sellerNo: 11, daysAgo: 9 },
   { title: 'Giáo trình Giải tích 1 (Nguyễn Đình Trí), có ghi chú', price: 40000, category: 'Giáo trình', course: 'MAT1101', sellerNo: 12, daysAgo: 8 },
-  { title: 'Xe đạp thể thao đi học, mới thay lốp', price: 900000, category: 'Phương tiện', sellerNo: 13, daysAgo: 7 },
+  { title: 'Xe đạp thể thao đi học, mới thay lốp', price: 900000, category: 'Khác', sellerNo: 13, daysAgo: 7 },
   { title: 'Giáo trình Cơ sở dữ liệu, bìa hơi cũ', price: 45000, category: 'Giáo trình', course: 'INT1319', sellerNo: 14, daysAgo: 7 },
   { title: 'Tai nghe bluetooth dùng được 6 tháng', price: 180000, category: 'Đồ điện tử', sellerNo: 15, daysAgo: 6 },
   { title: 'Sách Kinh tế vi mô, đầy đủ không rách', price: 50000, category: 'Giáo trình', course: 'KTE1101', sellerNo: 16, daysAgo: 5 },
-  { title: 'Bàn học gấp gọn cho phòng ký túc xá', price: 120000, category: 'Đồ nội thất', sellerNo: 17, daysAgo: 5 },
+  { title: 'Bàn học gấp gọn cho phòng ký túc xá', price: 120000, category: 'Khác', sellerNo: 17, daysAgo: 5 },
   { title: 'Giáo trình Cấu trúc dữ liệu và giải thuật', price: 55000, category: 'Giáo trình', course: 'INT1306', sellerNo: 18, daysAgo: 4 },
   { title: 'Đèn bàn LED chống cận, ba mức sáng', price: 70000, category: 'Đồ điện tử', sellerNo: 19, daysAgo: 3 },
   { title: 'Sách Quản trị logistics, bản in mới', price: 60000, category: 'Giáo trình', course: 'KTE1205', sellerNo: 20, daysAgo: 2 },

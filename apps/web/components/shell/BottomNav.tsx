@@ -8,6 +8,8 @@ import { NAV_ITEMS, isActive } from './nav-items';
 export function BottomNav() {
   const pathname = usePathname();
   const unreadChats = useConversations().data?.filter((c) => c.unreadCount > 0).length ?? 0;
+  // Trong một cuộc trò chuyện (điện thoại): nhường chỗ cho ô nhập tin, như Messenger/Zalo. Nút quay lại ở đầu hội thoại.
+  if (/^\/chat\/[^/]+/.test(pathname)) return null;
   return (
     <nav
       data-testid="bottom-nav"
@@ -30,7 +32,7 @@ export function BottomNav() {
                 <Icon size={22} aria-hidden className={active ? 'text-accent' : undefined} />
                 <span>{label}</span>
                 {badge > 0 && (
-                  <span aria-hidden className="absolute top-1 left-1/2 ml-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-brand">
+                  <span aria-hidden className="absolute top-1 left-1/2 ml-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-on-accent">
                     {badge > 9 ? '9+' : badge}
                   </span>
                 )}

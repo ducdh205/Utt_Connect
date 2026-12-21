@@ -53,7 +53,7 @@ export function Avatar({
       {src ? (
         <img src={src} alt="" className="h-full w-full rounded-full bg-canvas object-cover" />
       ) : (
-        <span className={`flex h-full w-full items-center justify-center rounded-full font-bold text-surface ${BG[hash(id ?? name) % BG.length]}`}>
+        <span className={`flex h-full w-full items-center justify-center rounded-full font-bold text-white ${BG[hash(id ?? name) % BG.length]}`}>
           {initials(name)}
         </span>
       )}

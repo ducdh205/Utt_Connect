@@ -111,7 +111,7 @@ export function ProfileView({ id }: { id: string }) {
                 profile &&
                 !blocked && (
                   <>
-                    <button type="button" disabled={busy} onClick={() => void message()} className="flex min-h-10 items-center gap-2 rounded-md bg-accent px-4 font-bold text-brand disabled:opacity-50">
+                    <button type="button" disabled={busy} onClick={() => void message()} className="flex min-h-10 items-center gap-2 rounded-md bg-accent px-4 font-bold text-on-accent disabled:opacity-50">
                       <MessageCircle size={18} aria-hidden />
                       Nhắn tin
                     </button>
@@ -287,7 +287,7 @@ function EditProfileDialog({ open, profile, onClose, onSaved }: { open: boolean;
         </span>
       </label>
       {error && <ErrorNote>{error}</ErrorNote>}
-      <button type="submit" disabled={busy} className="min-h-10 w-full rounded-md bg-accent font-bold text-brand disabled:opacity-50">
+      <button type="submit" disabled={busy} className="min-h-10 w-full rounded-md bg-accent font-bold text-on-accent disabled:opacity-50">
         Lưu
       </button>
     </ComposerDialog>

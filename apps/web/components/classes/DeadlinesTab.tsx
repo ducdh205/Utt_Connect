@@ -71,7 +71,7 @@ export function DeadlinesTab({ sectionId, canCreate }: { sectionId: string; canC
             <span>Hạn (giờ Việt Nam)</span>
             <input type="datetime-local" value={dueLocal} onChange={(e) => setDueLocal(e.target.value)} className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base text-ink" />
           </label>
-          <button type="submit" disabled={busy || !title.trim() || !dueLocal} className="min-h-11 rounded-lg bg-accent px-4 font-bold text-brand disabled:opacity-50">
+          <button type="submit" disabled={busy || !title.trim() || !dueLocal} className="min-h-11 rounded-lg bg-accent px-4 font-bold text-on-accent disabled:opacity-50">
             Tạo hạn nộp
           </button>
         </form>

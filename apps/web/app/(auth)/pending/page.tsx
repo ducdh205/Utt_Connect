@@ -1,10 +1,20 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
+import { apiFetch } from '@/lib/api';
 import { logout as endSession } from '@/lib/session';
 
 export default function PendingPage() {
   const router = useRouter();
+  useEffect(() => {
+    // Đã được duyệt trong lúc chờ: vào thẳng trang chính.
+    apiFetch<{ status: string }>('/me')
+      .then((me) => {
+        if (me.status === 'ACTIVE') router.replace('/');
+      })
+      .catch(() => undefined);
+  }, [router]);
   async function logout() {
     await endSession();
     router.replace('/login');
@@ -19,7 +29,7 @@ export default function PendingPage() {
       <button
         type="button"
         onClick={logout}
-        className="flex min-h-11 w-full items-center justify-center rounded-lg bg-accent px-4 text-base font-bold text-brand"
+        className="flex min-h-11 w-full items-center justify-center rounded-lg bg-accent px-4 text-base font-bold text-on-accent"
       >
         Đăng xuất
       </button>

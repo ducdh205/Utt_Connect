@@ -24,6 +24,14 @@ const config: Config = {
       av5: 'var(--av5)',
       av6: 'var(--av6)',
       online: 'var(--online)',
+      // Chữ/biểu tượng đặt trên nền brand, accent và thanh trên cùng (đổi theo giao diện sáng/tối).
+      'on-brand': 'var(--on-brand)',
+      'on-accent': 'var(--on-accent)',
+      bar: 'var(--bar)',
+      'on-bar': 'var(--on-bar)',
+      // Lớp phủ và chữ trên ảnh: luôn đen/trắng.
+      white: 'var(--white)',
+      black: 'var(--black)',
     },
     extend: {
       fontFamily: { sans: ['system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'] },

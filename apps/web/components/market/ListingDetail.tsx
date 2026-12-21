@@ -1,14 +1,16 @@
 'use client';
 
 import type { ConversationDto, ListingDto, Page } from '@utt/shared';
-import { MessageCircle, Star } from 'lucide-react';
+import { MessageCircle, Pencil, RotateCcw, ShieldCheck, Star, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
-import { useMe } from '@/lib/chat';
+import { setDraft, useMe } from '@/lib/chat';
+import { ListingComposer } from './ListingComposer';
 import { formatVnd } from '@/lib/format';
 import { formatRelative } from '@/lib/time';
 
@@ -22,6 +24,8 @@ export function ListingDetail({ id }: { id: string }) {
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [selling, setSelling] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -40,9 +44,23 @@ export function ListingDetail({ id }: { id: string }) {
     setNote(null);
     try {
       const conv = await apiFetch<ConversationDto>(`/market/listings/${id}/contact`, { method: 'POST' });
+      if (l) setDraft(conv.id, `Chào bạn, mình quan tâm "${l.title}" (${formatVnd(l.price)}). Món này còn không bạn?`);
       router.push(`/chat/${conv.id}`);
     } catch (e) {
       setNote(msg(e, 'Không mở được cuộc trò chuyện.'));
+      setBusy(false);
+    }
+  }
+
+  async function reopen() {
+    if (busy) return;
+    setBusy(true);
+    setNote(null);
+    try {
+      setL(await apiFetch<ListingDto>(`/market/listings/${id}/reopen`, { method: 'POST' }));
+    } catch (e) {
+      setNote(msg(e, 'Không mở bán lại được.'));
+    } finally {
       setBusy(false);
     }
   }
@@ -80,6 +98,19 @@ export function ListingDetail({ id }: { id: string }) {
         {me && !isSeller && (
           <SafetyMenu className="-mt-2 -mr-2 shrink-0" targetType="LISTING" targetId={l.id} noun="tin bán" block={{ userId: l.seller.id, name: l.seller.name }} onBlocked={() => router.push('/market')} />
         )}
+        {isSeller && (
+          <SafetyMenu
+            className="-mt-2 -mr-2 shrink-0"
+            targetType="LISTING"
+            targetId={l.id}
+            noun="tin bán"
+            report={false}
+            actions={[
+              { label: 'Sửa tin', icon: <Pencil size={18} aria-hidden />, onSelect: () => setEditing(true) },
+              { label: 'Xóa tin', icon: <Trash2 size={18} aria-hidden />, onSelect: () => setDeleting(true) },
+            ]}
+          />
+        )}
       </div>
       <p data-testid="price" className="text-2xl font-bold text-brand">
         {formatVnd(l.price)}
@@ -99,6 +130,7 @@ export function ListingDetail({ id }: { id: string }) {
           </span>
         )}
       </p>
+      {l.description && <p className="break-words whitespace-pre-wrap text-ink">{l.description}</p>}
       {l.status === 'SOLD' && (
         <p data-testid="sold-badge" className="w-fit rounded-full border border-accent px-3 py-1 font-bold text-brand">
           Đã bán
@@ -106,15 +138,27 @@ export function ListingDetail({ id }: { id: string }) {
       )}
       {note && <ErrorNote>{note}</ErrorNote>}
 
+      {!isSeller && l.status === 'OPEN' && (
+        <p className="flex items-start gap-2 rounded-lg bg-hover p-3 text-sm text-muted">
+          <ShieldCheck size={18} aria-hidden className="mt-0.5 shrink-0 text-info" />
+          Hẹn gặp ở nơi đông người trong trường (thư viện, căng tin), xem kỹ hàng rồi mới trả tiền. Không chuyển khoản đặt cọc trước cho người lạ.
+        </p>
+      )}
       {!isSeller && (
-        <button type="button" onClick={() => void contact()} disabled={busy} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-6 font-bold text-brand disabled:opacity-50">
+        <button type="button" onClick={() => void contact()} disabled={busy} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-6 font-bold text-on-accent disabled:opacity-50">
           <MessageCircle size={20} aria-hidden />
           Nhắn người bán
         </button>
       )}
       {isSeller && l.status === 'OPEN' && (
-        <button type="button" onClick={() => setSelling(true)} className="min-h-11 rounded-lg bg-accent px-6 font-bold text-brand">
+        <button type="button" onClick={() => setSelling(true)} className="min-h-11 rounded-lg bg-accent px-6 font-bold text-on-accent">
           Đánh dấu đã bán
+        </button>
+      )}
+      {isSeller && l.status === 'SOLD' && l.reviewStars === null && (
+        <button type="button" onClick={() => void reopen()} disabled={busy} className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line px-6 font-bold text-ink disabled:opacity-50">
+          <RotateCcw size={18} aria-hidden />
+          Mở bán lại
         </button>
       )}
       {isSeller && l.status === 'SOLD' && l.reviewStars !== null && <p>Người mua đã đánh giá bạn {l.reviewStars} sao.</p>}
@@ -133,6 +177,24 @@ export function ListingDetail({ id }: { id: string }) {
       )}
       {!isSeller && l.reviewStars !== null && <p data-testid="my-review">Bạn đã đánh giá {l.reviewStars} sao.</p>}
 
+      {isSeller && (
+        <>
+          <ListingComposer open={editing} listing={l} onClose={() => setEditing(false)} onCreated={setL} />
+          <ConfirmDialog
+            open={deleting}
+            title="Xóa tin bán?"
+            confirmLabel="Xóa tin"
+            errorFallback="Không xóa được tin."
+            onClose={() => setDeleting(false)}
+            onConfirm={async () => {
+              await apiFetch(`/market/listings/${l.id}`, { method: 'DELETE' });
+              router.push('/market');
+            }}
+          >
+            <p>Tin &quot;{l.title}&quot; sẽ biến mất khỏi Chợ. Không hoàn tác được.</p>
+          </ConfirmDialog>
+        </>
+      )}
       <SellDialog open={selling} listingId={l.id} onClose={() => setSelling(false)} onDone={() => void load()} />
     </article>
   );
@@ -176,7 +238,7 @@ function SellDialog({ open, listingId, onClose, onDone }: { open: boolean; listi
   }
 
   return (
-    <dialog ref={ref} aria-label="Đánh dấu đã bán" onClose={onClose} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface p-4 text-ink backdrop:bg-ink/50">
+    <dialog ref={ref} aria-label="Đánh dấu đã bán" onClose={onClose} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface p-4 text-ink backdrop:bg-black/50">
       <div className="flex flex-col gap-3">
         <p className="text-lg font-bold text-brand">Đánh dấu đã bán</p>
         <label className="flex flex-col gap-1">
@@ -200,7 +262,7 @@ function SellDialog({ open, listingId, onClose, onDone }: { open: boolean; listi
           <button type="button" onClick={() => ref.current?.close()} className="min-h-11 rounded-lg border border-line px-4">
             Hủy
           </button>
-          <button type="button" disabled={busy} onClick={() => void confirm()} className="min-h-11 rounded-lg bg-accent px-6 font-bold text-brand disabled:opacity-50">
+          <button type="button" disabled={busy} onClick={() => void confirm()} className="min-h-11 rounded-lg bg-accent px-6 font-bold text-on-accent disabled:opacity-50">
             Xác nhận
           </button>
         </div>

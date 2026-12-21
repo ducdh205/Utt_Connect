@@ -85,7 +85,7 @@ export function CommunityView() {
         type="button"
         aria-label={`Đăng bài: ${tab.label}`}
         onClick={() => setComposing(true)}
-        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-brand shadow-lg lg:bottom-8"
+        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg lg:bottom-8"
       >
         <Plus size={28} aria-hidden />
       </button>
@@ -193,7 +193,7 @@ function TabList({ tab }: { tab: Tab }) {
                   Xóa
                 </button>
               ) : (
-                <button type="button" onClick={() => void contact(it.id)} className="flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-brand">
+                <button type="button" onClick={() => void contact(it.id)} className="flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-on-accent">
                   <MessageCircle size={20} aria-hidden />
                   Liên hệ
                 </button>
@@ -206,7 +206,7 @@ function TabList({ tab }: { tab: Tab }) {
         ref={dialogRef}
         aria-label="Xác nhận xóa bài"
         onClose={() => setConfirmId(null)}
-        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-surface p-4 text-ink backdrop:bg-ink/50"
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-surface p-4 text-ink backdrop:bg-black/50"
       >
         <div className="flex flex-col gap-3">
           <p className="text-lg font-bold text-ink">Xóa bài đăng này?</p>
@@ -214,7 +214,7 @@ function TabList({ tab }: { tab: Tab }) {
             <button type="button" onClick={() => dialogRef.current?.close()} className="min-h-11 flex-1 rounded-lg border border-line px-4 font-medium">
               Hủy
             </button>
-            <button type="button" onClick={() => confirmId && void remove(confirmId)} className="min-h-11 flex-1 rounded-lg bg-accent px-4 font-bold text-brand">
+            <button type="button" onClick={() => confirmId && void remove(confirmId)} className="min-h-11 flex-1 rounded-lg bg-accent px-4 font-bold text-on-accent">
               Xóa
             </button>
           </div>

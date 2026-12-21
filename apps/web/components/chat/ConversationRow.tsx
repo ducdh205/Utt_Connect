@@ -8,7 +8,7 @@ import { formatShort } from '@/lib/time';
 function previewOf(c: ConversationDto): string {
   const m = c.lastMessage;
   if (!m) return 'Chưa có tin nhắn';
-  const text = m.body || (m.pollId ? '[Bình chọn]' : m.attachments.length ? '[Tệp đính kèm]' : '');
+  const text = m.body || (m.pollId ? '[Bình chọn]' : m.attachments.some((a) => a.mime.startsWith('audio/')) ? '[Tin nhắn thoại]' : m.attachments.length ? '[Tệp đính kèm]' : '');
   return c.type === 'DIRECT' ? text : `${m.sender.name}: ${text}`;
 }
 
@@ -18,7 +18,7 @@ export function ConversationAvatar({ c, size = 'lg' }: { c: ConversationDto; siz
   const Icon = c.type === 'ANNOUNCEMENT' ? Megaphone : Users;
   const box = size === 'lg' ? 'h-14 w-14' : size === 'md' ? 'h-10 w-10' : 'h-8 w-8';
   return (
-    <span aria-hidden className={`${box} flex shrink-0 items-center justify-center rounded-full bg-brand text-surface`}>
+    <span aria-hidden className={`${box} flex shrink-0 items-center justify-center rounded-full bg-brand text-on-brand`}>
       <Icon size={size === 'lg' ? 26 : 18} />
     </span>
   );
@@ -41,7 +41,7 @@ export function ConversationRowBody({ c, compact }: { c: ConversationDto; compac
         <span
           data-testid="unread-badge"
           aria-label={`${c.unreadCount} tin chưa đọc`}
-          className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-accent px-2 text-xs font-bold text-brand"
+          className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-accent px-2 text-xs font-bold text-on-accent"
         >
           {c.unreadCount > 99 ? '99+' : c.unreadCount}
         </span>

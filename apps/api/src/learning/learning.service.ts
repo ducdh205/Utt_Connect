@@ -24,7 +24,7 @@ import { AUDIT, type AuditPort } from '../common/audit';
 import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
 import { PrismaService } from '../common/prisma.service';
-import { excerpt } from '../common/text';
+import { assertClean, excerpt } from '../common/text';
 import { StorageService } from '../common/storage.service';
 import { paginate } from '../common/pagination';
 import { DocumentsService } from '../documents/documents.service';
@@ -37,7 +37,6 @@ import { UsersService } from '../users/users.service';
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 50;
 const AUTHOR = { select: { id: true, name: true } } as const;
-const HIDDEN = '[Nội dung đã bị ẩn hoặc gỡ]';
 const QUESTION_NOT_FOUND = () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy câu hỏi này.');
 const ANSWER_NOT_FOUND = () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy câu trả lời này.');
 const REVIEW_NOT_FOUND = () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy bài kinh nghiệm này.');
@@ -91,11 +90,15 @@ export class LearningService implements OnModuleInit {
       canSee: async (_u, id) => !!(await this.prisma.question.findFirst({ where: { id, hiddenAt: null }, select: { id: true } })),
       preview: async (id) => {
         const q = await this.prisma.question.findUnique({ where: { id }, select: { title: true, body: true, hiddenAt: true, authorId: true } });
-        return q && { summary: q.hiddenAt ? HIDDEN : excerpt(`${q.title}: ${q.body}`), authorId: q.authorId, authorName: await authorName(q.authorId) };
+        return q && { summary: excerpt(`${q.title}: ${q.body}`), hidden: q.hiddenAt !== null, authorId: q.authorId, authorName: await authorName(q.authorId) };
       },
       hide: async (_actor, id) => {
         await this.prisma.question.updateMany({ where: { id, hiddenAt: null }, data: { hiddenAt: this.clock.now() } });
         return { action: 'question.hide', targetType: 'Question' };
+      },
+      unhide: async (_actor, id) => {
+        await this.prisma.question.updateMany({ where: { id }, data: { hiddenAt: null } });
+        return { action: 'question.unhide', targetType: 'Question' };
       },
     });
     this.moderation.registerTarget('ANSWER', {
@@ -103,22 +106,30 @@ export class LearningService implements OnModuleInit {
         !!(await this.prisma.answer.findFirst({ where: { id, hiddenAt: null, question: { hiddenAt: null } }, select: { id: true } })),
       preview: async (id) => {
         const a = await this.prisma.answer.findUnique({ where: { id }, select: { body: true, hiddenAt: true, authorId: true } });
-        return a && { summary: a.hiddenAt ? HIDDEN : excerpt(a.body), authorId: a.authorId, authorName: await authorName(a.authorId) };
+        return a && { summary: excerpt(a.body), hidden: a.hiddenAt !== null, authorId: a.authorId, authorName: await authorName(a.authorId) };
       },
       hide: async (_actor, id) => {
         await this.prisma.answer.updateMany({ where: { id, hiddenAt: null }, data: { hiddenAt: this.clock.now() } });
         return { action: 'answer.hide', targetType: 'Answer' };
+      },
+      unhide: async (_actor, id) => {
+        await this.prisma.answer.updateMany({ where: { id }, data: { hiddenAt: null } });
+        return { action: 'answer.unhide', targetType: 'Answer' };
       },
     });
     this.moderation.registerTarget('COURSE_REVIEW', {
       canSee: async (_u, id) => !!(await this.prisma.courseReview.findFirst({ where: { id, hiddenAt: null }, select: { id: true } })),
       preview: async (id) => {
         const r = await this.prisma.courseReview.findUnique({ where: { id }, select: { body: true, hiddenAt: true, userId: true } });
-        return r && { summary: r.hiddenAt ? HIDDEN : excerpt(r.body), authorId: r.userId, authorName: await authorName(r.userId) };
+        return r && { summary: excerpt(r.body), hidden: r.hiddenAt !== null, authorId: r.userId, authorName: await authorName(r.userId) };
       },
       hide: async (_actor, id) => {
         await this.prisma.courseReview.updateMany({ where: { id, hiddenAt: null }, data: { hiddenAt: this.clock.now() } });
         return { action: 'course_review.hide', targetType: 'CourseReview' };
+      },
+      unhide: async (_actor, id) => {
+        await this.prisma.courseReview.updateMany({ where: { id }, data: { hiddenAt: null } });
+        return { action: 'course_review.unhide', targetType: 'CourseReview' };
       },
     });
   }
@@ -165,6 +176,7 @@ export class LearningService implements OnModuleInit {
   async askQuestion(userId: string, input: { courseId: string; title: unknown; body: unknown }, sourceMessageId?: string): Promise<QuestionDto> {
     const title = text(input.title, 'tiêu đề câu hỏi', QUESTION_TITLE_MAX);
     const body = text(input.body, 'nội dung câu hỏi', QUESTION_BODY_MAX);
+    assertClean(title, body);
     await this.classes.getCourse(input.courseId);
     await this.safety.assertNotRestricted(userId, 'POST');
     const row = await this.prisma.question.create({
@@ -241,10 +253,21 @@ export class LearningService implements OnModuleInit {
 
   async answer(userId: string, questionId: string, body: unknown): Promise<AnswerDto> {
     const clean = text(body, 'nội dung câu trả lời', ANSWER_BODY_MAX);
-    const q = await this.prisma.question.findFirst({ where: { id: questionId, hiddenAt: null }, select: { id: true } });
+    assertClean(clean);
+    const q = await this.prisma.question.findFirst({ where: { id: questionId, hiddenAt: null }, select: { id: true, authorId: true, title: true, courseId: true } });
     if (!q) throw QUESTION_NOT_FOUND();
     await this.safety.assertNotRestricted(userId, 'POST');
     const row = await this.prisma.answer.create({ data: { questionId, authorId: userId, body: clean }, include: { author: AUTHOR } });
+    if (q.authorId && q.authorId !== userId) {
+      await this.notifications
+        .notify([q.authorId], 'question.answered', {
+          title: `${row.author.name} đã trả lời câu hỏi của bạn`,
+          body: `${q.title}: ${excerpt(clean)}`,
+          url: `/courses/${q.courseId}?tab=qa&q=${q.id}`,
+          questionId: q.id,
+        })
+        .catch(() => undefined);
+    }
     return this.toAnswerDto(row, null);
   }
 

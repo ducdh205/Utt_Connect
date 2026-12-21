@@ -3,8 +3,10 @@
 import { Download, FileText, Star, Trash2, Upload } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DocumentDto } from '@utt/shared';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
+import { useMe } from '@/lib/chat';
 import { formatDate } from '@/lib/time';
 
 const TYPE_LABEL: Record<string, string> = {
@@ -60,6 +62,8 @@ export function DocumentsPanel({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [sheetError, setSheetError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [removing, setRemoving] = useState<DocumentDto | null>(null);
+  const me = useMe().data;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -87,14 +91,13 @@ export function DocumentsPanel({
     }
   }
 
+  /** Gọi từ hộp xác nhận: lỗi được ném lại để hộp hiện ngay tại chỗ. */
   async function remove(doc: DocumentDto) {
     setBusyId(doc.id);
     setError(null);
     try {
       await apiFetch(`/documents/${doc.id}`, { method: 'DELETE' });
       await load();
-    } catch (e) {
-      setError(errorMessage(e, 'Không gỡ được tài liệu.'));
     } finally {
       setBusyId(null);
     }
@@ -154,7 +157,7 @@ export function DocumentsPanel({
               setSheetError(null);
               dialogRef.current?.showModal();
             }}
-            className="flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-brand"
+            className="flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-on-accent"
           >
             <Upload size={20} aria-hidden />
             Tải lên
@@ -185,7 +188,7 @@ export function DocumentsPanel({
                     disabled={busyId === d.id}
                     aria-pressed={d.visibility === v}
                     onClick={() => void setVisibility(d, v)}
-                    className={`min-h-11 flex-1 px-3 font-semibold disabled:opacity-60 ${d.visibility === v ? 'bg-brand text-surface' : 'bg-surface text-brand'}`}
+                    className={`min-h-11 flex-1 px-3 font-semibold disabled:opacity-60 ${d.visibility === v ? 'bg-brand text-on-brand' : 'bg-surface text-brand'}`}
                   >
                     {v === 'SECTION' ? 'Lớp' : 'Cả môn'}
                   </button>
@@ -207,7 +210,7 @@ export function DocumentsPanel({
                 <button
                   type="button"
                   disabled={busyId === d.id}
-                  onClick={() => void remove(d)}
+                  onClick={() => setRemoving(d)}
                   aria-label={`Gỡ tài liệu ${d.title}`}
                   className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 font-semibold text-ink disabled:opacity-60"
                 >
@@ -227,7 +230,7 @@ export function DocumentsPanel({
           onCancel={(e) => {
             if (uploading) e.preventDefault();
           }}
-          className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-ink/50 lg:m-auto lg:max-w-md lg:rounded-2xl"
+          className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-black/50 lg:m-auto lg:max-w-md lg:rounded-2xl"
         >
           <form ref={formRef} onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 p-4">
             <p className="text-lg font-bold text-brand">Tải tài liệu lên</p>
@@ -251,7 +254,7 @@ export function DocumentsPanel({
               </label>
             </fieldset>
             {sheetError && <ErrorNote>{sheetError}</ErrorNote>}
-            <button type="submit" disabled={uploading} className="min-h-11 rounded-lg bg-accent px-3 font-semibold text-brand disabled:opacity-60">
+            <button type="submit" disabled={uploading} className="min-h-11 rounded-lg bg-accent px-3 font-semibold text-on-accent disabled:opacity-60">
               {uploading ? 'Đang tải lên...' : 'Tải lên'}
             </button>
             <button
@@ -265,6 +268,19 @@ export function DocumentsPanel({
           </form>
         </dialog>
       )}
+      <ConfirmDialog
+        open={removing !== null}
+        title="Gỡ tài liệu?"
+        confirmLabel="Gỡ tài liệu"
+        errorFallback="Không gỡ được tài liệu."
+        onClose={() => setRemoving(null)}
+        onConfirm={() => (removing ? remove(removing) : Promise.resolve())}
+      >
+        <p>
+          <strong>{removing?.title}</strong> sẽ biến mất khỏi danh sách và trợ lý AI không dùng tài liệu này nữa. Không hoàn tác được.
+        </p>
+        {removing && me && removing.uploader.id !== me.id && <p className="text-muted">Tài liệu này do {removing.uploader.name} tải lên.</p>}
+      </ConfirmDialog>
     </div>
   );
 }

@@ -3,9 +3,15 @@ export interface AiChunk {
   title: string;
 }
 
+/** Câu trả lời và chỉ số các đoạn (trong `chunks` đã truyền vào) thực sự được dùng; rỗng nghĩa là tư liệu không đủ. */
+export interface AiAnswer {
+  text: string;
+  used: number[];
+}
+
 export interface AiProvider {
   embed(texts: string[]): Promise<number[][]>;
-  answer(question: string, chunks: AiChunk[]): Promise<string>;
+  answer(question: string, chunks: AiChunk[]): Promise<AiAnswer>;
 }
 
 export const AI_PROVIDER = Symbol('AI_PROVIDER');

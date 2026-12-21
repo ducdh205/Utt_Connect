@@ -183,7 +183,7 @@ export function PostComposer({
           <ImagePlus size={24} aria-hidden className="text-av4" />
         </button>
       </div>
-      <button type="submit" disabled={busy || !body.trim()} className="min-h-10 w-full rounded-md bg-accent font-bold text-brand disabled:bg-hover disabled:text-muted">
+      <button type="submit" disabled={busy || !body.trim()} className="min-h-10 w-full rounded-md bg-accent font-bold text-on-accent disabled:bg-hover disabled:text-muted">
         Đăng
       </button>
     </ComposerDialog>

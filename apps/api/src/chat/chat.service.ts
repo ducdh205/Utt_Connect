@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
+  FORWARD_TARGETS_MAX,
   CHAT_EVENTS,
   SYNC_OVERLAP_MS,
   compareVnName,
@@ -17,6 +19,7 @@ import { z } from 'zod';
 import { ClassesService } from '../classes/classes.service';
 import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
+import { assertClean } from '../common/text';
 import { paginate } from '../common/pagination';
 import { isUniqueViolation, PrismaService } from '../common/prisma.service';
 import { parseInput } from '../common/validation';
@@ -60,6 +63,9 @@ function decodeContinuation(raw: string): Anchor | null {
 /** Tin nằm sau anchor theo (createdAt, id). */
 const afterAnchor = (a: Anchor) => ({ OR: [{ createdAt: { gt: a.createdAt } }, { createdAt: a.createdAt, id: { gt: a.id } }] });
 const beforeAnchor = (a: Anchor) => ({ OR: [{ createdAt: { lt: a.createdAt } }, { createdAt: a.createdAt, id: { lt: a.id } }] });
+
+/** Thu hồi tin nhắn được trong 24 giờ sau khi gửi. */
+export const RECALL_WINDOW_MS = 24 * 3_600_000;
 
 @Injectable()
 export class ChatService {
@@ -128,6 +134,11 @@ export class ChatService {
     return this.prisma.conversation.findUnique({ where: { id: conversationId }, select: { id: true, type: true, sectionId: true, title: true } });
   }
 
+  private async isActiveMember(userId: string, conversationId: string): Promise<boolean> {
+    const m = await this.prisma.conversationMember.findUnique({ where: { conversationId_userId: { conversationId, userId } }, select: { leftAt: true } });
+    return !!m && !m.leftAt;
+  }
+
   /** Id thành viên hiện tại (leftAt rỗng) của hội thoại. */
   async listActiveMemberIds(conversationId: string): Promise<string[]> {
     const rows = await this.prisma.conversationMember.findMany({ where: { conversationId, leftAt: null }, select: { userId: true } });
@@ -135,18 +146,17 @@ export class ChatService {
   }
 
   /**
-   * Ai đã đọc tin `messageId` của kênh lớp (SECTION hoặc ANNOUNCEMENT). Chỉ giảng viên của lớp (403).
+   * Ai đã đọc tin `messageId`. Xem được: người gửi tin (mọi hội thoại), hoặc giảng viên của lớp sở hữu hội thoại (403 nếu không).
    * "Đã đọc" = lastReadMessageId của thành viên trỏ tới tin ở hoặc sau messageId theo (createdAt, id).
    * Bỏ giảng viên và người gửi tin khỏi hai danh sách.
    */
   async listReaders(userId: string, conversationId: string, messageId: string): Promise<ReadersDto> {
     const conv = await this.prisma.conversation.findUnique({ where: { id: conversationId }, select: { sectionId: true } });
     if (!conv) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy hội thoại.');
-    if (!conv.sectionId || !(await this.classes.isSectionLecturer(userId, conv.sectionId))) {
-      throw new AppError(403, 'FORBIDDEN', 'Chỉ giảng viên của lớp mới xem được danh sách đã đọc.');
-    }
-    const target = await this.prisma.message.findFirst({ where: { id: messageId, conversationId } });
+    const target = await this.prisma.message.findFirst({ where: { id: messageId, conversationId, hiddenAt: null } });
     if (!target) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin nhắn.');
+    const allowed = target.senderId === userId ? await this.isActiveMember(userId, conversationId) : !!conv.sectionId && (await this.classes.isSectionLecturer(userId, conv.sectionId));
+    if (!allowed) throw new AppError(403, 'FORBIDDEN', 'Chỉ người gửi hoặc giảng viên của lớp mới xem được ai đã đọc tin này.');
     const members = await this.prisma.conversationMember.findMany({
       where: { conversationId, leftAt: null, userId: { notIn: [userId, target.senderId] } },
     });
@@ -185,6 +195,8 @@ export class ChatService {
         .map((a) => ({ id: a.id, name: a.name, mime: a.mime, size: a.size })),
       createdAt: m.createdAt.toISOString(),
       pinnedAt: m.pinnedAt?.toISOString() ?? null,
+      editedAt: m.editedAt?.toISOString() ?? null,
+      ...(m.forwarded ? { forwarded: true as const } : {}),
       ...(pollOf.has(m.id) ? { pollId: pollOf.get(m.id) } : {}),
     }));
   }
@@ -198,12 +210,13 @@ export class ChatService {
 
   // ---------- gửi và đọc tin ----------
 
-  async sendMessage(senderId: string, input: SendMessageInput): Promise<MessageDto> {
+  async sendMessage(senderId: string, input: SendMessageInput, opts: { forwarded?: boolean } = {}): Promise<MessageDto> {
     const data = parseInput(sendSchema, input);
     const { conversationId, clientId, replyToId } = data;
     const body = data.body.normalize('NFC').trim();
     const attachmentIds = [...new Set(data.attachmentIds ?? [])];
     if (!body && attachmentIds.length === 0) throw new AppError(422, 'VALIDATION', 'Tin nhắn không được để trống.');
+    assertClean(body);
 
     await this.assertCanPost(senderId, conversationId);
     await this.safety.assertNotRestricted(senderId, 'CHAT');
@@ -220,7 +233,7 @@ export class ChatService {
     try {
       row = await this.prisma.$transaction(async (tx) => {
         const created = await tx.message.create({
-          data: { conversationId, senderId, clientId, body, replyToId: replyToId ?? null },
+          data: { conversationId, senderId, clientId, body, replyToId: replyToId ?? null, forwarded: !!opts.forwarded },
         });
         if (attachmentIds.length > 0) {
           const claimed = await tx.attachment.updateMany({
@@ -435,6 +448,80 @@ export class ChatService {
     if (r.count === 0) return false;
     this.events.emit(CHAT_EVENTS.messageHidden, { conversationId: m.conversationId, messageId } satisfies MessageHiddenEvent);
     return true;
+  }
+
+  /** Kiểm duyệt viên bỏ ẩn tin nhắn (sửa khi ẩn nhầm); thành viên thấy lại ở lần tải hội thoại kế tiếp. Tin người gửi đã thu hồi thì giữ nguyên. */
+  async unhideMessage(messageId: string): Promise<void> {
+    await this.prisma.message.updateMany({ where: { id: messageId, recalledAt: null }, data: { hiddenAt: null } });
+  }
+
+  /**
+   * Chuyển tiếp một tin mình đọc được sang tối đa FORWARD_TARGETS_MAX hội thoại mình gửi được.
+   * Tệp đính kèm được chép thành bản ghi mới (dùng chung nội dung trong kho), nên quyền tải theo hội thoại đích.
+   */
+  async forwardMessage(userId: string, messageId: string, conversationIds: unknown): Promise<MessageDto[]> {
+    const targets = parseInput(
+      z
+        .array(z.string({ error: MESSAGE_INVALID }).min(1, MESSAGE_INVALID), { error: 'Chọn hội thoại để chuyển tiếp.' })
+        .min(1, 'Chọn ít nhất một hội thoại để chuyển tiếp.')
+        .max(FORWARD_TARGETS_MAX, `Mỗi lần chuyển tiếp tối đa ${FORWARD_TARGETS_MAX} hội thoại.`),
+      conversationIds,
+    );
+    const m = await this.prisma.message.findFirst({ where: { id: messageId, hiddenAt: null }, include: { attachments: true } });
+    if (!m) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin nhắn.');
+    await this.assertCanRead(userId, m.conversationId);
+    if (await this.prisma.poll.count({ where: { messageId } })) throw new AppError(422, 'VALIDATION', 'Không chuyển tiếp được tin bình chọn.');
+    const unique = [...new Set(targets)];
+    // Kiểm tra hết trước khi gửi, để không gửi dở dang.
+    for (const id of unique) await this.assertCanPost(userId, id);
+    const out: MessageDto[] = [];
+    for (const conversationId of unique) {
+      const copies = await Promise.all(
+        m.attachments.map((a) =>
+          this.prisma.attachment.create({ data: { uploaderId: userId, storageKey: a.storageKey, name: a.name, mime: a.mime, size: a.size }, select: { id: true } }),
+        ),
+      );
+      out.push(
+        await this.sendMessage(userId, { conversationId, clientId: `fwd-${randomUUID()}`, body: m.body, attachmentIds: copies.map((c) => c.id) }, { forwarded: true }),
+      );
+    }
+    return out;
+  }
+
+  /** Người gửi sửa nội dung tin của mình trong 24 giờ (như thu hồi); tin bình chọn không sửa được. */
+  async editMessage(userId: string, messageId: string, body: unknown): Promise<MessageDto> {
+    const m = await this.prisma.message.findFirst({ where: { id: messageId, hiddenAt: null }, include: { attachments: { select: { id: true } } } });
+    if (!m) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin nhắn.');
+    if (m.senderId !== userId) throw new AppError(403, 'FORBIDDEN', 'Bạn chỉ sửa được tin nhắn của mình.');
+    if (await this.prisma.poll.count({ where: { messageId } })) throw new AppError(422, 'VALIDATION', 'Không sửa được tin bình chọn.');
+    if (Date.now() - m.createdAt.getTime() > RECALL_WINDOW_MS) throw new AppError(409, 'CONFLICT', 'Chỉ sửa được tin nhắn gửi trong vòng 24 giờ.');
+    const text = parseInput(sendSchema.shape.body, body).normalize('NFC').trim();
+    if (!text && m.attachments.length === 0) throw new AppError(422, 'VALIDATION', 'Tin nhắn không được để trống.');
+    assertClean(text);
+    await this.safety.assertNotRestricted(userId, 'CHAT');
+    const editedAt = this.clock.now();
+    const row = await this.prisma.message.update({ where: { id: messageId }, data: { body: text, editedAt }, include: { attachments: true } });
+    this.events.emit(CHAT_EVENTS.messageUpdated, {
+      id: m.id,
+      conversationId: m.conversationId,
+      body: text,
+      editedAt: editedAt.toISOString(),
+    } satisfies MessageUpdatedPayload);
+    return (await this.toMessageDtos([row]))[0];
+  }
+
+  /** Người gửi thu hồi tin của mình trong 24 giờ: tin biến mất với mọi thành viên (phát `message:updated {hidden}`). */
+  async recallMessage(userId: string, messageId: string): Promise<void> {
+    const m = await this.prisma.message.findFirst({ where: { id: messageId, hiddenAt: null }, select: { senderId: true, createdAt: true } });
+    if (!m) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin nhắn.');
+    if (m.senderId !== userId) throw new AppError(403, 'FORBIDDEN', 'Bạn chỉ thu hồi được tin nhắn của mình.');
+    // Giờ gửi do cơ sở dữ liệu đặt theo đồng hồ thật, nên so với giờ thật.
+    if (Date.now() - m.createdAt.getTime() > RECALL_WINDOW_MS) {
+      throw new AppError(409, 'CONFLICT', 'Chỉ thu hồi được tin nhắn gửi trong vòng 24 giờ.');
+    }
+    const now = this.clock.now();
+    await this.prisma.message.update({ where: { id: messageId }, data: { recalledAt: now } });
+    await this.hideMessage(messageId);
   }
 
   /** Tin bị báo cáo cùng `before` tin liền trước nó (bỏ tin đã ẩn) theo (createdAt, id), cũ đến mới. Không kiểm tư cách thành viên. */
