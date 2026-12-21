@@ -232,6 +232,8 @@ test('hàng đợi gửi lại theo người dùng: tin của người khác kh�
   expect(await bodies(student, conv.id)).not.toContain(foreign);
   await expect(student.getByText(foreign)).toHaveCount(0);
 
+  // Trong khung tin thanh dưới bị ẩn: quay về danh sách rồi mới mở Menu.
+  await student.getByRole('link', { name: 'Quay lại danh sách' }).click();
   await student.getByRole('link', { name: 'Menu', exact: true }).click();
   await student.getByRole('button', { name: 'Đăng xuất' }).click();
   await expect(student).toHaveURL(/\/login$/);

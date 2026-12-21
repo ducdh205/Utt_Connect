@@ -66,6 +66,7 @@ test.describe('khung giao diện', () => {
     await search.press('Enter');
     await expect(page).toHaveURL(/\/search\?q=Sinh$/);
     await expect(page.getByRole('searchbox', { name: /Tìm người, bài viết/ })).toHaveValue('Sinh');
-    await expect(page.getByTestId('search-people').getByTestId('person').first()).toBeVisible();
+    // Dữ liệu demo không có ai tên "Sinh" nhưng có bài viết chứa chữ này (tìm không phân biệt dấu).
+    await expect(page.getByTestId('search-posts').getByRole('article').first()).toBeVisible();
   });
 });

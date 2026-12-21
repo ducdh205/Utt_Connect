@@ -272,5 +272,7 @@ test('PWA: manifest hợp lệ, biểu tượng tải được, trang có liên 
   await page.goto('/login');
   await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href', '/manifest.webmanifest');
   await expect(page.locator('link[rel=apple-touch-icon]')).toHaveCount(1);
-  await expect(page.locator('meta[name=theme-color]')).toHaveAttribute('content', '#262262');
+  // Hai màu thanh trình duyệt: giao diện sáng và giao diện tối.
+  await expect(page.locator('meta[name=theme-color][media="(prefers-color-scheme: light)"]')).toHaveAttribute('content', '#262262');
+  await expect(page.locator('meta[name=theme-color][media="(prefers-color-scheme: dark)"]')).toHaveAttribute('content', '#242526');
 });
