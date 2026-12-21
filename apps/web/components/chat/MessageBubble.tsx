@@ -1,10 +1,14 @@
 'use client';
 
 import { attachmentUrl, type MessageDto } from '@utt/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { Paperclip, Pin, Reply } from 'lucide-react';
+import { useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { Avatar } from '@/components/ui/Avatar';
-import { formatTime } from '@/lib/time';
+import { apiFetch, errorMessage } from '@/lib/api';
+import { patchInThread } from '@/lib/chat';
+import { formatDateTime, formatTime } from '@/lib/time';
 import { MessageMenu } from './MessageMenu';
 import { PollCard } from './PollCard';
 
@@ -37,6 +41,7 @@ function radius(mine: boolean, g: GroupPos): string {
 }
 
 export function MessageBubble({ message, mine, showSender, replyTo, onReply, canPin, onTogglePin, inClass, group = 'single', showStatus }: BubbleProps) {
+  const [editing, setEditing] = useState(false);
   const pinButton = canPin && onTogglePin && <PinButton pinned={!!message.pinnedAt} onClick={() => onTogglePin(message)} />;
   const startsGroup = group === 'single' || group === 'first';
   const endsGroup = group === 'single' || group === 'last';
@@ -71,7 +76,7 @@ export function MessageBubble({ message, mine, showSender, replyTo, onReply, can
         {mine && (
           <span className={actions}>
             {pinButton}
-            <MessageMenu message={message} inClass={inClass} />
+            <MessageMenu message={message} inClass={inClass} onEdit={() => setEditing(true)} />
             <ReplyButton onClick={() => onReply(message)} />
           </span>
         )}
@@ -85,7 +90,12 @@ export function MessageBubble({ message, mine, showSender, replyTo, onReply, can
               {replyTo.sender.name}: {replyTo.body || '[Tệp đính kèm]'}
             </p>
           )}
-          {message.body}
+          {editing ? <EditBox message={message} onDone={() => setEditing(false)} /> : message.body}
+          {message.editedAt && !editing && (
+            <span title={`Sửa lúc ${formatDateTime(message.editedAt)}`} className={`ml-1 text-xs ${mine ? 'text-surface/70' : 'text-muted'}`}>
+              (đã chỉnh sửa)
+            </span>
+          )}
           {time}
           {message.attachments.map((a) =>
             isImage(a.mime) ? (
@@ -117,6 +127,59 @@ export function MessageBubble({ message, mine, showSender, replyTo, onReply, can
       )}
       {mine && showStatus && <span className="px-1 text-xs text-muted">đã gửi ✓ {formatTime(message.createdAt)}</span>}
     </div>
+  );
+}
+
+/** Sửa tin ngay trong bong bóng: Enter để lưu (Shift+Enter xuống dòng), Escape để hủy. */
+function EditBox({ message, onDone }: { message: MessageDto; onDone: () => void }) {
+  const qc = useQueryClient();
+  const [text, setText] = useState(message.body);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    if (busy) return;
+    if (text.trim() === message.body.trim()) return onDone();
+    setBusy(true);
+    setError(null);
+    try {
+      const m = await apiFetch<MessageDto>(`/messages/${message.id}`, { method: 'PATCH', body: JSON.stringify({ body: text }) });
+      patchInThread(qc, m.conversationId, m.id, { body: m.body, editedAt: m.editedAt });
+      onDone();
+    } catch (e) {
+      setError(errorMessage(e, 'Không sửa được tin nhắn.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <span className="flex min-w-56 flex-col gap-1">
+      <textarea
+        aria-label="Sửa tin nhắn"
+        autoFocus
+        value={text}
+        rows={Math.min(6, Math.max(2, text.split('\n').length))}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') onDone();
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            void save();
+          }
+        }}
+        className="w-full resize-none rounded-lg bg-surface px-2 py-1 text-base text-ink focus:outline-none"
+      />
+      {error && <span role="alert" className="text-sm text-surface">{error}</span>}
+      <span className="flex justify-end gap-2 text-sm">
+        <button type="button" onClick={onDone} className="min-h-9 rounded-md px-3 font-semibold underline">
+          Hủy
+        </button>
+        <button type="button" disabled={busy || (!text.trim() && message.attachments.length === 0)} onClick={() => void save()} className="min-h-9 rounded-md bg-accent px-3 font-bold text-brand disabled:opacity-50">
+          Lưu
+        </button>
+      </span>
+    </span>
   );
 }
 

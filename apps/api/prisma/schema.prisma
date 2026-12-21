@@ -354,6 +354,8 @@ model Message {
   hiddenAt       DateTime?
   /** Người gửi thu hồi (khác hiddenAt của kiểm duyệt; tin thu hồi cũng có hiddenAt để mọi truy vấn bỏ qua). */
   recalledAt     DateTime?
+  /** Lần người gửi sửa nội dung gần nhất. */
+  editedAt       DateTime?
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender       User         @relation(fields: [senderId], references: [id])

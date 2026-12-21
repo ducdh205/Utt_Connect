@@ -2,7 +2,7 @@
 
 import type { MessageDto } from '@utt/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { FileDown, HelpCircle, MoreHorizontal, Undo2 } from 'lucide-react';
+import { FileDown, HelpCircle, MoreHorizontal, Pencil, Undo2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -15,7 +15,7 @@ const RECALL_WINDOW_MS = 24 * 3_600_000;
 type Notice = { text: string; href?: string; linkLabel?: string };
 
 /** Menu "⋯" trên tin của chính mình: thu hồi (trong 24 giờ); trong hội thoại lớp còn lưu thành câu hỏi của môn, lưu tệp vào tài liệu. */
-export function MessageMenu({ message, inClass }: { message: MessageDto; inClass?: boolean }) {
+export function MessageMenu({ message, inClass, onEdit }: { message: MessageDto; inClass?: boolean; onEdit?: () => void }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [recalling, setRecalling] = useState(false);
@@ -84,6 +84,8 @@ export function MessageMenu({ message, inClass }: { message: MessageDto; inClass
 
   const canSaveQuestion = inClass && !!message.body.trim();
   const canSaveFiles = inClass && message.attachments.length > 0;
+  // Sửa cùng hạn với thu hồi; tin chỉ có tệp vẫn thêm được chữ.
+  const canEdit = canRecall && !!onEdit;
   if (!canRecall && !canSaveQuestion && !canSaveFiles) return null;
 
   return (
@@ -93,6 +95,21 @@ export function MessageMenu({ message, inClass }: { message: MessageDto; inClass
       </button>
       {open && (
         <ul role="menu" className="absolute right-0 bottom-full z-30 w-56 rounded-lg border border-line bg-surface py-1 shadow-lg">
+          {canEdit && (
+            <li role="none">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  onEdit?.();
+                }}
+                className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-ink"
+              >
+                <Pencil size={18} aria-hidden /> Sửa
+              </button>
+            </li>
+          )}
           {canRecall && (
             <li role="none">
               <button

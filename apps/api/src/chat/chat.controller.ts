@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import type { SessionUser } from '../auth/session.service';
 import { CurrentUser } from '../common/decorators/current-user';
@@ -23,6 +23,12 @@ const pinSchema = z.object({ pinned: z.boolean({ error: 'Cần có pinned (true/
 @Controller('messages')
 export class MessagesController {
   constructor(private readonly chat: ChatService) {}
+
+  /** Người gửi sửa nội dung tin của mình (trong 24 giờ). */
+  @Patch(':id')
+  edit(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string, @Body() b: { body?: unknown } | undefined) {
+    return this.chat.editMessage(user.id, id, b?.body);
+  }
 
   /** Người gửi thu hồi tin của mình (trong 24 giờ). */
   @Delete(':id')

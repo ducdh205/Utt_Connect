@@ -108,4 +108,7 @@ export interface MessageUpdatedPayload {
   hidden?: true;
   pinnedAt?: string | null;
   pollId?: string;
+  /** Người gửi sửa tin: nội dung mới. */
+  body?: string;
+  editedAt?: string;
 }

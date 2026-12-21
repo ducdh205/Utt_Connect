@@ -17,6 +17,8 @@ export interface MessageDto {
   attachments: AttachmentDto[];
   createdAt: string;
   pinnedAt: string | null;
+  /** Lần người gửi sửa gần nhất; null nếu chưa sửa. */
+  editedAt: string | null;
   /** Có khi tin là một bình chọn; lấy chi tiết bằng GET /polls/:id. */
   pollId?: string;
 }

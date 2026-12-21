@@ -189,6 +189,7 @@ export class ChatService {
         .map((a) => ({ id: a.id, name: a.name, mime: a.mime, size: a.size })),
       createdAt: m.createdAt.toISOString(),
       pinnedAt: m.pinnedAt?.toISOString() ?? null,
+      editedAt: m.editedAt?.toISOString() ?? null,
       ...(pollOf.has(m.id) ? { pollId: pollOf.get(m.id) } : {}),
     }));
   }
@@ -445,6 +446,28 @@ export class ChatService {
   /** Kiểm duyệt viên bỏ ẩn tin nhắn (sửa khi ẩn nhầm); thành viên thấy lại ở lần tải hội thoại kế tiếp. Tin người gửi đã thu hồi thì giữ nguyên. */
   async unhideMessage(messageId: string): Promise<void> {
     await this.prisma.message.updateMany({ where: { id: messageId, recalledAt: null }, data: { hiddenAt: null } });
+  }
+
+  /** Người gửi sửa nội dung tin của mình trong 24 giờ (như thu hồi); tin bình chọn không sửa được. */
+  async editMessage(userId: string, messageId: string, body: unknown): Promise<MessageDto> {
+    const m = await this.prisma.message.findFirst({ where: { id: messageId, hiddenAt: null }, include: { attachments: { select: { id: true } } } });
+    if (!m) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin nhắn.');
+    if (m.senderId !== userId) throw new AppError(403, 'FORBIDDEN', 'Bạn chỉ sửa được tin nhắn của mình.');
+    if (await this.prisma.poll.count({ where: { messageId } })) throw new AppError(422, 'VALIDATION', 'Không sửa được tin bình chọn.');
+    if (Date.now() - m.createdAt.getTime() > RECALL_WINDOW_MS) throw new AppError(409, 'CONFLICT', 'Chỉ sửa được tin nhắn gửi trong vòng 24 giờ.');
+    const text = parseInput(sendSchema.shape.body, body).normalize('NFC').trim();
+    if (!text && m.attachments.length === 0) throw new AppError(422, 'VALIDATION', 'Tin nhắn không được để trống.');
+    assertClean(text);
+    await this.safety.assertNotRestricted(userId, 'CHAT');
+    const editedAt = this.clock.now();
+    const row = await this.prisma.message.update({ where: { id: messageId }, data: { body: text, editedAt }, include: { attachments: true } });
+    this.events.emit(CHAT_EVENTS.messageUpdated, {
+      id: m.id,
+      conversationId: m.conversationId,
+      body: text,
+      editedAt: editedAt.toISOString(),
+    } satisfies MessageUpdatedPayload);
+    return (await this.toMessageDtos([row]))[0];
   }
 
   /** Người gửi thu hồi tin của mình trong 24 giờ: tin biến mất với mọi thành viên (phát `message:updated {hidden}`). */

@@ -28,6 +28,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         patchInThread(qc, u.conversationId, u.id, { pinnedAt: u.pinnedAt });
         void qc.invalidateQueries({ queryKey: pinnedKey(u.conversationId) });
       }
+      if (u.editedAt) patchInThread(qc, u.conversationId, u.id, { body: u.body ?? '', editedAt: u.editedAt });
       if (u.pollId) void qc.invalidateQueries({ queryKey: pollKey(u.pollId) });
       void qc.invalidateQueries({ queryKey: conversationsKey });
     };
