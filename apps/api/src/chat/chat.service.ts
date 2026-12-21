@@ -17,6 +17,7 @@ import { z } from 'zod';
 import { ClassesService } from '../classes/classes.service';
 import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
+import { assertClean } from '../common/text';
 import { paginate } from '../common/pagination';
 import { isUniqueViolation, PrismaService } from '../common/prisma.service';
 import { parseInput } from '../common/validation';
@@ -60,6 +61,9 @@ function decodeContinuation(raw: string): Anchor | null {
 /** Tin nằm sau anchor theo (createdAt, id). */
 const afterAnchor = (a: Anchor) => ({ OR: [{ createdAt: { gt: a.createdAt } }, { createdAt: a.createdAt, id: { gt: a.id } }] });
 const beforeAnchor = (a: Anchor) => ({ OR: [{ createdAt: { lt: a.createdAt } }, { createdAt: a.createdAt, id: { lt: a.id } }] });
+
+/** Thu hồi tin nhắn được trong 24 giờ sau khi gửi. */
+export const RECALL_WINDOW_MS = 24 * 3_600_000;
 
 @Injectable()
 export class ChatService {
@@ -204,6 +208,7 @@ export class ChatService {
     const body = data.body.normalize('NFC').trim();
     const attachmentIds = [...new Set(data.attachmentIds ?? [])];
     if (!body && attachmentIds.length === 0) throw new AppError(422, 'VALIDATION', 'Tin nhắn không được để trống.');
+    assertClean(body);
 
     await this.assertCanPost(senderId, conversationId);
     await this.safety.assertNotRestricted(senderId, 'CHAT');
@@ -435,6 +440,25 @@ export class ChatService {
     if (r.count === 0) return false;
     this.events.emit(CHAT_EVENTS.messageHidden, { conversationId: m.conversationId, messageId } satisfies MessageHiddenEvent);
     return true;
+  }
+
+  /** Kiểm duyệt viên bỏ ẩn tin nhắn (sửa khi ẩn nhầm); thành viên thấy lại ở lần tải hội thoại kế tiếp. Tin người gửi đã thu hồi thì giữ nguyên. */
+  async unhideMessage(messageId: string): Promise<void> {
+    await this.prisma.message.updateMany({ where: { id: messageId, recalledAt: null }, data: { hiddenAt: null } });
+  }
+
+  /** Người gửi thu hồi tin của mình trong 24 giờ: tin biến mất với mọi thành viên (phát `message:updated {hidden}`). */
+  async recallMessage(userId: string, messageId: string): Promise<void> {
+    const m = await this.prisma.message.findFirst({ where: { id: messageId, hiddenAt: null }, select: { senderId: true, createdAt: true } });
+    if (!m) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin nhắn.');
+    if (m.senderId !== userId) throw new AppError(403, 'FORBIDDEN', 'Bạn chỉ thu hồi được tin nhắn của mình.');
+    // Giờ gửi do cơ sở dữ liệu đặt theo đồng hồ thật, nên so với giờ thật.
+    if (Date.now() - m.createdAt.getTime() > RECALL_WINDOW_MS) {
+      throw new AppError(409, 'CONFLICT', 'Chỉ thu hồi được tin nhắn gửi trong vòng 24 giờ.');
+    }
+    const now = this.clock.now();
+    await this.prisma.message.update({ where: { id: messageId }, data: { recalledAt: now } });
+    await this.hideMessage(messageId);
   }
 
   /** Tin bị báo cáo cùng `before` tin liền trước nó (bỏ tin đã ẩn) theo (createdAt, id), cũ đến mới. Không kiểm tư cách thành viên. */

@@ -19,6 +19,8 @@ import type { PostAccess } from '../chat/post-access';
 import { AUDIT, type AuditPort } from '../common/audit';
 import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
+import { assertClean, excerpt } from '../common/text';
+import { NotificationsService } from '../notifications/notifications.service';
 import { paginate } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
 import { parseInput } from '../common/validation';
@@ -105,6 +107,7 @@ export class FeedService implements PostAccess, OnModuleInit {
     private readonly safety: SafetyService,
     @Inject(AUDIT) private readonly audit: AuditPort,
     @Inject(CLOCK) private readonly clock: Clock,
+    private readonly notifications: NotificationsService,
   ) {}
 
   onModuleInit(): void {
@@ -125,6 +128,7 @@ export class FeedService implements PostAccess, OnModuleInit {
     await this.safety.assertNotRestricted(authorId, 'POST');
     if (input.pageId) await this.assertCanPostAsPage(authorId, input.pageId);
     const data = parseInput(postSchema, { topic: input.topic, body: input.body, departmentId: input.departmentId, imageIds: input.imageIds });
+    assertClean(data.body);
     const imageIds = [...new Set(data.imageIds ?? [])];
     if (imageIds.length !== (data.imageIds ?? []).length) throw new AppError(422, 'VALIDATION', 'Ảnh đính kèm bị lặp.');
     if (data.departmentId && !(await this.users.departmentExists(data.departmentId))) {
@@ -139,6 +143,26 @@ export class FeedService implements PostAccess, OnModuleInit {
       return post.id;
     });
     const row = await this.prisma.post.findUniqueOrThrow({ where: { id }, include: postInclude(authorId) });
+    return (await this.toDtos([row]))[0];
+  }
+
+  /** Tác giả sửa nội dung (và chủ đề nếu gửi kèm) bài của mình; ghi editedAt để người đọc biết bài đã sửa. */
+  async updatePost(authorId: string, postId: string, input: { body?: unknown; topic?: unknown }): Promise<PostDto> {
+    const post = await this.prisma.post.findFirst({ where: { id: postId, hiddenAt: null }, select: { authorId: true, topic: true } });
+    if (!post) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy bài viết này.');
+    if (post.authorId !== authorId) throw new AppError(403, 'FORBIDDEN', 'Bạn chỉ sửa được bài viết của mình.');
+    await this.safety.assertNotRestricted(authorId, 'POST');
+    const data = parseInput(postSchema.pick({ topic: true, body: true }), { topic: input.topic ?? post.topic, body: input.body });
+    assertClean(data.body);
+    await this.prisma.post.update({ where: { id: postId }, data: { body: data.body, topic: data.topic, editedAt: this.clock.now() } });
+    const row = await this.prisma.post.findUniqueOrThrow({ where: { id: postId }, include: postInclude(authorId) });
+    return (await this.toDtos([row]))[0];
+  }
+
+  /** Một bài (mở từ thông báo hoặc liên kết). Bài đã ẩn/xóa thì 404. */
+  async getPost(viewerId: string, postId: string): Promise<PostDto> {
+    const row = await this.prisma.post.findFirst({ where: { id: postId, hiddenAt: null }, include: postInclude(viewerId) });
+    if (!row) throw new AppError(404, 'NOT_FOUND', 'Bài viết này không còn nữa.');
     return (await this.toDtos([row]))[0];
   }
 
@@ -188,7 +212,36 @@ export class FeedService implements PostAccess, OnModuleInit {
       update: {},
       create: { postId, userId },
     });
+    await this.notifyAuthor(userId, postId, 'post.reacted', (name) => `${name} đã thích bài viết của bạn`, null, true);
     return this.reactionState(userId, postId);
+  }
+
+  /**
+   * Báo tác giả bài khi có người khác tương tác. `once`: mỗi người chỉ báo một lần cho mỗi bài
+   * (bỏ thích rồi thích lại không báo lại). Lỗi gửi thông báo không làm hỏng thao tác chính.
+   */
+  private async notifyAuthor(actorId: string, postId: string, type: string, title: (name: string) => string, body: string | null, once = false) {
+    try {
+      const post = await this.prisma.post.findUnique({ where: { id: postId }, select: { authorId: true, body: true } });
+      if (!post || post.authorId === actorId) return;
+      if (once) {
+        const dup = await this.prisma.notification.findFirst({
+          where: { userId: post.authorId, type, AND: [{ payload: { path: ['postId'], equals: postId } }, { payload: { path: ['actorId'], equals: actorId } }] },
+          select: { id: true },
+        });
+        if (dup) return;
+      }
+      const actor = await this.users.findById(actorId);
+      await this.notifications.notify([post.authorId], type, {
+        title: title(actor?.name ?? 'Một người'),
+        body: body ?? excerpt(post.body),
+        url: `/?post=${postId}`,
+        postId,
+        actorId,
+      });
+    } catch {
+      // Thông báo là phụ: không chặn thích/bình luận.
+    }
   }
 
   async unreact(userId: string, postId: string): Promise<ReactionDto> {
@@ -200,8 +253,10 @@ export class FeedService implements PostAccess, OnModuleInit {
   async comment(userId: string, postId: string, body: unknown): Promise<CommentDto> {
     await this.safety.assertNotRestricted(userId, 'POST');
     const data = parseInput(commentSchema, { body });
+    assertClean(data.body);
     await this.requireVisible(postId);
     const row = await this.prisma.comment.create({ data: { postId, authorId: userId, body: data.body } });
+    await this.notifyAuthor(userId, postId, 'post.commented', (name) => `${name} đã bình luận bài viết của bạn`, excerpt(data.body));
     return (await this.toCommentDtos([row]))[0];
   }
 
@@ -226,6 +281,18 @@ export class FeedService implements PostAccess, OnModuleInit {
   async hidePost(actorId: string, postId: string): Promise<void> {
     await this.users.assertStaff(actorId, 'Bạn không có quyền ẩn bài viết.');
     await this.setHidden(postId);
+  }
+
+  /** Kiểm duyệt viên bỏ ẩn bài (sửa khi ẩn nhầm). */
+  async unhidePost(actorId: string, postId: string): Promise<void> {
+    await this.users.assertStaff(actorId, 'Bạn không có quyền bỏ ẩn bài viết.');
+    await this.prisma.post.updateMany({ where: { id: postId }, data: { hiddenAt: null } });
+  }
+
+  /** Kiểm duyệt viên bỏ ẩn bình luận. */
+  async unhideComment(actorId: string, commentId: string): Promise<void> {
+    await this.users.assertStaff(actorId, 'Bạn không có quyền bỏ ẩn bình luận.');
+    await this.prisma.comment.updateMany({ where: { id: commentId }, data: { hiddenAt: null } });
   }
 
   /** Thông tin tối thiểu của bài cho hàng đợi báo cáo; không kiểm quyền. */
@@ -302,6 +369,7 @@ export class FeedService implements PostAccess, OnModuleInit {
       commentCount: r._count.comments,
       reactedByMe: r.reactions.length > 0,
       createdAt: r.createdAt.toISOString(),
+      editedAt: r.editedAt?.toISOString() ?? null,
     }));
   }
 

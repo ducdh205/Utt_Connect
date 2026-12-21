@@ -31,7 +31,7 @@ describe('market: chợ sinh viên', () => {
     return chat.sendMessage(buyerId, { conversationId: conv.id, clientId: `mk-${++seq}`, body: 'Mình muốn mua' });
   }
 
-  const base = { title: 'Giáo trình Giải tích 1', price: 50000, category: 'TEXTBOOK', photoIds: [] as string[] };
+  const base = { title: 'Giáo trình Giải tích 1', price: 50000, category: 'Giáo trình', photoIds: [] as string[] };
 
   it('đang học môn X → sách môn X đứng đầu suggestListings; loại tin của mình, tin bị chặn, tin đã bán, tin bị ẩn; tối đa 20', async () => {
     const lecturer = await f.user({ role: 'LECTURER' });
@@ -239,6 +239,7 @@ describe('market: chợ sinh viên', () => {
     }
     await expect(market.createListing(seller.id, { ...base, title: '  ' })).rejects.toMatchObject({ status: 422 });
     await expect(market.createListing(seller.id, { ...base, category: '' })).rejects.toMatchObject({ status: 422 });
+    await expect(market.createListing(seller.id, { ...base, category: 'Phương tiện' })).rejects.toMatchObject({ status: 422 });
     await expect(market.createListing(seller.id, { ...base, courseId: NIL })).rejects.toMatchObject({ status: 422 });
     await expect(market.createListing(seller.id, { ...base, photoIds: [NIL] })).rejects.toMatchObject({ status: 422 });
     await expect(market.createListing(seller.id, { ...base, price: 0 })).resolves.toMatchObject({ price: 0 });
@@ -279,7 +280,7 @@ describe('market: chợ sinh viên', () => {
     const ids: string[] = [];
     for (let i = 0; i < 5; i++) {
       ctx.clock.advance(1000);
-      ids.push((await market.createListing(seller.id, { ...base, title: `Tin ${i}`, category: i % 2 ? 'ELECTRONICS' : 'TEXTBOOK', courseId: i === 0 ? sec.courseId : undefined })).id);
+      ids.push((await market.createListing(seller.id, { ...base, title: `Tin ${i}`, category: i % 2 ? 'Đồ điện tử' : 'Giáo trình', courseId: i === 0 ? sec.courseId : undefined })).id);
     }
     const agent = await loginAs(ctx, 'mua@demo.test');
     const p1 = await agent.get('/api/market/listings?limit=2');
@@ -288,7 +289,7 @@ describe('market: chợ sinh viên', () => {
     const p2 = await agent.get(`/api/market/listings?limit=2&cursor=${p1.body.nextCursor}`);
     expect(p2.body.items.map((x: { id: string }) => x.id)).toEqual([ids[2], ids[1]]);
     expect((await agent.get('/api/market/listings?cursor=xyz')).status).toBe(422);
-    const el = await agent.get('/api/market/listings?category=ELECTRONICS');
+    const el = await agent.get(`/api/market/listings?category=${encodeURIComponent('Đồ điện tử')}`);
     expect(el.body.items.map((x: { id: string }) => x.id)).toEqual([ids[3], ids[1]]);
     const co = await agent.get(`/api/market/listings?courseId=${sec.courseId}`);
     expect(co.body.items.map((x: { id: string }) => x.id)).toEqual([ids[0]]);

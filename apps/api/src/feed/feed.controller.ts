@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import type { SessionUser } from '../auth/session.service';
 import { parseLimit } from '../chat/chat.controller';
 import { CurrentUser } from '../common/decorators/current-user';
@@ -48,6 +48,16 @@ export class FeedController {
       pageId: typeof b.pageId === 'string' ? b.pageId : null,
       imageIds: b.imageIds,
     });
+  }
+
+  @Get('posts/:id')
+  get(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string) {
+    return this.feed.getPost(user.id, id);
+  }
+
+  @Patch('posts/:id')
+  update(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string, @Body() body: Record<string, unknown> | undefined) {
+    return this.feed.updatePost(user.id, id, { body: body?.body, topic: body?.topic });
   }
 
   @Delete('posts/:id')

@@ -159,6 +159,14 @@ describe('công cụ lớp học: nhóm, hạn nộp, bình chọn, ghim, giờ 
       expect(mine.body.items[0]).toMatchObject({ sectionId: section.id });
     });
 
+    it('hạn nộp ở thời điểm đã qua → 422', async () => {
+      const { section } = await setup();
+      const gv = await loginAs(ctx, 'gv@demo.test');
+      const res = await gv.post(`/api/sections/${section.id}/deadlines`).send({ title: 'Nộp muộn', kind: 'SUBMISSION', dueAt: '2026-12-07T03:00:00Z' });
+      expect(res.status).toBe(422);
+      expect(res.body.message).toMatch(/đã qua/);
+    });
+
     it('sendDueReminders lúc dueAt-24h gửi một lần; chạy lại → 0', async () => {
       const { sv1, sv2, sv3, leader, section, lecturer } = await setup();
       await ctx.prisma.enrollment.update({ where: { userId_sectionId: { userId: sv3.id, sectionId: section.id } }, data: { status: 'WITHDRAWN' } });

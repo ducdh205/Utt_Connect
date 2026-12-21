@@ -49,6 +49,20 @@ export class AdminController {
     return { ok: true };
   }
 
+  @Post('users/:id/lock')
+  @HttpCode(200)
+  async lock(@CurrentUser() user: SessionUser, @Param('id', USER_ID) id: string, @Body() body: { reason?: unknown } | undefined) {
+    await this.admin.lock(user.id, id, typeof body?.reason === 'string' ? body.reason : undefined);
+    return { ok: true };
+  }
+
+  @Post('users/:id/unlock')
+  @HttpCode(200)
+  async unlock(@CurrentUser() user: SessionUser, @Param('id', USER_ID) id: string) {
+    await this.admin.unlock(user.id, id);
+    return { ok: true };
+  }
+
   @Patch('users/:id/role')
   changeRole(@CurrentUser() user: SessionUser, @Param('id', USER_ID) id: string, @Body() body: { role?: unknown } | undefined) {
     return this.admin.changeRole(user.id, id, body?.role);

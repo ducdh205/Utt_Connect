@@ -1,7 +1,7 @@
 'use client';
 
 import { TOPIC_LABELS, type PostDto, type ReactionDto } from '@utt/shared';
-import { Heart, MessageCircle } from 'lucide-react';
+import { Heart, MessageCircle, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
@@ -11,27 +11,33 @@ import { ImageGrid } from '@/components/ui/ImageGrid';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { formatDateTime, formatRelative } from '@/lib/time';
 import { CommentSection } from './CommentSection';
+import { PostEditDialog } from './PostEditDialog';
 
 const LONG_CHARS = 400;
 const LONG_LINES = 6;
 
 export function PostCard({
-  post,
+  post: initial,
   canDelete,
   viewerId,
+  initialComments,
   onDeleted,
   onError,
 }: {
+  /** Mở sẵn khung bình luận (bài mở từ thông báo). */
+  initialComments?: boolean;
   post: PostDto;
   canDelete: boolean;
   viewerId?: string;
   onDeleted: (id: string) => void;
   onError: (message: string) => void;
 }) {
+  const [post, setPost] = useState(initial);
+  const [editing, setEditing] = useState(false);
   const [liked, setLiked] = useState(post.reactedByMe);
   const [likes, setLikes] = useState(post.reactionCount);
   const [comments, setComments] = useState(post.commentCount);
-  const [showComments, setShowComments] = useState(false);
+  const [showComments, setShowComments] = useState(!!initialComments);
   const [focusComment, setFocusComment] = useState(false);
   const [busy, setBusy] = useState(false);
   const isLong = post.body.length > LONG_CHARS || post.body.split('\n').length > LONG_LINES;
@@ -85,20 +91,25 @@ export function PostCard({
             </time>
             <span aria-hidden>·</span>
             <span className="font-semibold text-info">{TOPIC_LABELS[post.topic]}</span>
+            {post.editedAt && (
+              <>
+                <span aria-hidden>·</span>
+                <span title={`Sửa lúc ${formatDateTime(post.editedAt)}`}>Đã chỉnh sửa</span>
+              </>
+            )}
           </p>
         </div>
-        {(!mine || canDelete) && (
-          <SafetyMenu
-            className="-mt-1 -mr-2 shrink-0"
-            targetType="POST"
-            targetId={post.id}
-            noun="bài viết"
-            report={!mine}
-            block={mine ? undefined : { userId: post.author.id, name: post.author.name }}
-            onBlocked={() => onDeleted(post.id)}
-            remove={canDelete ? { confirm: 'Xóa bài viết này? Bài sẽ biến mất khỏi bảng tin.', onConfirm: remove } : undefined}
-          />
-        )}
+        <SafetyMenu
+          className="-mt-1 -mr-2 shrink-0"
+          targetType="POST"
+          targetId={post.id}
+          noun="bài viết"
+          actions={mine ? [{ label: 'Sửa bài viết', icon: <Pencil size={18} aria-hidden />, onSelect: () => setEditing(true) }] : []}
+          report={!mine}
+          block={mine ? undefined : { userId: post.author.id, name: post.author.name }}
+          onBlocked={() => onDeleted(post.id)}
+          remove={canDelete ? { confirm: 'Xóa bài viết này? Bài sẽ biến mất khỏi bảng tin.', onConfirm: remove } : undefined}
+        />
       </header>
       <div className="px-4 pt-2 pb-3">
         <p className={`break-words whitespace-pre-wrap text-ink ${big ? 'text-2xl' : 'text-base'} ${expanded ? '' : 'line-clamp-5'}`}>{post.body}</p>
@@ -141,6 +152,7 @@ export function PostCard({
           <span aria-hidden>Bình luận</span>
         </button>
       </footer>
+      {editing && <PostEditDialog open post={post} onClose={() => setEditing(false)} onSaved={(p) => setPost((old) => ({ ...old, body: p.body, topic: p.topic, editedAt: p.editedAt }))} />}
       {showComments && <CommentSection postId={post.id} autoFocus={focusComment} onCommented={() => setComments((n) => n + 1)} />}
     </Card>
   );

@@ -71,7 +71,7 @@ export function MessageBubble({ message, mine, showSender, replyTo, onReply, can
         {mine && (
           <span className={actions}>
             {pinButton}
-            {inClass && (message.body.trim() || message.attachments.length > 0) && <MessageMenu message={message} />}
+            <MessageMenu message={message} inClass={inClass} />
             <ReplyButton onClick={() => onReply(message)} />
           </span>
         )}

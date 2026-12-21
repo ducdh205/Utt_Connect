@@ -42,6 +42,7 @@ test('sinh viên tải tài liệu lên lớp, bạn cùng môn đánh giá, và
 
   // Dọn: gỡ tài liệu vừa tải (người tải gỡ được ngay trên trang môn).
   await onCourse.getByRole('button', { name: /^Gỡ tài liệu/ }).click();
+  await page.getByRole('dialog', { name: 'Gỡ tài liệu?' }).getByRole('button', { name: 'Gỡ tài liệu' }).click();
   await expect(onCourse).toHaveCount(0);
 });
 
@@ -86,5 +87,6 @@ test('giảng viên đổi phạm vi Lớp → Cả môn; sinh viên không th�
   await expect(item).toContainText('· Cả môn');
 
   await item.getByRole('button', { name: /^Gỡ tài liệu/ }).click();
+  await page.getByRole('dialog', { name: 'Gỡ tài liệu?' }).getByRole('button', { name: 'Gỡ tài liệu' }).click();
   await expect(item).toHaveCount(0);
 });

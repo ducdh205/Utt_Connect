@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import type { SessionUser } from '../auth/session.service';
 import { parseLimit } from '../chat/chat.controller';
 import { CurrentUser } from '../common/decorators/current-user';
@@ -13,7 +13,7 @@ export class MarketController {
 
   @Post('listings')
   create(@CurrentUser() user: SessionUser, @Body() b: Record<string, unknown> | undefined) {
-    return this.market.createListing(user.id, { title: b?.title, price: b?.price, category: b?.category, courseId: b?.courseId, photoIds: b?.photoIds });
+    return this.market.createListing(user.id, { title: b?.title, price: b?.price, category: b?.category, description: b?.description, courseId: b?.courseId, photoIds: b?.photoIds });
   }
 
   @Get('listings')
@@ -42,6 +42,24 @@ export class MarketController {
   @Get('listings/:id')
   detail(@CurrentUser() user: SessionUser, @Param('id', LISTING) id: string) {
     return this.market.getListing(user.id, id);
+  }
+
+  @Patch('listings/:id')
+  update(@CurrentUser() user: SessionUser, @Param('id', LISTING) id: string, @Body() b: Record<string, unknown> | undefined) {
+    return this.market.updateListing(user.id, id, { title: b?.title, price: b?.price, category: b?.category, description: b?.description });
+  }
+
+  @Delete('listings/:id')
+  @HttpCode(200)
+  async remove(@CurrentUser() user: SessionUser, @Param('id', LISTING) id: string) {
+    await this.market.deleteListing(user.id, id);
+    return { ok: true };
+  }
+
+  @Post('listings/:id/reopen')
+  @HttpCode(200)
+  reopen(@CurrentUser() user: SessionUser, @Param('id', LISTING) id: string) {
+    return this.market.reopenListing(user.id, id);
   }
 
   @Post('listings/:id/sold')

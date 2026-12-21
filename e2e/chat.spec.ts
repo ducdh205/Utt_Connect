@@ -251,7 +251,7 @@ test('hàng đợi gửi lại theo người dùng: tin của người khác kh�
   await lCtx.close();
 });
 
-test('khung tin 375px: tiêu đề hội thoại thay thanh trên, không còn khoảng trống, ô nhập nằm sát thanh dưới', async ({ page }) => {
+test('khung tin 375px: tiêu đề hội thoại thay thanh trên, ẩn thanh dưới, ô nhập nằm sát đáy màn hình', async ({ page }) => {
   const errors: string[] = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -262,8 +262,9 @@ test('khung tin 375px: tiêu đề hội thoại thay thanh trên, không còn k
   await expect(page.getByLabel('Nhập tin nhắn')).toBeVisible();
   await expect(page.getByTestId('topbar')).toHaveCount(0);
   const composer = await page.getByLabel('Nhập tin nhắn').boundingBox();
-  const nav = await page.getByTestId('bottom-nav').boundingBox();
-  expect(Math.abs(nav!.y - (composer!.y + composer!.height + 8))).toBeLessThan(16);
+  await expect(page.getByTestId('bottom-nav')).toHaveCount(0);
+  const viewport = page.viewportSize()!;
+  expect(Math.abs(viewport.height - (composer!.y + composer!.height + 8))).toBeLessThan(16);
   await page.getByRole('button', { name: 'Thông tin hội thoại' }).click();
   await expect(page.getByTestId('thread-info').getByRole('link', { name: /Xem thành viên/ })).toBeVisible();
   console.log('Lỗi console:', JSON.stringify(errors));

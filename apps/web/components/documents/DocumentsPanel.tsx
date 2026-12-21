@@ -3,8 +3,10 @@
 import { Download, FileText, Star, Trash2, Upload } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DocumentDto } from '@utt/shared';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
+import { useMe } from '@/lib/chat';
 import { formatDate } from '@/lib/time';
 
 const TYPE_LABEL: Record<string, string> = {
@@ -60,6 +62,8 @@ export function DocumentsPanel({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [sheetError, setSheetError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [removing, setRemoving] = useState<DocumentDto | null>(null);
+  const me = useMe().data;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -87,14 +91,13 @@ export function DocumentsPanel({
     }
   }
 
+  /** Gọi từ hộp xác nhận: lỗi được ném lại để hộp hiện ngay tại chỗ. */
   async function remove(doc: DocumentDto) {
     setBusyId(doc.id);
     setError(null);
     try {
       await apiFetch(`/documents/${doc.id}`, { method: 'DELETE' });
       await load();
-    } catch (e) {
-      setError(errorMessage(e, 'Không gỡ được tài liệu.'));
     } finally {
       setBusyId(null);
     }
@@ -207,7 +210,7 @@ export function DocumentsPanel({
                 <button
                   type="button"
                   disabled={busyId === d.id}
-                  onClick={() => void remove(d)}
+                  onClick={() => setRemoving(d)}
                   aria-label={`Gỡ tài liệu ${d.title}`}
                   className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 font-semibold text-ink disabled:opacity-60"
                 >
@@ -265,6 +268,19 @@ export function DocumentsPanel({
           </form>
         </dialog>
       )}
+      <ConfirmDialog
+        open={removing !== null}
+        title="Gỡ tài liệu?"
+        confirmLabel="Gỡ tài liệu"
+        errorFallback="Không gỡ được tài liệu."
+        onClose={() => setRemoving(null)}
+        onConfirm={() => (removing ? remove(removing) : Promise.resolve())}
+      >
+        <p>
+          <strong>{removing?.title}</strong> sẽ biến mất khỏi danh sách và trợ lý AI không dùng tài liệu này nữa. Không hoàn tác được.
+        </p>
+        {removing && me && removing.uploader.id !== me.id && <p className="text-muted">Tài liệu này do {removing.uploader.name} tải lên.</p>}
+      </ConfirmDialog>
     </div>
   );
 }

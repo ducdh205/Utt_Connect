@@ -19,11 +19,13 @@ interface SafetyMenuProps {
   report?: boolean;
   /** Có thì thêm mục "Xóa" (tác giả hoặc người kiểm duyệt), hỏi lại bằng hộp thoại trước khi gọi `onConfirm`. */
   remove?: { confirm: string; onConfirm: () => Promise<void> };
+  /** Mục thêm đặt trên cùng, ví dụ "Sửa bài viết", "Thu hồi". */
+  actions?: { label: string; icon: React.ReactNode; onSelect: () => void }[];
   className?: string;
 }
 
 /** Menu "⋯" nhỏ: Báo cáo, Chặn và (khi được phép) Xóa. Dùng cho bài, bình luận, tin nhắn, hồ sơ, hỏi đáp, kinh nghiệm môn. */
-export function SafetyMenu({ targetType, targetId, noun, block, onBlocked, report = true, remove, className = '' }: SafetyMenuProps) {
+export function SafetyMenu({ targetType, targetId, noun, block, onBlocked, report = true, remove, actions = [], className = '' }: SafetyMenuProps) {
   const [open, setOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -77,6 +79,21 @@ export function SafetyMenu({ targetType, targetId, noun, block, onBlocked, repor
       </button>
       {open && (
         <ul role="menu" className="absolute top-full right-0 z-30 w-56 rounded-lg bg-surface p-1 shadow-[0_4px_16px_rgb(0_0_0/0.2)]">
+          {actions.map((a) => (
+            <li role="none" key={a.label}>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  a.onSelect();
+                }}
+                className="flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left text-ink hover:bg-hover"
+              >
+                {a.icon} {a.label}
+              </button>
+            </li>
+          ))}
           {report && (
             <li role="none">
               <button

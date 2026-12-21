@@ -128,11 +128,11 @@ export function Thread({
       className={
         dock
           ? 'flex h-full flex-col overflow-hidden bg-surface'
-          : 'fixed inset-x-0 top-0 bottom-[calc(3.5rem+1px+env(safe-area-inset-bottom))] z-10 flex overflow-hidden bg-surface lg:relative lg:inset-auto lg:z-auto lg:h-full'
+          : 'fixed inset-x-0 top-0 bottom-0 z-10 pb-[env(safe-area-inset-bottom)] flex overflow-hidden bg-surface lg:relative lg:inset-auto lg:z-auto lg:h-full'
       }
       aria-label={dock ? `Chat với ${conv?.title ?? 'hội thoại'}` : 'Khung tin nhắn'}
     >
-      <div className="relative flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <header className={`relative flex shrink-0 items-center gap-1 border-b border-line bg-surface px-2 text-ink ${dock ? 'min-h-12' : 'min-h-16'}`}>
           {!dock && (
             <Link href="/chat" aria-label="Quay lại danh sách" className={`${iconBtn} lg:hidden`}>

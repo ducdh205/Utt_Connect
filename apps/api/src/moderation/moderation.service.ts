@@ -11,6 +11,7 @@ import {
   type ReportDto,
   type ReportTargetPreview,
   type ReportTargetType,
+  type RestrictionDto,
   type RestrictionFeature,
 } from '@utt/shared';
 import { z } from 'zod';
@@ -44,6 +45,8 @@ interface ReportTarget {
   preview(targetId: string): Promise<ReportTargetPreview | null>;
   /** Ẩn/gỡ đối tượng; trả về hành động ghi vào nhật ký. Không có hàm này thì loại đó không ẩn được. */
   hide?(actorId: string, targetId: string): Promise<{ action: string; targetType: string }>;
+  /** Bỏ ẩn (sửa khi ẩn nhầm). Không có hàm này thì loại đó không khôi phục được. */
+  unhide?(actorId: string, targetId: string): Promise<{ action: string; targetType: string }>;
 }
 
 const reportSchema = z.object({
@@ -123,6 +126,9 @@ export class ModerationService {
     const target = await this.users.findById(userId);
     if (!target) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy người dùng này.');
     if (target.role === 'ADMIN' || target.id === actorId) throw new AppError(403, 'FORBIDDEN', 'Không thể hạn chế tài khoản này.');
+    if (target.role === 'MODERATOR' && (await this.users.findById(actorId))?.role !== 'ADMIN') {
+      throw new AppError(403, 'FORBIDDEN', 'Chỉ quản trị viên mới hạn chế được người điều hành.');
+    }
     if (data.until.getTime() <= this.clock.now().getTime()) throw new AppError(422, 'VALIDATION', 'Thời điểm hết hạn phải ở tương lai.');
     await this.prisma.restriction.create({ data: { userId, feature: data.feature, until: data.until } });
     await this.safety.audit(actorId, 'user.restrict', 'User', userId, { feature: data.feature, until: data.until.toISOString() });
@@ -130,6 +136,41 @@ export class ModerationService {
       title: 'Tài khoản của bạn bị hạn chế',
       body: `Bạn bị hạn chế ${RESTRICTION_LABELS[data.feature]} đến ${formatVn(data.until)} giờ VN.`,
       url: '/settings',
+    });
+  }
+
+  /** Hạn chế còn hiệu lực, mới nhất trước; lọc theo người dùng nếu có `userId`. */
+  async listRestrictions(q: { userId?: string } = {}): Promise<{ items: RestrictionDto[] }> {
+    const rows = await this.prisma.restriction.findMany({
+      where: { until: { gt: this.clock.now() }, ...(q.userId ? { userId: q.userId } : {}) },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 100,
+    });
+    const names = new Map((await this.users.findByIds([...new Set(rows.map((r) => r.userId))])).map((u) => [u.id, u.name]));
+    return {
+      items: rows.map((r) => ({
+        id: r.id,
+        userId: r.userId,
+        userName: names.get(r.userId) ?? '',
+        feature: r.feature as RestrictionFeature,
+        until: r.until.toISOString(),
+        createdAt: r.createdAt.toISOString(),
+      })),
+    };
+  }
+
+  /** Gỡ hạn chế trước hạn (cho hết hạn ngay), ghi nhật ký và báo người được gỡ. */
+  async liftRestriction(actorId: string, restrictionId: string): Promise<void> {
+    await this.users.assertStaff(actorId, 'Bạn không có quyền gỡ hạn chế.');
+    const now = this.clock.now();
+    const r = await this.prisma.restriction.findFirst({ where: { id: restrictionId, until: { gt: now } } });
+    if (!r) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy hạn chế đang có hiệu lực.');
+    await this.prisma.restriction.update({ where: { id: r.id }, data: { until: now } });
+    await this.safety.audit(actorId, 'user.unrestrict', 'User', r.userId, { feature: r.feature, restrictionId: r.id });
+    await this.notifications.notify([r.userId], 'user.unrestricted', {
+      title: 'Tài khoản của bạn đã được gỡ hạn chế',
+      body: `Bạn đã ${RESTRICTION_LABELS[r.feature as RestrictionFeature]} lại được.`,
+      url: '/',
     });
   }
 
@@ -209,14 +250,45 @@ export class ModerationService {
     return this.finish(actorId, report, 'RESOLVED', 'hide', note);
   }
 
-  /** Hạn chế tác giả của nội dung bị báo cáo (hoặc chính người bị báo cáo với loại USER). */
-  async restrictAuthor(actorId: string, reportId: string, input: { feature?: unknown; until?: unknown; durationHours?: unknown }, note?: string): Promise<ReportDto> {
+  /**
+   * Hạn chế tác giả của nội dung bị báo cáo (hoặc chính người bị báo cáo với loại USER).
+   * `hide`: đồng thời ẩn nội dung, để báo cáo đóng lại không bỏ sót nội dung vi phạm còn hiển thị.
+   */
+  async restrictAuthor(
+    actorId: string,
+    reportId: string,
+    input: { feature?: unknown; until?: unknown; durationHours?: unknown; hide?: unknown },
+    note?: string,
+  ): Promise<ReportDto> {
     const report = await this.requireOpen(reportId);
     const data = parseInput(restrictSchema, { feature: input.feature, until: this.untilFrom(input) });
-    const preview = await this.targets.get(report.targetType)?.preview(report.targetId);
+    const target = this.targets.get(report.targetType);
+    const preview = await target?.preview(report.targetId);
     if (!preview?.authorId) throw new AppError(409, 'CONFLICT', 'Không xác định được người cần hạn chế.');
     await this.restrict(actorId, preview.authorId, data.feature, data.until);
-    return this.close(actorId, report, 'RESOLVED', 'restrict', note);
+    if (input.hide === true && target?.hide && !preview.hidden) {
+      const done = await target.hide(actorId, report.targetId);
+      await this.safety.audit(actorId, done.action, done.targetType, report.targetId, { reportId });
+    }
+    return this.close(actorId, report, 'RESOLVED', input.hide === true ? 'restrict+hide' : 'restrict', note);
+  }
+
+  /** Bỏ ẩn nội dung của một báo cáo đã xử lý (ẩn nhầm): nội dung hiện lại, báo cáo chuyển sang Đã bỏ qua. */
+  async unhideTarget(actorId: string, reportId: string, note?: string): Promise<ReportDto> {
+    const report = await this.requireReport(reportId);
+    if (report.status !== 'RESOLVED') throw new AppError(409, 'CONFLICT', 'Chỉ bỏ ẩn được nội dung của báo cáo đã xử lý.');
+    const target = this.targets.get(report.targetType);
+    if (!target?.unhide) throw new AppError(409, 'CONFLICT', 'Loại nội dung này không khôi phục được.');
+    const preview = await target.preview(report.targetId);
+    if (!preview?.hidden) throw new AppError(409, 'CONFLICT', 'Nội dung này đang hiển thị.');
+    const done = await target.unhide(actorId, report.targetId);
+    await this.safety.audit(actorId, done.action, done.targetType, report.targetId, { reportId });
+    await this.prisma.report.updateMany({
+      where: { targetType: report.targetType, targetId: report.targetId, status: 'RESOLVED' },
+      data: this.resolution(actorId, 'DISMISSED', note),
+    });
+    await this.safety.audit(actorId, 'report.resolve', 'Report', report.id, { action: 'unhide', status: 'DISMISSED' });
+    return (await this.toReportDtos([await this.requireReport(report.id)]))[0];
   }
 
   async dismiss(actorId: string, reportId: string, note?: string): Promise<ReportDto> {
@@ -315,11 +387,15 @@ export class ModerationService {
       },
       preview: async (id) => {
         const p = await this.feed.getPostBrief(id);
-        return p && { summary: p.hidden ? HIDDEN_LABEL : excerpt(p.body), authorId: p.authorId, authorName: p.authorName };
+        return p && { summary: excerpt(p.body), hidden: p.hidden, authorId: p.authorId, authorName: p.authorName };
       },
       hide: async (actorId, id) => {
         await this.feed.hidePost(actorId, id);
         return { action: 'post.hide', targetType: 'Post' };
+      },
+      unhide: async (actorId, id) => {
+        await this.feed.unhidePost(actorId, id);
+        return { action: 'post.unhide', targetType: 'Post' };
       },
     });
     this.registerTarget('COMMENT', {
@@ -329,11 +405,15 @@ export class ModerationService {
       },
       preview: async (id) => {
         const c = await this.feed.getCommentBrief(id);
-        return c && { summary: c.hidden ? HIDDEN_LABEL : excerpt(c.body), authorId: c.authorId, authorName: c.authorName };
+        return c && { summary: excerpt(c.body), hidden: c.hidden, authorId: c.authorId, authorName: c.authorName };
       },
       hide: async (actorId, id) => {
         await this.feed.hideComment(actorId, id);
         return { action: 'comment.hide', targetType: 'Comment' };
+      },
+      unhide: async (actorId, id) => {
+        await this.feed.unhideComment(actorId, id);
+        return { action: 'comment.unhide', targetType: 'Comment' };
       },
     });
     this.registerTarget('MESSAGE', {
@@ -346,11 +426,15 @@ export class ModerationService {
         const m = await this.chat.getMessageBrief(id);
         if (!m) return null;
         const text = m.body || (m.attachmentCount > 0 ? '[Tệp đính kèm]' : '');
-        return { summary: m.hidden ? `${HIDDEN_LABEL}` : excerpt(text), authorId: m.senderId, authorName: m.senderName };
+        return { summary: excerpt(text), hidden: m.hidden, authorId: m.senderId, authorName: m.senderName };
       },
       hide: async (_actorId, id) => {
         await this.chat.hideMessage(id);
         return { action: 'message.hide', targetType: 'Message' };
+      },
+      unhide: async (_actorId, id) => {
+        await this.chat.unhideMessage(id);
+        return { action: 'message.unhide', targetType: 'Message' };
       },
     });
     this.registerTarget('USER', {
@@ -366,7 +450,7 @@ export class ModerationService {
       canSee: (userId, id) => this.documents.canReadDocument(userId, id),
       preview: async (id) => {
         const d = await this.documents.getDocumentBrief(id);
-        return d && { summary: d.removed ? HIDDEN_LABEL : d.title, authorId: d.uploaderId, authorName: d.uploaderName };
+        return d && { summary: d.title, hidden: d.removed, authorId: d.uploaderId, authorName: d.uploaderName };
       },
       hide: async (actorId, id) => {
         const d = await this.documents.getDocumentBrief(id);

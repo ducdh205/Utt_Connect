@@ -11,6 +11,7 @@ import { ModerationService } from './moderation.service';
 type Json = Record<string, unknown> | undefined;
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const noteOf = (b: Json): string | undefined => (typeof b?.note === 'string' ? b.note : undefined);
+const RESTRICTION_ID = new ParseUUIDPipe({ exceptionFactory: () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy hạn chế này.') });
 const REPORT_ID = new ParseUUIDPipe({ exceptionFactory: () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy báo cáo này.') });
 
 /** Báo cáo và chặn: mọi người dùng đã đăng nhập. */
@@ -69,13 +70,31 @@ export class ModerationController {
   @Post('reports/:id/restrict')
   @HttpCode(200)
   restrictAuthor(@CurrentUser() user: SessionUser, @Param('id', REPORT_ID) id: string, @Body() body: Json) {
-    return this.moderation.restrictAuthor(user.id, id, { feature: body?.feature, until: body?.until, durationHours: body?.durationHours }, noteOf(body));
+    return this.moderation.restrictAuthor(user.id, id, { feature: body?.feature, until: body?.until, durationHours: body?.durationHours, hide: body?.hide }, noteOf(body));
+  }
+
+  @Post('reports/:id/unhide')
+  @HttpCode(200)
+  unhide(@CurrentUser() user: SessionUser, @Param('id', REPORT_ID) id: string, @Body() body: Json) {
+    return this.moderation.unhideTarget(user.id, id, noteOf(body));
   }
 
   @Post('reports/:id/dismiss')
   @HttpCode(200)
   dismiss(@CurrentUser() user: SessionUser, @Param('id', REPORT_ID) id: string, @Body() body: Json) {
     return this.moderation.dismiss(user.id, id, noteOf(body));
+  }
+
+  @Get('restrictions')
+  restrictions(@Query('userId') userId?: string) {
+    return this.moderation.listRestrictions({ userId: userId || undefined });
+  }
+
+  @Delete('restrictions/:id')
+  @HttpCode(200)
+  async lift(@CurrentUser() user: SessionUser, @Param('id', RESTRICTION_ID) id: string) {
+    await this.moderation.liftRestriction(user.id, id);
+    return { ok: true };
   }
 
   @Post('restrictions')

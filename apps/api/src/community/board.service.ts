@@ -16,6 +16,7 @@ import { ClassesService } from '../classes/classes.service';
 import { AUDIT, type AuditPort } from '../common/audit';
 import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
+import { assertClean } from '../common/text';
 import { paginate } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
 import { decodeCursor, encodeCursor, FEED_DEFAULT_LIMIT, FEED_MAX_LIMIT } from '../feed/feed.service';
@@ -27,7 +28,6 @@ import { UsersService } from '../users/users.service';
 const bad = (message: string) => new AppError(422, 'VALIDATION', message);
 const STUDY_NOT_FOUND = () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy bài đăng này.');
 const CLASSIFIED_NOT_FOUND = () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin rao này.');
-const HIDDEN = '[Nội dung đã bị ẩn hoặc gỡ]';
 
 interface BoardListInput {
   cursor?: string;
@@ -75,11 +75,15 @@ export class BoardService implements OnModuleInit {
       preview: async (id) => {
         const p = await this.prisma.studyPost.findUnique({ where: { id }, select: { body: true, hiddenAt: true, authorId: true } });
         if (!p) return null;
-        return { summary: p.hiddenAt ? HIDDEN : p.body.slice(0, 200), authorId: p.authorId, authorName: (await this.users.findById(p.authorId))?.name ?? null };
+        return { summary: p.body.slice(0, 200), hidden: p.hiddenAt !== null, authorId: p.authorId, authorName: (await this.users.findById(p.authorId))?.name ?? null };
       },
       hide: async (_actor, id) => {
         await this.prisma.studyPost.updateMany({ where: { id, hiddenAt: null }, data: { hiddenAt: this.clock.now() } });
         return { action: 'study_post.hide', targetType: 'StudyPost' };
+      },
+      unhide: async (_actor, id) => {
+        await this.prisma.studyPost.updateMany({ where: { id }, data: { hiddenAt: null } });
+        return { action: 'study_post.unhide', targetType: 'StudyPost' };
       },
     });
     this.moderation.registerTarget('CLASSIFIED', {
@@ -90,11 +94,15 @@ export class BoardService implements OnModuleInit {
       preview: async (id) => {
         const p = await this.prisma.classified.findUnique({ where: { id }, select: { title: true, hiddenAt: true, authorId: true } });
         if (!p) return null;
-        return { summary: p.hiddenAt ? HIDDEN : p.title, authorId: p.authorId, authorName: (await this.users.findById(p.authorId))?.name ?? null };
+        return { summary: p.title, hidden: p.hiddenAt !== null, authorId: p.authorId, authorName: (await this.users.findById(p.authorId))?.name ?? null };
       },
       hide: async (_actor, id) => {
         await this.prisma.classified.updateMany({ where: { id, hiddenAt: null }, data: { hiddenAt: this.clock.now() } });
         return { action: 'classified.hide', targetType: 'Classified' };
+      },
+      unhide: async (_actor, id) => {
+        await this.prisma.classified.updateMany({ where: { id }, data: { hiddenAt: null } });
+        return { action: 'classified.unhide', targetType: 'Classified' };
       },
     });
   }
@@ -105,6 +113,7 @@ export class BoardService implements OnModuleInit {
     await this.safety.assertNotRestricted(userId, 'POST');
     const kind = kindOf(input.kind, STUDY_KINDS, 'Loại bài đăng');
     const body = text(input.body, 'Nội dung', COMMUNITY_BODY_MAX);
+    assertClean(body);
     const courseId = await this.courseIdOf(input.courseId);
     const row = await this.prisma.studyPost.create({ data: { authorId: userId, kind, courseId, body, createdAt: this.clock.now() }, include: studyInclude });
     return (await this.studyDtos(userId, [row]))[0];
@@ -134,6 +143,7 @@ export class BoardService implements OnModuleInit {
     await this.safety.assertNotRestricted(userId, 'POST');
     const data: Prisma.StudyPostUncheckedUpdateInput = {};
     if (input.body !== undefined) data.body = text(input.body, 'Nội dung', COMMUNITY_BODY_MAX);
+    assertClean(data.body as string | undefined);
     if (input.courseId !== undefined) data.courseId = await this.courseIdOf(input.courseId);
     const row = await this.prisma.studyPost.update({ where: { id }, data, include: studyInclude });
     return (await this.studyDtos(userId, [row]))[0];
@@ -160,6 +170,7 @@ export class BoardService implements OnModuleInit {
     const kind = kindOf(input.kind, CLASSIFIED_KINDS, 'Loại tin rao');
     const title = text(input.title, 'Tiêu đề', CLASSIFIED_TITLE_MAX);
     const body = text(input.body, 'Nội dung', COMMUNITY_BODY_MAX);
+    assertClean(title, body);
     const row = await this.prisma.classified.create({ data: { authorId: userId, kind, title, body, createdAt: this.clock.now() } });
     return (await this.classifiedDtos(userId, [row]))[0];
   }
@@ -187,7 +198,9 @@ export class BoardService implements OnModuleInit {
     await this.safety.assertNotRestricted(userId, 'POST');
     const data: Prisma.ClassifiedUpdateInput = {};
     if (input.title !== undefined) data.title = text(input.title, 'Tiêu đề', CLASSIFIED_TITLE_MAX);
+    assertClean(data.title as string | undefined);
     if (input.body !== undefined) data.body = text(input.body, 'Nội dung', COMMUNITY_BODY_MAX);
+    assertClean(data.body as string | undefined);
     const row = await this.prisma.classified.update({ where: { id }, data });
     return (await this.classifiedDtos(userId, [row]))[0];
   }

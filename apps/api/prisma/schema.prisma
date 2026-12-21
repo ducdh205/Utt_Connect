@@ -25,6 +25,7 @@ enum Policy {
 enum UserStatus {
   PENDING
   ACTIVE
+  LOCKED
 }
 
 enum SectionStatus {
@@ -351,6 +352,8 @@ model Message {
   replyToId      String?
   pinnedAt       DateTime?
   hiddenAt       DateTime?
+  /** Người gửi thu hồi (khác hiddenAt của kiểm duyệt; tin thu hồi cũng có hiddenAt để mọi truy vấn bỏ qua). */
+  recalledAt     DateTime?
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender       User         @relation(fields: [senderId], references: [id])
@@ -503,6 +506,7 @@ model Post {
   topic        String
   body         String
   hiddenAt     DateTime?
+  editedAt     DateTime?
 
   author     User        @relation(fields: [authorId], references: [id])
   page       Page?       @relation(fields: [pageId], references: [id])
@@ -681,6 +685,7 @@ model Listing {
   price     Int
   courseId  String?
   category  String
+  description String      @default("")
   status    ListingStatus @default(OPEN)
   buyerId   String?
   hiddenAt  DateTime?

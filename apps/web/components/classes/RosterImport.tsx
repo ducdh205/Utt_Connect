@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 
@@ -33,6 +34,7 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
   const [tab, setTab] = useState<Tab>('added');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
   async function upload(file: File | undefined) {
     if (!file) return;
@@ -43,8 +45,9 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
       const body = new FormData();
       body.append('file', file);
       const result = await apiFetch<Preview>('/rosters/preview', { method: 'POST', body });
-      setPreview(result);
-      setTab(result.added.length ? 'added' : result.errors.length ? 'errors' : 'added');
+      setPreview({ ...result, added: [...result.added].sort((a, b) => a.row - b.row) });
+      // Rút sinh viên là thao tác dễ nhầm nhất: mở sẵn tab Rút để giảng viên thấy ngay ai sẽ bị rút.
+      setTab(result.removed.length ? 'removed' : result.added.length ? 'added' : result.errors.length ? 'errors' : 'added');
     } catch (e) {
       setMessage({ ok: false, text: errorMessage(e, 'Không tải được tệp lên.') });
     } finally {
@@ -52,7 +55,8 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
     }
   }
 
-  async function apply() {
+  /** Ném lỗi lên hộp xác nhận khi được gọi từ đó; gọi trực tiếp thì hiện lỗi dưới nút. */
+  async function doApply() {
     if (!preview) return;
     setBusy(true);
     setMessage(null);
@@ -61,11 +65,18 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
       setMessage({ ok: true, text: `Đã áp dụng danh sách cho ${preview.sections.length} lớp.` });
       setPreview(null);
       onApplied?.();
-    } catch (e) {
-      setMessage({ ok: false, text: errorMessage(e, 'Không áp dụng được danh sách.') });
     } finally {
       setBusy(false);
     }
+  }
+
+  function apply() {
+    if (!preview) return;
+    if (preview.removed.length > 0) {
+      setConfirming(true);
+      return;
+    }
+    doApply().catch((e: unknown) => setMessage({ ok: false, text: errorMessage(e, 'Không áp dụng được danh sách.') }));
   }
 
   const counts: Record<Tab, number> = {
@@ -80,7 +91,8 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
         Nhập danh sách
       </h2>
       <p className="text-muted">
-        Tải lên tệp Excel (.xlsx) gồm các cột Mã SV, Họ tên, Email, Mã môn, Tên môn, Mã lớp, Email GV. Hãy xem trước rồi mới áp dụng.
+        Tải lên tệp Excel (.xlsx, không nhận .csv) gồm các cột Mã SV, Họ tên, Email, Mã môn, Tên môn, Mã lớp, Email GV. Tệp phải có
+        đủ sinh viên của cả lớp: ai đang trong lớp mà không có tên trong tệp sẽ bị rút. Hãy xem trước rồi mới áp dụng.
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex min-h-11 cursor-pointer items-center rounded-lg border border-line px-4 font-semibold text-brand">
@@ -123,6 +135,13 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
               </li>
             ))}
           </ul>
+
+          {counts.removed > 0 && (
+            <ErrorNote>
+              Áp dụng sẽ <strong>rút {counts.removed} sinh viên</strong> khỏi lớp vì không có tên trong tệp. Nếu bạn chỉ muốn thêm sinh viên,
+              hãy dùng tệp có đủ danh sách cả lớp.
+            </ErrorNote>
+          )}
 
           <div role="tablist" aria-label="Kết quả xem trước" className="flex gap-2">
             {(Object.keys(TAB_LABEL) as Tab[]).map((t) => (
@@ -196,11 +215,32 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
             )}
           </div>
 
-          <button type="button" className={buttonClass} disabled={busy} onClick={() => void apply()}>
-            Áp dụng
+          <button type="button" className={buttonClass} disabled={busy} onClick={apply}>
+            {counts.removed > 0 ? `Áp dụng (rút ${counts.removed} sinh viên)` : 'Áp dụng'}
           </button>
         </div>
       )}
+      <ConfirmDialog
+        open={confirming}
+        title={`Rút ${counts.removed} sinh viên?`}
+        confirmLabel="Rút và áp dụng"
+        errorFallback="Không áp dụng được danh sách."
+        onClose={() => setConfirming(false)}
+        onConfirm={doApply}
+      >
+        <p>
+          {counts.removed} sinh viên đang học sẽ bị rút khỏi lớp vì không có tên trong tệp
+          {counts.added > 0 ? `, đồng thời thêm ${counts.added} sinh viên mới` : ''}.
+        </p>
+        <ul className="max-h-40 list-disc overflow-y-auto pl-5 text-sm text-muted">
+          {preview?.removedDetails.slice(0, 20).map((r) => (
+            <li key={`${r.userId}-${r.sectionId}`}>
+              {r.name} ({r.courseCode} - {r.sectionCode})
+            </li>
+          ))}
+          {counts.removed > 20 && <li>và {counts.removed - 20} người khác</li>}
+        </ul>
+      </ConfirmDialog>
     </section>
   );
 }

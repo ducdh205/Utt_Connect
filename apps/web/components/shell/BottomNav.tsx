@@ -8,6 +8,8 @@ import { NAV_ITEMS, isActive } from './nav-items';
 export function BottomNav() {
   const pathname = usePathname();
   const unreadChats = useConversations().data?.filter((c) => c.unreadCount > 0).length ?? 0;
+  // Trong một cuộc trò chuyện (điện thoại): nhường chỗ cho ô nhập tin, như Messenger/Zalo. Nút quay lại ở đầu hội thoại.
+  if (/^\/chat\/[^/]+/.test(pathname)) return null;
   return (
     <nav
       data-testid="bottom-nav"

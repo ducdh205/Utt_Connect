@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { EVENT_PLACE_MAX, EVENT_TITLE_MAX, type AttendanceDto, type EventDto, type Page } from '@utt/shared';
 import { z } from 'zod';
 import { AppError } from '../common/errors';
+import { assertClean } from '../common/text';
 import { paginate } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
 import { parseInput } from '../common/validation';
@@ -53,6 +54,7 @@ export class EventsService {
     if (!(await this.pages.isPageAdmin(userId, pageId))) throw new AppError(403, 'FORBIDDEN', 'Chỉ quản trị trang mới tạo được sự kiện.');
     await this.safety.assertNotRestricted(userId, 'POST');
     const data = parseInput(eventSchema, input);
+    assertClean(data.title, data.place);
     const row = await this.prisma.event.create({ data: { pageId, ...data }, include: eventInclude(userId) });
     return toDto(row);
   }

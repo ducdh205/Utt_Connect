@@ -3,6 +3,7 @@ import { BIO_MAX, attachmentUrl, compareVnName, isStaff, toSearch, type PersonDt
 import { z } from 'zod';
 import { PrismaService } from '../common/prisma.service';
 import { AppError } from '../common/errors';
+import { assertClean } from '../common/text';
 import { escapeLike } from '../common/sql';
 import { parseInput } from '../common/validation';
 import { Prisma, type Role, type User } from '../generated/prisma/client';
@@ -168,6 +169,30 @@ export class UsersService {
       .map((u) => ({ id: u.id, name: u.name, role: u.role, studentCode: u.studentCode, department: u.department?.name ?? null, avatarUrl: avatarUrlOf(u) }));
   }
 
+  /** Tìm cho trang quản trị: tên không dấu, email (một phần) hoặc mã SV; mọi trạng thái. */
+  async searchForAdmin(q: string, opts: { excludeUserId: string; limit: number }) {
+    const raw = q.trim();
+    const needle = toSearch(raw);
+    if (!needle) return [];
+    const pattern = `%${escapeLike(needle)}%`;
+    const byName = await this.prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT u."id" FROM "User" u WHERE u."nameSearch" LIKE ${pattern} OR lower(u."email") LIKE ${`%${escapeLike(raw.toLowerCase())}%`}
+      LIMIT 500`);
+    const rows = await this.prisma.user.findMany({
+      where: {
+        id: { not: opts.excludeUserId },
+        OR: [{ id: { in: byName.map((r) => r.id) } }, { studentCode: { equals: raw, mode: 'insensitive' } }],
+      },
+      include: { department: { select: { name: true } } },
+      take: 200,
+    });
+    return rows.sort((a, b) => compareVnName(a.name, b.name)).slice(0, opts.limit);
+  }
+
+  async setStatus(id: string, status: 'ACTIVE' | 'LOCKED'): Promise<void> {
+    await this.prisma.user.update({ where: { id }, data: { status } });
+  }
+
   /** Tài khoản chờ duyệt, cũ nhất trước (quản trị duyệt). */
   listPending(limit = 100): Promise<User[]> {
     return this.prisma.user.findMany({ where: { status: 'PENDING' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: limit });
@@ -242,6 +267,7 @@ export class UsersService {
    */
   async updateProfile(id: string, input: UpdateProfileInput): Promise<ProfileDto> {
     const { bio, avatarId, coverId } = parseInput(profileSchema, input ?? {});
+    assertClean(bio);
     if (avatarId && coverId && avatarId === coverId) throw new AppError(422, 'VALIDATION', IMAGE_MSG);
     const user = await this.prisma.$transaction(async (tx) => {
       const current = await tx.user.findUniqueOrThrow({ where: { id } });

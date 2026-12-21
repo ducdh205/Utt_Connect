@@ -146,3 +146,26 @@ export function usePinned(conversationId: string) {
     staleTime: 30_000,
   });
 }
+
+const draftKey = (conversationId: string) => `chat-draft:${conversationId}`;
+
+/** Gửi kèm một câu soạn sẵn cho lần mở hội thoại kế tiếp (ô nhập sẽ điền sẵn, người dùng vẫn sửa được trước khi gửi). */
+export function setDraft(conversationId: string, text: string) {
+  try {
+    sessionStorage.setItem(draftKey(conversationId), text);
+  } catch {
+    /* trình duyệt chặn lưu trữ: bỏ qua, chỉ là tiện ích */
+  }
+}
+
+/** Lấy và xóa câu soạn sẵn của hội thoại (rỗng nếu không có). */
+export function takeDraft(conversationId: string): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    const t = sessionStorage.getItem(draftKey(conversationId)) ?? '';
+    sessionStorage.removeItem(draftKey(conversationId));
+    return t;
+  } catch {
+    return '';
+  }
+}

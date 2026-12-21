@@ -21,6 +21,8 @@ export interface PostDto {
   commentCount: number;
   reactedByMe: boolean;
   createdAt: string;
+  /** Lần sửa gần nhất; null nếu chưa sửa. */
+  editedAt: string | null;
 }
 
 export interface CommentDto {

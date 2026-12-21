@@ -2,10 +2,10 @@
 
 import type { AttachmentDto, MessageDto } from '@utt/shared';
 import { Paperclip, Send, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
-import { useMe } from '@/lib/chat';
+import { takeDraft, useMe } from '@/lib/chat';
 import { enqueue } from '@/lib/outbox';
 import { PollDialog } from './PollDialog';
 
@@ -22,6 +22,27 @@ export function Composer({
   compact?: boolean;
 }) {
   const [text, setText] = useState('');
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // Nháp soạn sẵn (ví dụ "Nhắn người bán" ở Chợ): lấy một lần khi mở hội thoại, đặt con trỏ ở cuối để sửa tiếp.
+  useEffect(() => {
+    const draft = takeDraft(conversationId);
+    if (!draft) return;
+    setText(draft);
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      el?.focus();
+      el?.setSelectionRange(draft.length, draft.length);
+    });
+  }, [conversationId]);
+
+  // Ô nhập tự cao lên theo nội dung (tối đa max-h-32 rồi cuộn), như Messenger/Zalo.
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [text]);
   const [files, setFiles] = useState<AttachmentDto[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,6 +111,7 @@ export function Composer({
         </button>
         {!compact && <PollDialog conversationId={conversationId} />}
         <textarea
+          ref={inputRef}
           aria-label="Nhập tin nhắn"
           placeholder="Aa"
           rows={1}

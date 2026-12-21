@@ -7,7 +7,8 @@ export const isStaff = (role: string | null | undefined): boolean => role === 'M
 export const POLICIES = ['EVERYONE', 'CLASSMATES', 'NOBODY'] as const;
 export type Policy = (typeof POLICIES)[number];
 
-export const USER_STATUSES = ['PENDING', 'ACTIVE'] as const;
+/** LOCKED: quản trị khóa tài khoản, mọi phiên bị hủy và không đăng nhập lại được. */
+export const USER_STATUSES = ['PENDING', 'ACTIVE', 'LOCKED'] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
 
 export const SECTION_STATUSES = ['ACTIVE', 'CLOSING', 'ARCHIVED'] as const;

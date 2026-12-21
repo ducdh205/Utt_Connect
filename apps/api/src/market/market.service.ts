@@ -1,7 +1,9 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
+  LISTING_CATEGORIES,
   LISTING_CATEGORY_MAX,
+  LISTING_DESCRIPTION_MAX,
   LISTING_PHOTOS_MAX,
   LISTING_PRICE_MAX,
   LISTING_TITLE_MAX,
@@ -18,6 +20,7 @@ import { ChatService } from '../chat/chat.service';
 import { ClassesService } from '../classes/classes.service';
 import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
+import { assertClean } from '../common/text';
 import { paginate } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
 import { decodeCursor, encodeCursor, FEED_DEFAULT_LIMIT, FEED_MAX_LIMIT } from '../feed/feed.service';
@@ -41,8 +44,17 @@ interface CreateListingInput {
   title: unknown;
   price: unknown;
   category: unknown;
+  description?: unknown;
   courseId?: unknown;
   photoIds?: unknown;
+}
+
+/** Người bán sửa tin: chỉ các trường gửi lên mới đổi. */
+interface UpdateListingInput {
+  title?: unknown;
+  price?: unknown;
+  category?: unknown;
+  description?: unknown;
 }
 
 interface ListListingsInput {
@@ -52,6 +64,35 @@ interface ListListingsInput {
   courseId?: string;
   /** Chỉ tin của chính mình (mọi trạng thái). */
   mine?: boolean;
+}
+
+function listingTitle(v: unknown): string {
+  const title = text(v, 'Tiêu đề', LISTING_TITLE_MAX);
+  assertClean(title);
+  return title;
+}
+
+function listingCategory(v: unknown): string {
+  const category = text(v, 'Loại hàng', LISTING_CATEGORY_MAX);
+  if (!(LISTING_CATEGORIES as readonly string[]).includes(category)) throw bad(`Loại hàng phải là một trong: ${LISTING_CATEGORIES.join(', ')}.`);
+  return category;
+}
+
+function listingPrice(price: unknown): number {
+  if (typeof price !== 'number' || !Number.isInteger(price) || price < 0 || price > LISTING_PRICE_MAX) {
+    throw bad(`Giá phải là số nguyên từ 0 đến ${LISTING_PRICE_MAX.toLocaleString('vi-VN')} đồng.`);
+  }
+  return price;
+}
+
+/** Mô tả không bắt buộc. */
+function listingDescription(v: unknown): string {
+  if (v === undefined || v === null) return '';
+  if (typeof v !== 'string') throw bad('Mô tả không hợp lệ.');
+  const d = v.normalize('NFC').trim();
+  if (d.length > LISTING_DESCRIPTION_MAX) throw bad(`Mô tả tối đa ${LISTING_DESCRIPTION_MAX} ký tự.`);
+  assertClean(d);
+  return d;
 }
 
 function text(v: unknown, label: string, max: number): string {
@@ -78,7 +119,6 @@ export class MarketService implements ListingAccess, OnModuleInit {
 
   onModuleInit(): void {
     this.attachments.registerListingAccess(this);
-    const summary = (l: { title: string; hiddenAt: Date | null }) => (l.hiddenAt ? '[Nội dung đã bị ẩn hoặc gỡ]' : l.title);
     this.moderation.registerTarget('LISTING', {
       canSee: async (userId, id) => {
         const l = await this.prisma.listing.findFirst({ where: { id, hiddenAt: null }, select: { sellerId: true } });
@@ -88,11 +128,15 @@ export class MarketService implements ListingAccess, OnModuleInit {
         const l = await this.prisma.listing.findUnique({ where: { id }, select: { title: true, hiddenAt: true, sellerId: true } });
         if (!l) return null;
         const seller = await this.users.findById(l.sellerId);
-        return { summary: summary(l), authorId: l.sellerId, authorName: seller?.name ?? null };
+        return { summary: l.title, hidden: l.hiddenAt !== null, authorId: l.sellerId, authorName: seller?.name ?? null };
       },
       hide: async (actorId, id) => {
         await this.hideListing(actorId, id);
         return { action: 'listing.hide', targetType: 'Listing' };
+      },
+      unhide: async (_actorId, id) => {
+        await this.prisma.listing.updateMany({ where: { id }, data: { hiddenAt: null } });
+        return { action: 'listing.unhide', targetType: 'Listing' };
       },
     });
   }
@@ -110,12 +154,10 @@ export class MarketService implements ListingAccess, OnModuleInit {
 
   async createListing(sellerId: string, input: CreateListingInput): Promise<ListingDto> {
     await this.safety.assertNotRestricted(sellerId, 'SELL');
-    const title = text(input.title, 'Tiêu đề', LISTING_TITLE_MAX);
-    const category = text(input.category, 'Loại hàng', LISTING_CATEGORY_MAX);
-    const price = input.price;
-    if (typeof price !== 'number' || !Number.isInteger(price) || price < 0 || price > LISTING_PRICE_MAX) {
-      throw bad(`Giá phải là số nguyên từ 0 đến ${LISTING_PRICE_MAX.toLocaleString('vi-VN')} đồng.`);
-    }
+    const title = listingTitle(input.title);
+    const category = listingCategory(input.category);
+    const price = listingPrice(input.price);
+    const description = listingDescription(input.description);
     let courseId: string | null = null;
     if (input.courseId !== undefined && input.courseId !== null && input.courseId !== '') {
       if (typeof input.courseId !== 'string') throw bad('Môn học không hợp lệ.');
@@ -132,7 +174,7 @@ export class MarketService implements ListingAccess, OnModuleInit {
     if (photoIds.length > LISTING_PHOTOS_MAX) throw bad(`Mỗi tin tối đa ${LISTING_PHOTOS_MAX} ảnh.`);
     await this.attachments.assertListingPhotos(sellerId, photoIds);
     const id = await this.prisma.$transaction(async (tx) => {
-      const row = await tx.listing.create({ data: { sellerId, title, price, category, courseId, createdAt: this.clock.now() } });
+      const row = await tx.listing.create({ data: { sellerId, title, price, category, description, courseId, createdAt: this.clock.now() } });
       await this.attachments.claimForListing(tx, sellerId, row.id, photoIds);
       return row.id;
     });
@@ -209,6 +251,39 @@ export class MarketService implements ListingAccess, OnModuleInit {
     const done = await this.prisma.listing.updateMany({ where: { id: listingId, status: 'OPEN', hiddenAt: null }, data: { status: 'SOLD', buyerId: buyerId ?? null } });
     if (done.count === 0) throw new AppError(409, 'CONFLICT', 'Tin này đã được đánh dấu đã bán.');
     return this.getListing(sellerId, listingId);
+  }
+
+  /** Người bán sửa tiêu đề, giá, loại hàng hoặc mô tả của tin. */
+  async updateListing(sellerId: string, listingId: string, input: UpdateListingInput): Promise<ListingDto> {
+    await this.requireOwn(sellerId, listingId, 'Chỉ người bán mới sửa được tin này.');
+    const data: Prisma.ListingUpdateInput = {};
+    if (input.title !== undefined) data.title = listingTitle(input.title);
+    if (input.category !== undefined) data.category = listingCategory(input.category);
+    if (input.price !== undefined) data.price = listingPrice(input.price);
+    if (input.description !== undefined) data.description = listingDescription(input.description);
+    if (Object.keys(data).length) await this.prisma.listing.update({ where: { id: listingId }, data });
+    return this.getListing(sellerId, listingId);
+  }
+
+  /** Người bán mở bán lại tin đã bán (giao dịch không thành). Tin đã có đánh giá thì giữ nguyên. */
+  async reopenListing(sellerId: string, listingId: string): Promise<ListingDto> {
+    const l = await this.requireOwn(sellerId, listingId, 'Chỉ người bán mới mở bán lại được tin này.');
+    if (l.status === 'OPEN') return this.getListing(sellerId, listingId);
+    if (l.review) throw new AppError(409, 'CONFLICT', 'Người mua đã đánh giá giao dịch này nên không mở bán lại được. Hãy đăng tin mới.');
+    await this.prisma.listing.update({ where: { id: listingId }, data: { status: 'OPEN', buyerId: null } });
+    return this.getListing(sellerId, listingId);
+  }
+
+  /** Người bán xóa tin của mình (ẩn khỏi chợ; báo cáo và đánh giá cũ vẫn giữ). */
+  async deleteListing(sellerId: string, listingId: string): Promise<void> {
+    await this.requireOwn(sellerId, listingId, 'Chỉ người bán mới xóa được tin này.');
+    await this.prisma.listing.updateMany({ where: { id: listingId, hiddenAt: null }, data: { hiddenAt: this.clock.now() } });
+  }
+
+  private async requireOwn(sellerId: string, listingId: string, forbidden: string): Promise<ListingRow> {
+    const l = await this.requireVisible(listingId);
+    if (l.sellerId !== sellerId) throw new AppError(403, 'FORBIDDEN', forbidden);
+    return l;
   }
 
   /** Người đã nhắn riêng cho người bán (có ít nhất một tin không bị ẩn): danh sách để người bán chọn người mua. Chỉ người bán xem được. */
@@ -294,6 +369,7 @@ export class MarketService implements ListingAccess, OnModuleInit {
         courseId: r.courseId,
         course: r.course,
         category: r.category,
+        description: r.description,
         status: r.status,
         buyerId: party ? r.buyerId : null,
         photos: r.photos.map((p) => ({ id: p.id, url: `/api/attachments/${p.id}/content` })),
