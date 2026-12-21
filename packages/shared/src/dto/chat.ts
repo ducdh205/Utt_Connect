@@ -19,6 +19,8 @@ export interface MessageDto {
   pinnedAt: string | null;
   /** Lần người gửi sửa gần nhất; null nếu chưa sửa. */
   editedAt: string | null;
+  /** Có (true) khi tin được chuyển tiếp từ hội thoại khác. */
+  forwarded?: true;
   /** Có khi tin là một bình chọn; lấy chi tiết bằng GET /polls/:id. */
   pollId?: string;
 }
@@ -79,3 +81,6 @@ export interface ChatMessageCreatedEvent {
  * Client lặp lại với `after=nextCursor` cho tới khi null.
  */
 export const SYNC_OVERLAP_MS = 5000;
+
+/** Mỗi lần chuyển tiếp tối đa bấy nhiêu hội thoại. */
+export const FORWARD_TARGETS_MAX = 5;

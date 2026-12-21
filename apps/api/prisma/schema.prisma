@@ -356,6 +356,8 @@ model Message {
   recalledAt     DateTime?
   /** Lần người gửi sửa nội dung gần nhất. */
   editedAt       DateTime?
+  /** Tin được chuyển tiếp từ hội thoại khác. */
+  forwarded      Boolean   @default(false)
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender       User         @relation(fields: [senderId], references: [id])

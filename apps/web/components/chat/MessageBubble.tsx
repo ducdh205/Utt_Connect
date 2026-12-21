@@ -2,13 +2,14 @@
 
 import { attachmentUrl, type MessageDto } from '@utt/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { Paperclip, Pin, Reply } from 'lucide-react';
+import { Forward, Paperclip, Pin, Reply } from 'lucide-react';
 import { useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { Avatar } from '@/components/ui/Avatar';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { patchInThread } from '@/lib/chat';
 import { formatDateTime, formatTime } from '@/lib/time';
+import { ForwardButton } from './ForwardDialog';
 import { MessageMenu } from './MessageMenu';
 import { PollCard } from './PollCard';
 
@@ -77,6 +78,7 @@ export function MessageBubble({ message, mine, showSender, replyTo, onReply, can
           <span className={actions}>
             {pinButton}
             <MessageMenu message={message} inClass={inClass} onEdit={() => setEditing(true)} />
+            <ForwardButton message={message} />
             <ReplyButton onClick={() => onReply(message)} />
           </span>
         )}
@@ -85,6 +87,11 @@ export function MessageBubble({ message, mine, showSender, replyTo, onReply, can
           tabIndex={0}
           className={`${radius(mine, group)} min-w-0 max-w-[75%] px-3 py-2 focus:outline-none focus-visible:outline-2 focus-visible:outline-info lg:max-w-[65%] break-words whitespace-pre-wrap ${mine ? 'bg-brand text-surface' : 'bg-hover text-ink'}`}
         >
+          {message.forwarded && (
+            <span className={`mb-0.5 flex items-center gap-1 text-xs italic ${mine ? 'text-surface/80' : 'text-muted'}`}>
+              <Forward size={12} aria-hidden /> Đã chuyển tiếp
+            </span>
+          )}
           {replyTo && (
             <p className={`mb-1 truncate border-l-4 border-accent pl-2 text-sm ${mine ? 'text-surface' : 'text-muted'}`}>
               {replyTo.sender.name}: {replyTo.body || '[Tệp đính kèm]'}
@@ -114,6 +121,7 @@ export function MessageBubble({ message, mine, showSender, replyTo, onReply, can
         {!mine && (
           <span className={actions}>
             <ReplyButton onClick={() => onReply(message)} />
+            <ForwardButton message={message} />
             {pinButton}
             <SafetyMenu targetType="MESSAGE" targetId={message.id} noun="tin nhắn" block={{ userId: message.sender.id, name: message.sender.name }} />
           </span>

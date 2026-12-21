@@ -24,6 +24,12 @@ const pinSchema = z.object({ pinned: z.boolean({ error: 'Cần có pinned (true/
 export class MessagesController {
   constructor(private readonly chat: ChatService) {}
 
+  /** Chuyển tiếp tin sang các hội thoại khác của mình. */
+  @Post(':id/forward')
+  async forward(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string, @Body() b: { conversationIds?: unknown } | undefined) {
+    return { items: await this.chat.forwardMessage(user.id, id, b?.conversationIds), nextCursor: null };
+  }
+
   /** Người gửi sửa nội dung tin của mình (trong 24 giờ). */
   @Patch(':id')
   edit(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string, @Body() b: { body?: unknown } | undefined) {

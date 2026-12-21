@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
+  FORWARD_TARGETS_MAX,
   CHAT_EVENTS,
   SYNC_OVERLAP_MS,
   compareVnName,
@@ -190,6 +192,7 @@ export class ChatService {
       createdAt: m.createdAt.toISOString(),
       pinnedAt: m.pinnedAt?.toISOString() ?? null,
       editedAt: m.editedAt?.toISOString() ?? null,
+      ...(m.forwarded ? { forwarded: true as const } : {}),
       ...(pollOf.has(m.id) ? { pollId: pollOf.get(m.id) } : {}),
     }));
   }
@@ -203,7 +206,7 @@ export class ChatService {
 
   // ---------- gửi và đọc tin ----------
 
-  async sendMessage(senderId: string, input: SendMessageInput): Promise<MessageDto> {
+  async sendMessage(senderId: string, input: SendMessageInput, opts: { forwarded?: boolean } = {}): Promise<MessageDto> {
     const data = parseInput(sendSchema, input);
     const { conversationId, clientId, replyToId } = data;
     const body = data.body.normalize('NFC').trim();
@@ -226,7 +229,7 @@ export class ChatService {
     try {
       row = await this.prisma.$transaction(async (tx) => {
         const created = await tx.message.create({
-          data: { conversationId, senderId, clientId, body, replyToId: replyToId ?? null },
+          data: { conversationId, senderId, clientId, body, replyToId: replyToId ?? null, forwarded: !!opts.forwarded },
         });
         if (attachmentIds.length > 0) {
           const claimed = await tx.attachment.updateMany({
@@ -446,6 +449,39 @@ export class ChatService {
   /** Kiểm duyệt viên bỏ ẩn tin nhắn (sửa khi ẩn nhầm); thành viên thấy lại ở lần tải hội thoại kế tiếp. Tin người gửi đã thu hồi thì giữ nguyên. */
   async unhideMessage(messageId: string): Promise<void> {
     await this.prisma.message.updateMany({ where: { id: messageId, recalledAt: null }, data: { hiddenAt: null } });
+  }
+
+  /**
+   * Chuyển tiếp một tin mình đọc được sang tối đa FORWARD_TARGETS_MAX hội thoại mình gửi được.
+   * Tệp đính kèm được chép thành bản ghi mới (dùng chung nội dung trong kho), nên quyền tải theo hội thoại đích.
+   */
+  async forwardMessage(userId: string, messageId: string, conversationIds: unknown): Promise<MessageDto[]> {
+    const targets = parseInput(
+      z
+        .array(z.string({ error: MESSAGE_INVALID }).min(1, MESSAGE_INVALID), { error: 'Chọn hội thoại để chuyển tiếp.' })
+        .min(1, 'Chọn ít nhất một hội thoại để chuyển tiếp.')
+        .max(FORWARD_TARGETS_MAX, `Mỗi lần chuyển tiếp tối đa ${FORWARD_TARGETS_MAX} hội thoại.`),
+      conversationIds,
+    );
+    const m = await this.prisma.message.findFirst({ where: { id: messageId, hiddenAt: null }, include: { attachments: true } });
+    if (!m) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin nhắn.');
+    await this.assertCanRead(userId, m.conversationId);
+    if (await this.prisma.poll.count({ where: { messageId } })) throw new AppError(422, 'VALIDATION', 'Không chuyển tiếp được tin bình chọn.');
+    const unique = [...new Set(targets)];
+    // Kiểm tra hết trước khi gửi, để không gửi dở dang.
+    for (const id of unique) await this.assertCanPost(userId, id);
+    const out: MessageDto[] = [];
+    for (const conversationId of unique) {
+      const copies = await Promise.all(
+        m.attachments.map((a) =>
+          this.prisma.attachment.create({ data: { uploaderId: userId, storageKey: a.storageKey, name: a.name, mime: a.mime, size: a.size }, select: { id: true } }),
+        ),
+      );
+      out.push(
+        await this.sendMessage(userId, { conversationId, clientId: `fwd-${randomUUID()}`, body: m.body, attachmentIds: copies.map((c) => c.id) }, { forwarded: true }),
+      );
+    }
+    return out;
   }
 
   /** Người gửi sửa nội dung tin của mình trong 24 giờ (như thu hồi); tin bình chọn không sửa được. */
