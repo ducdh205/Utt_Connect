@@ -12,6 +12,7 @@ import { formatDateTime, formatTime } from '@/lib/time';
 import { ForwardButton } from './ForwardDialog';
 import { MessageMenu } from './MessageMenu';
 import { PollCard } from './PollCard';
+import { ReadStatus } from './ReadStatus';
 
 /** Vị trí của tin trong một cụm tin liên tiếp cùng người gửi. */
 export type GroupPos = 'single' | 'first' | 'middle' | 'last';
@@ -133,7 +134,7 @@ export function MessageBubble({ message, mine, showSender, replyTo, onReply, can
           Đã ghim
         </span>
       )}
-      {mine && showStatus && <span className="px-1 text-xs text-muted">đã gửi ✓ {formatTime(message.createdAt)}</span>}
+      {mine && showStatus && <ReadStatus message={message} />}
     </div>
   );
 }

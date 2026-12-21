@@ -134,6 +134,11 @@ export class ChatService {
     return this.prisma.conversation.findUnique({ where: { id: conversationId }, select: { id: true, type: true, sectionId: true, title: true } });
   }
 
+  private async isActiveMember(userId: string, conversationId: string): Promise<boolean> {
+    const m = await this.prisma.conversationMember.findUnique({ where: { conversationId_userId: { conversationId, userId } }, select: { leftAt: true } });
+    return !!m && !m.leftAt;
+  }
+
   /** Id thành viên hiện tại (leftAt rỗng) của hội thoại. */
   async listActiveMemberIds(conversationId: string): Promise<string[]> {
     const rows = await this.prisma.conversationMember.findMany({ where: { conversationId, leftAt: null }, select: { userId: true } });
@@ -141,18 +146,17 @@ export class ChatService {
   }
 
   /**
-   * Ai đã đọc tin `messageId` của kênh lớp (SECTION hoặc ANNOUNCEMENT). Chỉ giảng viên của lớp (403).
+   * Ai đã đọc tin `messageId`. Xem được: người gửi tin (mọi hội thoại), hoặc giảng viên của lớp sở hữu hội thoại (403 nếu không).
    * "Đã đọc" = lastReadMessageId của thành viên trỏ tới tin ở hoặc sau messageId theo (createdAt, id).
    * Bỏ giảng viên và người gửi tin khỏi hai danh sách.
    */
   async listReaders(userId: string, conversationId: string, messageId: string): Promise<ReadersDto> {
     const conv = await this.prisma.conversation.findUnique({ where: { id: conversationId }, select: { sectionId: true } });
     if (!conv) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy hội thoại.');
-    if (!conv.sectionId || !(await this.classes.isSectionLecturer(userId, conv.sectionId))) {
-      throw new AppError(403, 'FORBIDDEN', 'Chỉ giảng viên của lớp mới xem được danh sách đã đọc.');
-    }
-    const target = await this.prisma.message.findFirst({ where: { id: messageId, conversationId } });
+    const target = await this.prisma.message.findFirst({ where: { id: messageId, conversationId, hiddenAt: null } });
     if (!target) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin nhắn.');
+    const allowed = target.senderId === userId ? await this.isActiveMember(userId, conversationId) : !!conv.sectionId && (await this.classes.isSectionLecturer(userId, conv.sectionId));
+    if (!allowed) throw new AppError(403, 'FORBIDDEN', 'Chỉ người gửi hoặc giảng viên của lớp mới xem được ai đã đọc tin này.');
     const members = await this.prisma.conversationMember.findMany({
       where: { conversationId, leftAt: null, userId: { notIn: [userId, target.senderId] } },
     });
