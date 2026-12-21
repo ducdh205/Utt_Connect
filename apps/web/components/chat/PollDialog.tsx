@@ -43,7 +43,7 @@ export function PollDialog({ conversationId, disabled }: { conversationId: strin
       <dialog
         ref={ref}
         aria-label="Tạo bình chọn"
-        className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-ink/50 lg:m-auto lg:max-w-md lg:rounded-2xl"
+        className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-black/50 lg:m-auto lg:max-w-md lg:rounded-2xl"
       >
         <form onSubmit={submit} className="flex flex-col gap-3 p-4">
           <p className="text-lg font-bold text-brand">Tạo bình chọn</p>
@@ -69,7 +69,7 @@ export function PollDialog({ conversationId, disabled }: { conversationId: strin
             </button>
           )}
           {error && <ErrorNote>{error}</ErrorNote>}
-          <button type="submit" disabled={!ready} className="min-h-11 rounded-lg bg-accent px-3 font-bold text-brand disabled:opacity-50">
+          <button type="submit" disabled={!ready} className="min-h-11 rounded-lg bg-accent px-3 font-bold text-on-accent disabled:opacity-50">
             Đăng bình chọn
           </button>
           <button type="button" disabled={busy} onClick={() => ref.current?.close()} className="min-h-11 rounded-lg border border-brand px-3 font-semibold text-brand disabled:opacity-60">

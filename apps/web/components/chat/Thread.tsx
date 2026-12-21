@@ -169,7 +169,7 @@ export function Thread({
             </>
           ) : (
             <button type="button" aria-label="Thông tin hội thoại" aria-expanded={info} onClick={() => setInfo((v) => !v)} className={iconBtn}>
-              <Info size={22} aria-hidden className={info ? 'fill-brand text-surface' : undefined} />
+              <Info size={22} aria-hidden className={info ? 'fill-brand text-on-brand' : undefined} />
             </button>
           )}
         </header>
@@ -227,7 +227,7 @@ export function Thread({
               ))}
               {pending.map((e) => (
                 <div key={e.clientId} data-testid="pending-message" className="mt-1 flex flex-col items-end">
-                  <div className="max-w-[85%] rounded-[18px] bg-brand px-3 py-2 break-words whitespace-pre-wrap text-surface opacity-70">
+                  <div className="max-w-[85%] rounded-[18px] bg-brand px-3 py-2 break-words whitespace-pre-wrap text-on-brand opacity-70">
                     {e.body}
                     {e.attachmentIds.length > 0 && <p className="text-sm">[{e.attachmentIds.length} tệp đính kèm]</p>}
                   </div>

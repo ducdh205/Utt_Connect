@@ -67,7 +67,7 @@ export function MembersTab({ sectionId, canManage }: { sectionId: string; canMan
     <>
       <span className="min-w-0 flex-1 truncate font-semibold text-ink">{m.name}</span>
       {m.studentCode && <span className="shrink-0 text-sm text-muted">{m.studentCode}</span>}
-      {m.isLeader && <span className="shrink-0 rounded-lg bg-accent px-2 py-0.5 text-sm font-semibold text-brand">Lớp trưởng</span>}
+      {m.isLeader && <span className="shrink-0 rounded-lg bg-accent px-2 py-0.5 text-sm font-semibold text-on-accent">Lớp trưởng</span>}
     </>
   );
   const rowClass = 'flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left';
@@ -119,7 +119,7 @@ export function MembersTab({ sectionId, canManage }: { sectionId: string; canMan
         onClick={(e) => {
           if (e.target === dialogRef.current) closeSheet();
         }}
-        className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-ink/50 lg:m-auto lg:max-w-md lg:rounded-2xl"
+        className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-black/50 lg:m-auto lg:max-w-md lg:rounded-2xl"
       >
         {selected && (
           <div className="flex flex-col gap-3 p-4">
@@ -132,7 +132,7 @@ export function MembersTab({ sectionId, canManage }: { sectionId: string; canMan
               type="button"
               disabled={busy}
               onClick={() => void toggle(selected)}
-              className="min-h-11 rounded-lg bg-accent px-3 font-semibold text-brand disabled:opacity-60"
+              className="min-h-11 rounded-lg bg-accent px-3 font-semibold text-on-accent disabled:opacity-60"
             >
               {selected.isLeader ? 'Bỏ lớp trưởng' : 'Gán lớp trưởng'}
             </button>

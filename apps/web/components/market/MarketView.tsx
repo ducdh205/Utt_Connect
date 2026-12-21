@@ -57,7 +57,7 @@ export function MarketView() {
     <section className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-bold text-brand">Chợ sinh viên</h1>
-        <button type="button" onClick={() => setComposing(true)} className="hidden min-h-10 items-center gap-2 rounded-md bg-accent px-4 font-bold text-brand lg:flex">
+        <button type="button" onClick={() => setComposing(true)} className="hidden min-h-10 items-center gap-2 rounded-md bg-accent px-4 font-bold text-on-accent lg:flex">
           <Plus size={20} aria-hidden />
           Tạo tin bán
         </button>
@@ -118,7 +118,7 @@ export function MarketView() {
         type="button"
         aria-label="Đăng tin bán"
         onClick={() => setComposing(true)}
-        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-brand shadow-lg lg:hidden"
+        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg lg:hidden"
       >
         <Plus size={28} aria-hidden />
       </button>

@@ -56,7 +56,7 @@ export function PushToggle() {
           disabled={busy}
           onClick={() => void toggle()}
           className={`flex min-h-11 w-full items-center justify-center rounded-lg px-4 text-base font-bold disabled:opacity-60 ${
-            state === 'on' ? 'border border-brand bg-surface text-brand' : 'bg-accent text-brand'
+            state === 'on' ? 'border border-brand bg-surface text-brand' : 'bg-accent text-on-accent'
           }`}
         >
           {state === 'on' ? 'Tắt thông báo' : 'Bật thông báo'}

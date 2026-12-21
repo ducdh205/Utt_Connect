@@ -19,7 +19,7 @@ export default function PendingPage() {
       <button
         type="button"
         onClick={logout}
-        className="flex min-h-11 w-full items-center justify-center rounded-lg bg-accent px-4 text-base font-bold text-brand"
+        className="flex min-h-11 w-full items-center justify-center rounded-lg bg-accent px-4 text-base font-bold text-on-accent"
       >
         Đăng xuất
       </button>

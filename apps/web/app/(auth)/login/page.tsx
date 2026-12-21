@@ -19,7 +19,7 @@ const OAUTH_ERRORS: Record<string, string> = {
 
 const inputClass = 'min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink';
 const buttonClass =
-  'flex min-h-11 w-full items-center justify-center rounded-lg bg-accent px-4 text-base font-bold text-brand disabled:opacity-60';
+  'flex min-h-11 w-full items-center justify-center rounded-lg bg-accent px-4 text-base font-bold text-on-accent disabled:opacity-60';
 
 export default function LoginPage() {
   const router = useRouter();

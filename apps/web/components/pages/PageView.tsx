@@ -80,7 +80,7 @@ export function PageView({ id }: { id: string }) {
       </header>
       {page.isAdmin && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setDialog('post')} className="flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-brand">
+          <button type="button" onClick={() => setDialog('post')} className="flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-on-accent">
             <Plus size={20} aria-hidden />
             Đăng bài cho trang
           </button>
@@ -114,7 +114,7 @@ export function PageView({ id }: { id: string }) {
                 type="button"
                 aria-pressed={ev.attending}
                 onClick={() => void toggle(ev)}
-                className={`min-h-11 rounded-lg px-4 font-bold ${ev.attending ? 'border border-brand text-brand' : 'bg-accent text-brand'}`}
+                className={`min-h-11 rounded-lg px-4 font-bold ${ev.attending ? 'border border-brand text-brand' : 'bg-accent text-on-accent'}`}
               >
                 {ev.attending ? 'Bỏ tham gia' : 'Tham gia'}
               </button>
@@ -184,7 +184,7 @@ function PageDialog({ kind, open, pageId, onClose, onDone }: { kind: 'post' | 'e
 
   const label = kind === 'post' ? 'Đăng bài cho trang' : 'Tạo sự kiện';
   return (
-    <dialog ref={ref} aria-label={label} onClose={onClose} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface p-4 text-ink backdrop:bg-ink/50">
+    <dialog ref={ref} aria-label={label} onClose={onClose} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface p-4 text-ink backdrop:bg-black/50">
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
         <p className="text-lg font-bold text-brand">{label}</p>
         {kind === 'post' ? (
@@ -225,7 +225,7 @@ function PageDialog({ kind, open, pageId, onClose, onDone }: { kind: 'post' | 'e
           <button type="button" onClick={() => ref.current?.close()} className="min-h-11 rounded-lg border border-line px-4">
             Hủy
           </button>
-          <button type="submit" disabled={busy} className="min-h-11 rounded-lg bg-accent px-6 font-bold text-brand disabled:opacity-50">
+          <button type="submit" disabled={busy} className="min-h-11 rounded-lg bg-accent px-6 font-bold text-on-accent disabled:opacity-50">
             {kind === 'post' ? 'Đăng' : 'Tạo'}
           </button>
         </div>

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { isStaff, type BlockedUserDto } from '@utt/shared';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { PushToggle } from '@/components/settings/PushToggle';
+import { ThemePicker } from '@/components/settings/ThemePicker';
 import { logout as endSession } from '@/lib/session';
 
 type Policy = 'EVERYONE' | 'CLASSMATES' | 'NOBODY';
@@ -162,7 +163,7 @@ export default function SettingsPage() {
           </fieldset>
           <button
             type="submit"
-            className="flex min-h-11 w-full items-center justify-center rounded-lg bg-accent px-4 text-base font-bold text-brand"
+            className="flex min-h-11 w-full items-center justify-center rounded-lg bg-accent px-4 text-base font-bold text-on-accent"
           >
             Lưu cài đặt
           </button>
@@ -173,6 +174,7 @@ export default function SettingsPage() {
           Cộng đồng: bạn học, gia sư, rao vặt
         </Link>
       </nav>
+      <ThemePicker />
       <PushToggle />
       {me && isStaff(me.role) && (
         <nav aria-label="Công cụ quản trị" className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4">

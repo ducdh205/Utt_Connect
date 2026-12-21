@@ -78,7 +78,7 @@ export default function ModerationPage() {
                 role="tab"
                 aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
-                className={`min-h-11 flex-1 rounded-lg border px-2 font-semibold ${tab === t.id ? 'border-brand bg-brand text-surface' : 'border-line bg-surface text-brand'}`}
+                className={`min-h-11 flex-1 rounded-lg border px-2 font-semibold ${tab === t.id ? 'border-brand bg-brand text-on-brand' : 'border-line bg-surface text-brand'}`}
               >
                 {t.label}
                 {t.id === 'open' && open.data ? ` (${new Set(open.data.items.map((r) => `${r.targetType}:${r.targetId}`)).size})` : ''}
@@ -116,7 +116,7 @@ function OpenQueue({ q }: { q: UseQueryResult<Page<ReportDto>> }) {
 function TargetPreview({ report }: { report: ReportDto }) {
   return (
     <blockquote className="rounded-lg border-l-4 border-accent bg-canvas p-3 break-words whitespace-pre-wrap text-ink">
-      {report.target.hidden && <span className="mb-1 inline-block rounded-full bg-brand px-2 text-sm font-semibold text-surface">Đang ẩn</span>}
+      {report.target.hidden && <span className="mb-1 inline-block rounded-full bg-brand px-2 text-sm font-semibold text-on-brand">Đang ẩn</span>}
       <span data-testid="report-summary" className="block">
         {report.target.summary}
       </span>
@@ -168,7 +168,7 @@ function ReportItem({ report, others }: { report: ReportDto; others: ReportDto[]
     <li data-testid="report" className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4">
       <p className="flex flex-wrap items-center gap-x-2">
         <span className="rounded-full border border-info px-2 text-sm text-ink">{TARGET_LABELS[report.targetType]}</span>
-        {others.length > 0 && <span className="rounded-full bg-accent px-2 text-sm font-bold text-brand">{reporters.length} lượt báo cáo</span>}
+        {others.length > 0 && <span className="rounded-full bg-accent px-2 text-sm font-bold text-on-accent">{reporters.length} lượt báo cáo</span>}
         <span className="text-sm text-muted">
           {report.reporter.name} báo cáo, {formatRelative(report.createdAt)}
         </span>
@@ -248,14 +248,14 @@ function ReportItem({ report, others }: { report: ReportDto; others: ReportDto[]
               <span>Đồng thời ẩn nội dung này</span>
             </label>
           )}
-          <button type="submit" disabled={busy} className={`${button} bg-accent text-brand`}>
+          <button type="submit" disabled={busy} className={`${button} bg-accent text-on-accent`}>
             Áp dụng hạn chế
           </button>
         </form>
       )}
       <div className="flex flex-wrap gap-2">
         {canHide && (
-          <button type="button" disabled={busy} onClick={() => void act('hide', {})} className={`${button} bg-accent text-brand`}>
+          <button type="button" disabled={busy} onClick={() => void act('hide', {})} className={`${button} bg-accent text-on-accent`}>
             Ẩn
           </button>
         )}

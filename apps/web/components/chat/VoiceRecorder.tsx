@@ -111,7 +111,7 @@ export function VoiceRecorder({
       <span className="flex-1 font-semibold text-brand tabular-nums" aria-live="off">
         Đang ghi {mmss(seconds)} / {mmss(MAX_SECONDS)}
       </span>
-      <button type="button" aria-label="Gửi tin nhắn thoại" onClick={() => stop(true)} className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-brand">
+      <button type="button" aria-label="Gửi tin nhắn thoại" onClick={() => stop(true)} className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-on-accent">
         <Send size={18} aria-hidden />
       </button>
     </div>

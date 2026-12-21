@@ -87,7 +87,7 @@ export function ExperiencePanel({ courseId }: { courseId: string }) {
               {LEVELS.map((n) => (
                 <label
                   key={n}
-                  className="flex size-11 cursor-pointer items-center justify-center rounded-lg border border-brand font-bold text-brand has-checked:bg-brand has-checked:text-surface has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
+                  className="flex size-11 cursor-pointer items-center justify-center rounded-lg border border-brand font-bold text-brand has-checked:bg-brand has-checked:text-on-brand has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
                 >
                   <input type="radio" name="difficulty" value={n} checked={difficulty === n} onChange={() => setDifficulty(n)} aria-label={`${n} - ${LEVEL_LABEL[n]}`} className="sr-only" />
                   <span aria-hidden>{n}</span>
@@ -99,7 +99,7 @@ export function ExperiencePanel({ courseId }: { courseId: string }) {
             <span className="font-semibold">Kinh nghiệm học môn này</span>
             <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={REVIEW_BODY_MAX} rows={5} required className="rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink" />
           </label>
-          <button type="submit" disabled={busy || !body.trim()} className="min-h-11 rounded-lg bg-accent px-4 font-bold text-brand disabled:opacity-50">
+          <button type="submit" disabled={busy || !body.trim()} className="min-h-11 rounded-lg bg-accent px-4 font-bold text-on-accent disabled:opacity-50">
             {status.mine ? 'Cập nhật' : 'Đăng kinh nghiệm'}
           </button>
           {saved && (

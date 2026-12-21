@@ -91,7 +91,7 @@ export function PostComposer({ open, target, courses, onClose, onCreated }: { op
           </label>
         )}
         {error && <ErrorNote>{error}</ErrorNote>}
-        <button type="submit" disabled={busy || !body.trim() || (target.type === 'classified' && !title.trim())} className="min-h-11 self-end rounded-lg bg-accent px-6 font-bold text-brand disabled:opacity-50">
+        <button type="submit" disabled={busy || !body.trim() || (target.type === 'classified' && !title.trim())} className="min-h-11 self-end rounded-lg bg-accent px-6 font-bold text-on-accent disabled:opacity-50">
           Đăng bài
         </button>
       </form>

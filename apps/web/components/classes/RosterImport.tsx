@@ -26,7 +26,7 @@ type Tab = 'added' | 'removed' | 'errors';
 const TAB_LABEL: Record<Tab, string> = { added: 'Thêm', removed: 'Rút', errors: 'Lỗi' };
 const MAX_ROWS_SHOWN = 200;
 
-const buttonClass = 'min-h-11 rounded-lg bg-accent px-4 font-semibold text-brand disabled:opacity-60';
+const buttonClass = 'min-h-11 rounded-lg bg-accent px-4 font-semibold text-on-accent disabled:opacity-60';
 const cellClass = 'border-b border-line px-2 py-2 text-left align-top';
 
 export function RosterImport({ onApplied }: { onApplied?: () => void }) {
@@ -151,7 +151,7 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
                 role="tab"
                 aria-selected={tab === t}
                 onClick={() => setTab(t)}
-                className={`min-h-11 flex-1 rounded-lg border px-2 font-semibold ${tab === t ? 'border-brand bg-brand text-surface' : 'border-line text-brand'}`}
+                className={`min-h-11 flex-1 rounded-lg border px-2 font-semibold ${tab === t ? 'border-brand bg-brand text-on-brand' : 'border-line text-brand'}`}
               >
                 {TAB_LABEL[t]} ({counts[t]})
               </button>

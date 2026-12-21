@@ -97,7 +97,7 @@ function PendingUsers() {
               <span className="block truncate font-bold">{u.name}</span>
               <span className="block truncate text-sm text-muted">{u.email}</span>
             </span>
-            <button type="button" onClick={() => void approve(u)} className="min-h-11 shrink-0 rounded-lg bg-accent px-4 font-bold text-brand">
+            <button type="button" onClick={() => void approve(u)} className="min-h-11 shrink-0 rounded-lg bg-accent px-4 font-bold text-on-accent">
               Duyệt
             </button>
           </li>
@@ -147,7 +147,7 @@ function UsersManager() {
     <Card title="Người dùng">
       <form onSubmit={(e) => void search(e)} className="flex gap-2">
         <input value={text} onChange={(e) => setText(e.target.value)} aria-label="Tìm người dùng" placeholder="Tên, email hoặc mã sinh viên" className={`${field} min-w-0 flex-1`} />
-        <button type="submit" className="min-h-11 rounded-lg bg-accent px-4 font-bold text-brand">
+        <button type="submit" className="min-h-11 rounded-lg bg-accent px-4 font-bold text-on-accent">
           Tìm
         </button>
       </form>
@@ -159,7 +159,7 @@ function UsersManager() {
             <span className="min-w-0 flex-1">
               <span className="flex flex-wrap items-center gap-2">
                 <span className="font-bold">{u.name}</span>
-                <span className={`rounded-full px-2 text-xs font-semibold ${u.status === 'LOCKED' ? 'bg-ink text-surface' : u.status === 'PENDING' ? 'bg-accent text-brand' : 'bg-brand-soft text-brand'}`}>
+                <span className={`rounded-full px-2 text-xs font-semibold ${u.status === 'LOCKED' ? 'bg-ink text-surface' : u.status === 'PENDING' ? 'bg-accent text-on-accent' : 'bg-brand-soft text-brand'}`}>
                   {STATUS_LABELS[u.status] ?? u.status}
                 </span>
               </span>

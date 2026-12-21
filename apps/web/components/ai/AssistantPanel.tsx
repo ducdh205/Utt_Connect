@@ -72,7 +72,7 @@ export function AssistantPanel({ courseId }: { courseId: string }) {
           <button
             type="submit"
             disabled={busy || question.trim().length === 0}
-            className="flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 font-semibold text-brand disabled:opacity-50"
+            className="flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 font-semibold text-on-accent disabled:opacity-50"
           >
             <Send size={18} aria-hidden /> {busy ? 'Đang tìm...' : 'Hỏi'}
           </button>

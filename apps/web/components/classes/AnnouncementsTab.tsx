@@ -120,7 +120,7 @@ export function AnnouncementsTab({
           <button
             type="submit"
             disabled={busy || !text.trim()}
-            className="min-h-11 rounded-lg bg-accent px-4 font-bold text-brand disabled:opacity-50"
+            className="min-h-11 rounded-lg bg-accent px-4 font-bold text-on-accent disabled:opacity-50"
           >
             Đăng thông báo
           </button>

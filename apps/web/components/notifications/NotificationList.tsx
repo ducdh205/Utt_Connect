@@ -76,7 +76,7 @@ export function NotificationList({ onOpen, limit }: { onOpen?: () => void; limit
               onClick={() => void open(n)}
               className={`flex min-h-11 w-full items-start gap-3 rounded-lg p-2 text-left hover:bg-hover ${n.readAt ? '' : 'bg-brand-soft/60'}`}
             >
-              <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand text-surface">
+              <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand">
                 <TypeIcon type={n.type} />
               </span>
               <span className="min-w-0 flex-1">

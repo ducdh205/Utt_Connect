@@ -56,7 +56,7 @@ function ForwardDialog({ message, onClose }: { message: MessageDto; onClose: () 
   const preview = message.body || (message.attachments.length ? `[${message.attachments.map((a) => a.name).join(', ')}]` : '');
 
   return (
-    <dialog ref={ref} aria-label="Chuyển tiếp tin nhắn" onClose={onClose} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface p-4 text-ink backdrop:bg-ink/50">
+    <dialog ref={ref} aria-label="Chuyển tiếp tin nhắn" onClose={onClose} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface p-4 text-ink backdrop:bg-black/50">
       <div className="flex flex-col gap-3">
         <h2 className="text-lg font-bold text-brand">Chuyển tiếp tin nhắn</h2>
         <p className="line-clamp-3 rounded-lg bg-hover px-3 py-2 text-sm text-muted">{preview}</p>
@@ -91,7 +91,7 @@ function ForwardDialog({ message, onClose }: { message: MessageDto; onClose: () 
           <button type="button" onClick={() => ref.current?.close()} className="min-h-11 flex-1 rounded-lg border border-brand bg-surface px-4 font-bold text-brand">
             Hủy
           </button>
-          <button type="button" disabled={busy || picked.length === 0} onClick={() => void send()} className="min-h-11 flex-1 rounded-lg bg-accent px-4 font-bold text-brand disabled:opacity-50">
+          <button type="button" disabled={busy || picked.length === 0} onClick={() => void send()} className="min-h-11 flex-1 rounded-lg bg-accent px-4 font-bold text-on-accent disabled:opacity-50">
             {busy ? 'Đang gửi…' : picked.length ? `Gửi (${picked.length})` : 'Gửi'}
           </button>
         </div>

@@ -1,6 +1,9 @@
 @import 'tailwindcss';
 @config '../tailwind.config.ts';
 
+/* dark: chỉ dùng khi thật cần; phần lớn giao diện đổi màu qua biến bên dưới. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 :root {
   --brand: #262262;
   --accent: #f79421;
@@ -21,10 +24,41 @@
   --av5: #8a3b12;
   --av6: #4a4a8f;
   --online: #2e7d32;
+  --on-brand: #fff;
+  --on-accent: #262262;
+  --bar: #262262;
+  --on-bar: #fff;
+  --white: #fff;
+  --black: #000;
 }
 
 html {
   color-scheme: light;
+}
+
+/*
+ * Giao diện tối (kiểu Facebook/Messenger): đặt data-theme="dark" trên <html>, hoặc theo hệ điều hành khi chọn "Theo thiết bị".
+ * Brand sáng lên thành tím nhạt để đọc được trên nền tối; chữ trên nền brand/accent chuyển sang tối.
+ */
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --brand: #b9b5ff;
+  --accent: #f79421;
+  --info: #7fb0ff;
+  --ink: #e4e6eb;
+  --line: #3e4042;
+  --surface: #242526;
+  --canvas: #18191a;
+  --muted: #b0b3b8;
+  --hover: #3a3b3c;
+  --brand-soft: #34335a;
+  --online: #4caf50;
+  /* Nền chữ cái ảnh đại diện: av1 gốc quá tối trên nền tối. */
+  --av1: #4a47a3;
+  --on-brand: #18191a;
+  --on-accent: #18191a;
+  --bar: #242526;
+  --on-bar: #e4e6eb;
 }
 
 body {

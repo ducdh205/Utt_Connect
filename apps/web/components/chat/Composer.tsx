@@ -153,7 +153,7 @@ export function Composer({
         {recording || (!text.trim() && files.length === 0) ? (
           <VoiceRecorder disabled={busy || !me} onRecorded={(f) => void sendVoice(f)} onRecordingChange={setRecording} onError={setError} />
         ) : (
-          <button type="button" aria-label="Gửi" disabled={!canSend} onClick={submit} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-brand disabled:opacity-40">
+          <button type="button" aria-label="Gửi" disabled={!canSend} onClick={submit} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent disabled:opacity-40">
             <Send size={22} aria-hidden />
           </button>
         )}

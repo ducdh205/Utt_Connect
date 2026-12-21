@@ -65,7 +65,7 @@ export function PostEditDialog({ open, post, onClose, onSaved }: { open: boolean
         className="w-full resize-y rounded-lg border border-line bg-surface p-3 text-base text-ink focus:outline-none"
       />
       {error && <ErrorNote>{error}</ErrorNote>}
-      <button type="submit" disabled={busy || !body.trim()} className="min-h-10 w-full rounded-md bg-accent font-bold text-brand disabled:bg-hover disabled:text-muted">
+      <button type="submit" disabled={busy || !body.trim()} className="min-h-10 w-full rounded-md bg-accent font-bold text-on-accent disabled:bg-hover disabled:text-muted">
         {busy ? 'Đang lưu…' : 'Lưu'}
       </button>
     </ComposerDialog>

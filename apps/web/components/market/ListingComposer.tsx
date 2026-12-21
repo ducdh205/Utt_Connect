@@ -187,7 +187,7 @@ export function ListingComposer({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`/api/attachments/${p.id}/content`} alt={p.name} className="h-20 w-20 rounded-lg border border-line object-cover" />
                 <button type="button" aria-label={`Bỏ ảnh ${p.name}`} onClick={() => setPhotos((l) => l.filter((x) => x.id !== p.id))} className="absolute -top-3 -right-3 flex h-11 w-11 items-center justify-center">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-surface">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-on-brand">
                     <X size={14} aria-hidden />
                   </span>
                 </button>
@@ -206,7 +206,7 @@ export function ListingComposer({
               Thêm ảnh ({photos.length}/{LISTING_PHOTOS_MAX})
             </button>
           )}
-          <button type="submit" disabled={busy || !title.trim() || !price.trim()} className="min-h-11 rounded-lg bg-accent px-6 font-bold text-brand disabled:opacity-50">
+          <button type="submit" disabled={busy || !title.trim() || !price.trim()} className="min-h-11 rounded-lg bg-accent px-6 font-bold text-on-accent disabled:opacity-50">
             {listing ? 'Lưu' : 'Đăng tin'}
           </button>
         </div>

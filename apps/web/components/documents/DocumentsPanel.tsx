@@ -157,7 +157,7 @@ export function DocumentsPanel({
               setSheetError(null);
               dialogRef.current?.showModal();
             }}
-            className="flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-brand"
+            className="flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-on-accent"
           >
             <Upload size={20} aria-hidden />
             Tải lên
@@ -188,7 +188,7 @@ export function DocumentsPanel({
                     disabled={busyId === d.id}
                     aria-pressed={d.visibility === v}
                     onClick={() => void setVisibility(d, v)}
-                    className={`min-h-11 flex-1 px-3 font-semibold disabled:opacity-60 ${d.visibility === v ? 'bg-brand text-surface' : 'bg-surface text-brand'}`}
+                    className={`min-h-11 flex-1 px-3 font-semibold disabled:opacity-60 ${d.visibility === v ? 'bg-brand text-on-brand' : 'bg-surface text-brand'}`}
                   >
                     {v === 'SECTION' ? 'Lớp' : 'Cả môn'}
                   </button>
@@ -230,7 +230,7 @@ export function DocumentsPanel({
           onCancel={(e) => {
             if (uploading) e.preventDefault();
           }}
-          className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-ink/50 lg:m-auto lg:max-w-md lg:rounded-2xl"
+          className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-black/50 lg:m-auto lg:max-w-md lg:rounded-2xl"
         >
           <form ref={formRef} onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 p-4">
             <p className="text-lg font-bold text-brand">Tải tài liệu lên</p>
@@ -254,7 +254,7 @@ export function DocumentsPanel({
               </label>
             </fieldset>
             {sheetError && <ErrorNote>{sheetError}</ErrorNote>}
-            <button type="submit" disabled={uploading} className="min-h-11 rounded-lg bg-accent px-3 font-semibold text-brand disabled:opacity-60">
+            <button type="submit" disabled={uploading} className="min-h-11 rounded-lg bg-accent px-3 font-semibold text-on-accent disabled:opacity-60">
               {uploading ? 'Đang tải lên...' : 'Tải lên'}
             </button>
             <button

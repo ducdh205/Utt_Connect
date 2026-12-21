@@ -31,12 +31,12 @@ export function LeftRail() {
                 aria-current={isActive(pathname, href) ? 'page' : undefined}
                 className="flex min-h-12 items-center gap-3 rounded-lg px-2 font-semibold text-ink hover:bg-hover aria-[current=page]:bg-brand-soft"
               >
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand text-surface">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand text-on-brand">
                   <Icon size={18} aria-hidden />
                 </span>
                 <span className="flex-1">{label}</span>
                 {href === '/notifications' && unread > 0 && (
-                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-xs font-bold text-brand">{unread}</span>
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-xs font-bold text-on-accent">{unread}</span>
                 )}
               </Link>
             </li>

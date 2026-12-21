@@ -18,12 +18,12 @@ import { TOP_TABS, isActive, staffShortcuts } from './nav-items';
 /** Trong khung tin (<1024px) tiêu đề hội thoại thay cho thanh trên cùng. */
 const IN_THREAD = /^\/chat\/[^/]+/;
 
-const roundBtn = 'relative flex h-10 w-10 items-center justify-center rounded-full bg-surface/15 text-surface hover:bg-surface/25';
+const roundBtn = 'relative flex h-10 w-10 items-center justify-center rounded-full bg-on-bar/15 text-on-bar hover:bg-on-bar/25';
 
 function CountBadge({ n, testId }: { n: number; testId?: string }) {
   if (n <= 0) return null;
   return (
-    <span data-testid={testId} className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-xs font-bold text-brand">
+    <span data-testid={testId} className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-xs font-bold text-on-accent">
       {n > 99 ? '99+' : n}
     </span>
   );
@@ -36,11 +36,11 @@ export function TopBar() {
   return (
     <header
       data-testid="topbar"
-      className="sticky top-0 z-40 flex h-14 items-center gap-2 bg-brand px-2 text-surface shadow-[0_1px_3px_rgb(0_0_0/0.3)] lg:px-4"
+      className="sticky top-0 z-40 flex h-14 items-center gap-2 bg-bar px-2 text-on-bar shadow-[0_1px_3px_rgb(0_0_0/0.3)] lg:px-4"
     >
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <Link href="/" aria-label="UTT Connect, về bảng tin" className="flex items-center gap-2 px-2 lg:px-0">
-          <span aria-hidden className="hidden h-10 w-10 items-center justify-center rounded-full bg-accent text-sm font-black text-brand lg:flex">
+          <span aria-hidden className="hidden h-10 w-10 items-center justify-center rounded-full bg-accent text-sm font-black text-on-accent lg:flex">
             UTT
           </span>
           <span className="text-xl font-bold lg:hidden">UTT Connect</span>
@@ -58,7 +58,7 @@ export function TopBar() {
                 aria-label={label}
                 title={label}
                 aria-current={active ? 'page' : undefined}
-                className={`flex w-24 items-center justify-center border-b-[3px] xl:w-28 ${active ? 'border-accent text-accent' : 'border-transparent text-surface hover:bg-surface/10'}`}
+                className={`flex w-24 items-center justify-center border-b-[3px] xl:w-28 ${active ? 'border-accent text-accent' : 'border-transparent text-on-bar hover:bg-on-bar/10'}`}
               >
                 <Icon size={26} aria-hidden />
               </Link>
@@ -81,7 +81,7 @@ function SearchBox() {
         e.preventDefault();
         router.push(`/search${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`);
       }}
-      className="flex h-10 w-full max-w-60 items-center gap-2 rounded-full bg-surface/15 px-3"
+      className="flex h-10 w-full max-w-60 items-center gap-2 rounded-full bg-on-bar/15 px-3"
     >
       <Search size={18} aria-hidden className="shrink-0" />
       <input
@@ -90,7 +90,7 @@ function SearchBox() {
         placeholder="Tìm trên UTT Connect"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        className="min-w-0 flex-1 bg-transparent text-surface placeholder:text-surface/70 focus:outline-none"
+        className="min-w-0 flex-1 bg-transparent text-on-bar placeholder:text-on-bar/70 focus:outline-none"
       />
     </form>
   );
@@ -182,7 +182,7 @@ function DesktopActions() {
       <Popover
         label="Tài khoản của bạn"
         buttonClassName="flex h-10 w-10 items-center justify-center rounded-full"
-        button={me ? <Avatar name={me.name} id={me.id} src={me.avatarUrl} size="md" /> : <span className="h-10 w-10 rounded-full bg-surface/15" />}
+        button={me ? <Avatar name={me.name} id={me.id} src={me.avatarUrl} size="md" /> : <span className="h-10 w-10 rounded-full bg-on-bar/15" />}
         panelClassName="w-[320px] p-2"
       >
         {(close) => (

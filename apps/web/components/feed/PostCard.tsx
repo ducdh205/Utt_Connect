@@ -128,7 +128,7 @@ export function PostCard({
       <div className="mx-4 flex items-center justify-between py-2 text-sm text-muted">
         <span className="flex items-center gap-1">
           {likes > 0 && <ReactionSummary top={reaction.topReactions} />}
-          <span data-testid="like-count" aria-label={`${likes} lượt thích`}>
+          <span data-testid="like-count" aria-label={`${likes} lượt bày tỏ cảm xúc`} className={likes === 0 ? 'sr-only' : undefined}>
             {likes}
           </span>
         </span>

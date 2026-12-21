@@ -87,21 +87,21 @@ export function MessageBubble({ message, mine, showSender, replyTo, onReply, can
         <div
           title={formatTime(message.createdAt)}
           tabIndex={0}
-          className={`${radius(mine, group)} min-w-0 max-w-[75%] px-3 py-2 focus:outline-none focus-visible:outline-2 focus-visible:outline-info lg:max-w-[65%] break-words whitespace-pre-wrap ${mine ? 'bg-brand text-surface' : 'bg-hover text-ink'}`}
+          className={`${radius(mine, group)} min-w-0 max-w-[75%] px-3 py-2 focus:outline-none focus-visible:outline-2 focus-visible:outline-info lg:max-w-[65%] break-words whitespace-pre-wrap ${mine ? 'bg-brand text-on-brand' : 'bg-hover text-ink'}`}
         >
           {message.forwarded && (
-            <span className={`mb-0.5 flex items-center gap-1 text-xs italic ${mine ? 'text-surface/80' : 'text-muted'}`}>
+            <span className={`mb-0.5 flex items-center gap-1 text-xs italic ${mine ? 'text-on-brand/80' : 'text-muted'}`}>
               <Forward size={12} aria-hidden /> Đã chuyển tiếp
             </span>
           )}
           {replyTo && (
-            <p className={`mb-1 truncate border-l-4 border-accent pl-2 text-sm ${mine ? 'text-surface' : 'text-muted'}`}>
+            <p className={`mb-1 truncate border-l-4 border-accent pl-2 text-sm ${mine ? 'text-on-brand' : 'text-muted'}`}>
               {replyTo.sender.name}: {replyTo.body || '[Tệp đính kèm]'}
             </p>
           )}
           {editing ? <EditBox message={message} onDone={() => setEditing(false)} /> : message.body}
           {message.editedAt && !editing && (
-            <span title={`Sửa lúc ${formatDateTime(message.editedAt)}`} className={`ml-1 text-xs ${mine ? 'text-surface/70' : 'text-muted'}`}>
+            <span title={`Sửa lúc ${formatDateTime(message.editedAt)}`} className={`ml-1 text-xs ${mine ? 'text-on-brand/70' : 'text-muted'}`}>
               (đã chỉnh sửa)
             </span>
           )}
@@ -182,12 +182,12 @@ function EditBox({ message, onDone }: { message: MessageDto; onDone: () => void 
         }}
         className="w-full resize-none rounded-lg bg-surface px-2 py-1 text-base text-ink focus:outline-none"
       />
-      {error && <span role="alert" className="text-sm text-surface">{error}</span>}
+      {error && <span role="alert" className="text-sm text-on-brand">{error}</span>}
       <span className="flex justify-end gap-2 text-sm">
         <button type="button" onClick={onDone} className="min-h-9 rounded-md px-3 font-semibold underline">
           Hủy
         </button>
-        <button type="button" disabled={busy || (!text.trim() && message.attachments.length === 0)} onClick={() => void save()} className="min-h-9 rounded-md bg-accent px-3 font-bold text-brand disabled:opacity-50">
+        <button type="button" disabled={busy || (!text.trim() && message.attachments.length === 0)} onClick={() => void save()} className="min-h-9 rounded-md bg-accent px-3 font-bold text-on-accent disabled:opacity-50">
           Lưu
         </button>
       </span>
