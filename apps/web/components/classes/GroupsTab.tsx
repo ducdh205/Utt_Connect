@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { GroupDto, GroupProposal } from '@utt/shared';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 
 /** Tab Nhóm: ai cũng xem nhóm; giảng viên và lớp trưởng đề xuất chia ngẫu nhiên rồi lưu. */
 export function GroupsTab({ sectionId, canManage, names }: { sectionId: string; canManage: boolean; names: Map<string, string> }) {
@@ -18,7 +18,7 @@ export function GroupsTab({ sectionId, canManage, names }: { sectionId: string; 
     () =>
       apiFetch<{ items: GroupDto[] }>(`/sections/${sectionId}/groups`)
         .then((r) => setGroups(r.items))
-        .catch((e: unknown) => setError(e instanceof ApiError ? e.message : 'Không tải được danh sách nhóm.')),
+        .catch((e: unknown) => setError(errorMessage(e, 'Không tải được danh sách nhóm.'))),
     [sectionId],
   );
   useEffect(() => {
@@ -31,7 +31,7 @@ export function GroupsTab({ sectionId, canManage, names }: { sectionId: string; 
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : fallback);
+      setError(errorMessage(e, fallback));
     } finally {
       setBusy(false);
     }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { DEADLINE_KIND_LABELS, DEADLINE_KINDS, type DeadlineDto, type DeadlineKind } from '@utt/shared';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 import { formatDayHeading } from '@/lib/time';
 import { DeadlineItem } from './DeadlineList';
 
@@ -20,7 +20,7 @@ export function DeadlinesTab({ sectionId, canCreate }: { sectionId: string; canC
     () =>
       apiFetch<{ items: DeadlineDto[] }>(`/sections/${sectionId}/deadlines`)
         .then((r) => setItems(r.items))
-        .catch((e: unknown) => setError(e instanceof ApiError ? e.message : 'Không tải được hạn nộp.')),
+        .catch((e: unknown) => setError(errorMessage(e, 'Không tải được hạn nộp.'))),
     [sectionId],
   );
   useEffect(() => {
@@ -42,7 +42,7 @@ export function DeadlinesTab({ sectionId, canCreate }: { sectionId: string; canC
       setDueLocal('');
       await load();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không tạo được hạn nộp.');
+      setError(errorMessage(err, 'Không tạo được hạn nộp.'));
     } finally {
       setBusy(false);
     }

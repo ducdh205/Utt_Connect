@@ -8,7 +8,7 @@ import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { Avatar } from '@/components/ui/Avatar';
 import { Card } from '@/components/ui/Card';
 import { ImageGrid } from '@/components/ui/ImageGrid';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 import { formatDateTime, formatRelative } from '@/lib/time';
 import { CommentSection } from './CommentSection';
 
@@ -47,7 +47,7 @@ export function PostCard({
       setLiked(r.reactedByMe);
       setLikes(r.reactionCount);
     } catch (e) {
-      onError(e instanceof ApiError ? e.message : 'Không thả được cảm xúc.');
+      onError(errorMessage(e, 'Không thả được cảm xúc.'));
     } finally {
       setBusy(false);
     }
@@ -58,7 +58,7 @@ export function PostCard({
       await apiFetch(`/posts/${post.id}`, { method: 'DELETE' });
       onDeleted(post.id);
     } catch (e) {
-      onError(e instanceof ApiError ? e.message : 'Không xóa được bài viết.');
+      onError(errorMessage(e, 'Không xóa được bài viết.'));
     }
   }
 

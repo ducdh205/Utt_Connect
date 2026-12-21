@@ -17,13 +17,13 @@ import { PrismaService } from '../common/prisma.service';
 import { Prisma } from '../generated/prisma/client';
 import { DocumentsService } from '../documents/documents.service';
 
-export const DOCUMENT_RATED_POINTS = 10;
-export const ANSWER_ACCEPTED_POINTS = 5;
-export const SELLER_REVIEWED_POINTS = 3;
+const DOCUMENT_RATED_POINTS = 10;
+const ANSWER_ACCEPTED_POINTS = 5;
+const SELLER_REVIEWED_POINTS = 3;
 /** Tài liệu cần ít nhất ngần này đánh giá và điểm trung bình tối thiểu để người tải được cộng điểm. */
-export const DOCUMENT_MIN_RATINGS = 3;
-export const DOCUMENT_MIN_AVG = 4;
-export const SELLER_MIN_STARS = 4;
+const DOCUMENT_MIN_RATINGS = 3;
+const DOCUMENT_MIN_AVG = 4;
+const SELLER_MIN_STARS = 4;
 
 /** Sổ điểm uy tín: mỗi (reason, sourceId) chỉ có một dòng nhờ ràng buộc duy nhất ở DB; huy hiệu tính từ tổng điểm. */
 @Injectable()

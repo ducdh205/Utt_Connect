@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import multer, { MulterError } from 'multer';
 import { AppError } from './errors';
 
-export const MAX_UPLOAD_BYTES = 52_428_800;
+const MAX_UPLOAD_BYTES = 52_428_800;
 
 export interface UploadedFileInfo {
   originalname: string;

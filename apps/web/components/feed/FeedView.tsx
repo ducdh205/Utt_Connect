@@ -1,7 +1,7 @@
 'use client';
 
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import type { Page, PostDto, Topic } from '@utt/shared';
+import { isStaff, type Page, type PostDto, type Topic } from '@utt/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import { ErrorNote } from '@/components/ui/ErrorNote';
@@ -63,7 +63,7 @@ export function PostList({ queryKey, path, emptyText }: { queryKey: unknown[]; p
           key={p.id}
           post={p}
           viewerId={me?.id}
-          canDelete={!!me && (me.id === p.author.id || me.role === 'MODERATOR' || me.role === 'ADMIN')}
+          canDelete={!!me && (me.id === p.author.id || isStaff(me.role))}
           onDeleted={(id) => setRemoved((s) => new Set(s).add(id))}
           onError={setNote}
         />

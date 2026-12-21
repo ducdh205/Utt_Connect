@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { Avatar } from '@/components/ui/Avatar';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/chat';
 import { formatRelative } from '@/lib/time';
 
@@ -44,7 +44,7 @@ export function CommentSection({ postId, onCommented, autoFocus }: { postId: str
       onCommented();
       await qc.resetQueries({ queryKey: ['comments', postId] });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không gửi được bình luận.');
+      setError(errorMessage(err, 'Không gửi được bình luận.'));
     } finally {
       setBusy(false);
     }

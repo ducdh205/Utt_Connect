@@ -26,7 +26,7 @@ import { ModerationService } from '../moderation/moderation.service';
 import { SafetyService } from '../moderation/safety.service';
 import { UsersService } from '../users/users.service';
 
-export const SUGGEST_MAX = 20;
+const SUGGEST_MAX = 20;
 const NOT_FOUND = () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin bán hàng này.');
 const bad = (message: string) => new AppError(422, 'VALIDATION', message);
 
@@ -37,7 +37,7 @@ const listingInclude = {
 } satisfies Prisma.ListingInclude;
 type ListingRow = Prisma.ListingGetPayload<{ include: typeof listingInclude }>;
 
-export interface CreateListingInput {
+interface CreateListingInput {
   title: unknown;
   price: unknown;
   category: unknown;
@@ -45,7 +45,7 @@ export interface CreateListingInput {
   photoIds?: unknown;
 }
 
-export interface ListListingsInput {
+interface ListListingsInput {
   cursor?: string;
   limit?: number;
   category?: string;
@@ -60,8 +60,6 @@ function text(v: unknown, label: string, max: number): string {
   if (s.length > max) throw bad(`${label} tối đa ${max} ký tự.`);
   return s;
 }
-
-const isStaff = (role: string) => role === 'MODERATOR' || role === 'ADMIN';
 
 /** Chợ sinh viên: tin bán đồ, không có thanh toán. Người bán đánh dấu đã bán, người mua (nếu được ghi) đánh giá một lần. */
 @Injectable()
@@ -105,8 +103,7 @@ export class MarketService implements ListingAccess, OnModuleInit {
 
   /** Kiểm duyệt viên hoặc quản trị ẩn tin; ẩn lại là không đổi gì. */
   async hideListing(actorId: string, listingId: string): Promise<void> {
-    const actor = await this.users.findById(actorId);
-    if (!actor || !isStaff(actor.role)) throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền ẩn tin bán hàng.');
+    await this.users.assertStaff(actorId, 'Bạn không có quyền ẩn tin bán hàng.');
     if (!(await this.prisma.listing.findUnique({ where: { id: listingId }, select: { id: true } }))) throw NOT_FOUND();
     await this.prisma.listing.updateMany({ where: { id: listingId, hiddenAt: null }, data: { hiddenAt: this.clock.now() } });
   }

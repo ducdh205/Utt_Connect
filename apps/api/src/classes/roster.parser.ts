@@ -19,7 +19,7 @@ export interface RosterRowError {
   message: string;
 }
 
-export interface ParsedRoster {
+interface ParsedRoster {
   rows: RosterRow[];
   errors: RosterRowError[];
   /** Dòng bị lỗi nhưng còn đọc được email, mã môn, mã lớp: dùng để không rút nhầm sinh viên khỏi lớp. */

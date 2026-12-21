@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
 import { PrismaService } from '../common/prisma.service';
+import { parseInput } from '../common/validation';
 import { NotificationsService } from '../notifications/notifications.service';
 import { UsersService } from '../users/users.service';
 import { ClassesService } from './classes.service';
@@ -56,10 +57,9 @@ export class DeadlinesService {
     if (brief.lecturerId !== actorId && (await this.users.findById(actorId))?.role !== 'ADMIN') {
       throw new AppError(403, 'FORBIDDEN', 'Chỉ giảng viên của lớp mới tạo được hạn nộp.');
     }
-    const parsed = createSchema.safeParse(input ?? {});
-    if (!parsed.success) throw new AppError(422, 'VALIDATION', parsed.error.issues[0].message);
+    const data = parseInput(createSchema, input ?? {});
     if (brief.status === 'ARCHIVED') throw new AppError(409, 'CONFLICT', 'Lớp đã lưu trữ, không tạo được hạn nộp.');
-    const row = await this.prisma.deadline.create({ data: { sectionId, ...parsed.data }, include: INCLUDE });
+    const row = await this.prisma.deadline.create({ data: { sectionId, ...data }, include: INCLUDE });
     return toDto(row);
   }
 

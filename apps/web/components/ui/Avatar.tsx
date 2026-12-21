@@ -12,7 +12,7 @@ const SIZES = {
   hero: 'h-32 w-32 text-4xl lg:h-40 lg:w-40 lg:text-5xl',
 } as const;
 
-export type AvatarSize = keyof typeof SIZES;
+type AvatarSize = keyof typeof SIZES;
 
 function hash(s: string): number {
   let h = 0;
@@ -21,7 +21,7 @@ function hash(s: string): number {
 }
 
 /** Hai chữ cái: chữ đầu của tên (từ cuối) và họ (từ đầu), kiểu tên Việt "Nguyễn Văn An" → "AN". */
-export function initials(name: string): string {
+function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return '?';
   const last = parts[parts.length - 1][0];

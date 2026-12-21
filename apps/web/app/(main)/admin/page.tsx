@@ -5,7 +5,7 @@ import { ROLES, type AdminStatsDto, type AuditLogDto, type Page, type PendingUse
 import { useState } from 'react';
 import { RosterImport } from '@/components/classes/RosterImport';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/chat';
 import { formatRelative } from '@/lib/time';
 
@@ -16,7 +16,7 @@ const ROLE_LABELS: Record<(typeof ROLES)[number], string> = {
   ADMIN: 'Quản trị viên',
 };
 const field = 'min-h-11 rounded-lg border border-line bg-surface px-3 text-base text-ink';
-const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
+const errorText = (e: unknown, fallback: string) => (errorMessage(e, fallback));
 
 export default function AdminPage() {
   const { data: me, isPending } = useMe();

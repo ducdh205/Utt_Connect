@@ -4,7 +4,7 @@ import { Download, FileText, Star, Trash2, Upload } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DocumentDto } from '@utt/shared';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 import { formatDate } from '@/lib/time';
 
 const TYPE_LABEL: Record<string, string> = {
@@ -67,7 +67,7 @@ export function DocumentsPanel({
     () =>
       apiFetch<{ items: DocumentDto[] }>(`/courses/${courseId}/documents${sectionId ? `?sectionId=${sectionId}` : ''}`)
         .then((r) => setDocs(r.items))
-        .catch((e: unknown) => setError(e instanceof ApiError ? e.message : 'Không tải được danh sách tài liệu.')),
+        .catch((e: unknown) => setError(errorMessage(e, 'Không tải được danh sách tài liệu.'))),
     [courseId, sectionId],
   );
   useEffect(() => {
@@ -81,7 +81,7 @@ export function DocumentsPanel({
       await apiFetch(`/documents/${doc.id}/rating`, { method: 'PUT', body: JSON.stringify({ stars }) });
       await load();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Không gửi được đánh giá.');
+      setError(errorMessage(e, 'Không gửi được đánh giá.'));
     } finally {
       setBusyId(null);
     }
@@ -94,7 +94,7 @@ export function DocumentsPanel({
       await apiFetch(`/documents/${doc.id}`, { method: 'DELETE' });
       await load();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Không gỡ được tài liệu.');
+      setError(errorMessage(e, 'Không gỡ được tài liệu.'));
     } finally {
       setBusyId(null);
     }
@@ -122,7 +122,7 @@ export function DocumentsPanel({
       formRef.current?.reset();
       await load();
     } catch (err) {
-      setSheetError(err instanceof ApiError ? err.message : 'Không tải được tệp lên.');
+      setSheetError(errorMessage(err, 'Không tải được tệp lên.'));
     } finally {
       setUploading(false);
     }
@@ -136,7 +136,7 @@ export function DocumentsPanel({
       await apiFetch(`/documents/${doc.id}`, { method: 'PATCH', body: JSON.stringify({ visibility }) });
       await load();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Không đổi được phạm vi chia sẻ.');
+      setError(errorMessage(e, 'Không đổi được phạm vi chia sẻ.'));
     } finally {
       setBusyId(null);
     }

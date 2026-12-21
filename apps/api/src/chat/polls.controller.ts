@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { SessionUser } from '../auth/session.service';
 import { CurrentUser } from '../common/decorators/current-user';
 import { AppError } from '../common/errors';
+import { parseInput } from '../common/validation';
 import { PollsService } from './polls.service';
 
 const UUID = new ParseUUIDPipe({
@@ -27,8 +28,7 @@ export class PollsController {
   @Post('polls/:id/vote')
   @HttpCode(200)
   vote(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string, @Body() body: unknown) {
-    const parsed = voteSchema.safeParse(body ?? {});
-    if (!parsed.success) throw new AppError(422, 'VALIDATION', parsed.error.issues[0].message);
-    return this.polls.vote(user.id, id, parsed.data.optionIndex);
+    const data = parseInput(voteSchema, body ?? {});
+    return this.polls.vote(user.id, id, data.optionIndex);
   }
 }

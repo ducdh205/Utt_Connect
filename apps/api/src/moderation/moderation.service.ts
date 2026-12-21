@@ -18,6 +18,8 @@ import { ChatService } from '../chat/chat.service';
 import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
 import { PrismaService } from '../common/prisma.service';
+import { excerpt } from '../common/text';
+import { parseInput } from '../common/validation';
 import { DocumentsService } from '../documents/documents.service';
 import { decodeCursor, encodeCursor, FeedService } from '../feed/feed.service';
 import type { Report } from '../generated/prisma/client';
@@ -26,8 +28,8 @@ import { UsersService } from '../users/users.service';
 import { formatVn, SafetyService } from './safety.service';
 
 const CONTEXT_BEFORE = 5;
-export const REPORT_LIST_DEFAULT_LIMIT = 20;
-export const REPORT_LIST_MAX_LIMIT = 50;
+const REPORT_LIST_DEFAULT_LIMIT = 20;
+const REPORT_LIST_MAX_LIMIT = 50;
 const HIDDEN_LABEL = '[Nội dung đã bị ẩn hoặc gỡ]';
 const NOT_FOUND_TARGET = () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy nội dung cần báo cáo.');
 const NOT_FOUND_REPORT = () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy báo cáo này.');
@@ -36,7 +38,7 @@ const NOT_FOUND_REPORT = () => new AppError(404, 'NOT_FOUND', 'Không tìm thấ
  * Cách một loại đối tượng tham gia báo cáo. Module khác (chợ, Việc 11) gọi `registerTarget('LISTING', …)` khi khởi động;
  * chưa đăng ký thì báo cáo loại đó trả 404.
  */
-export interface ReportTarget {
+interface ReportTarget {
   /** Người báo cáo có nhìn thấy đối tượng này không (và nó còn hiển thị). */
   canSee(userId: string, targetId: string): Promise<boolean>;
   preview(targetId: string): Promise<ReportTargetPreview | null>;
@@ -53,20 +55,11 @@ const reportSchema = z.object({
     .min(1, 'Hãy nhập lý do báo cáo.')
     .max(REPORT_REASON_MAX, `Lý do báo cáo tối đa ${REPORT_REASON_MAX} ký tự.`),
 });
-export const RESTRICT_DURATION_HOURS = [1, 24, 72, 168, 720] as const;
+const RESTRICT_DURATION_HOURS = [1, 24, 72, 168, 720] as const;
 const restrictSchema = z.object({
   feature: z.enum(RESTRICTION_FEATURES, { error: 'Tính năng bị hạn chế không hợp lệ.' }),
   until: z.coerce.date({ error: 'Thời điểm hết hạn không hợp lệ.' }),
 });
-
-function parse<T>(schema: z.ZodType<T>, input: unknown): T {
-  const r = schema.safeParse(input);
-  if (!r.success) throw new AppError(422, 'VALIDATION', r.error.issues[0]?.message ?? 'Dữ liệu không hợp lệ.');
-  return r.data;
-}
-
-const excerpt = (s: string) => (s.length > 200 ? `${s.slice(0, 200)}…` : s);
-const isStaff = (role: string) => role === 'MODERATOR' || role === 'ADMIN';
 
 @Injectable()
 export class ModerationService {
@@ -125,9 +118,8 @@ export class ModerationService {
   // ---------- hạn chế ----------
 
   async restrict(actorId: string, userId: string, feature: RestrictionFeature, until: Date): Promise<void> {
-    const data = parse(restrictSchema, { feature, until });
-    const actor = await this.users.findById(actorId);
-    if (!actor || !isStaff(actor.role)) throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền hạn chế người dùng.');
+    const data = parseInput(restrictSchema, { feature, until });
+    await this.users.assertStaff(actorId, 'Bạn không có quyền hạn chế người dùng.');
     const target = await this.users.findById(userId);
     if (!target) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy người dùng này.');
     if (target.role === 'ADMIN' || target.id === actorId) throw new AppError(403, 'FORBIDDEN', 'Không thể hạn chế tài khoản này.');
@@ -154,7 +146,7 @@ export class ModerationService {
   // ---------- báo cáo ----------
 
   async report(reporterId: string, targetType: ReportTargetType, targetId: string, reason: string): Promise<ReportDto> {
-    const data = parse(reportSchema, { targetType, targetId, reason });
+    const data = parseInput(reportSchema, { targetType, targetId, reason });
     if (data.targetType === 'USER' && data.targetId === reporterId) throw new AppError(422, 'VALIDATION', 'Bạn không thể tự báo cáo mình.');
     const target = this.targets.get(data.targetType);
     if (!target || !(await target.canSee(reporterId, data.targetId))) throw NOT_FOUND_TARGET();
@@ -173,7 +165,7 @@ export class ModerationService {
   }
 
   async listReports(q: { status?: string; cursor?: string; limit?: number } = {}): Promise<Page<ReportDto>> {
-    const status = q.status === undefined ? 'OPEN' : parse(z.enum(['OPEN', 'RESOLVED', 'DISMISSED'], { error: 'Trạng thái không hợp lệ.' }), q.status);
+    const status = q.status === undefined ? 'OPEN' : parseInput(z.enum(['OPEN', 'RESOLVED', 'DISMISSED'], { error: 'Trạng thái không hợp lệ.' }), q.status);
     const limit = Math.min(REPORT_LIST_MAX_LIMIT, Math.max(1, Math.floor(q.limit ?? REPORT_LIST_DEFAULT_LIMIT)));
     const cursor = q.cursor ? decodeCursor(q.cursor) : null;
     const rows = await this.prisma.report.findMany({
@@ -220,7 +212,7 @@ export class ModerationService {
   /** Hạn chế tác giả của nội dung bị báo cáo (hoặc chính người bị báo cáo với loại USER). */
   async restrictAuthor(actorId: string, reportId: string, input: { feature?: unknown; until?: unknown; durationHours?: unknown }, note?: string): Promise<ReportDto> {
     const report = await this.requireOpen(reportId);
-    const data = parse(restrictSchema, { feature: input.feature, until: this.untilFrom(input) });
+    const data = parseInput(restrictSchema, { feature: input.feature, until: this.untilFrom(input) });
     const preview = await this.targets.get(report.targetType)?.preview(report.targetId);
     if (!preview?.authorId) throw new AppError(409, 'CONFLICT', 'Không xác định được người cần hạn chế.');
     await this.restrict(actorId, preview.authorId, data.feature, data.until);

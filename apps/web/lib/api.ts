@@ -11,6 +11,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Thông báo lỗi từ API nếu có, không thì dùng câu dự phòng. */
+export const errorMessage = (e: unknown, fallback: string): string => (e instanceof ApiError ? e.message : fallback);
+
 const expiredHooks = new Set<() => void>();
 let redirecting = false;
 let loggingOut = false;

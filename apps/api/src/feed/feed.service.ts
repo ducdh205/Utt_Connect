@@ -21,6 +21,7 @@ import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
 import { paginate } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
+import { parseInput } from '../common/validation';
 import { Prisma } from '../generated/prisma/client';
 import { SafetyService } from '../moderation/safety.service';
 import { UsersService, avatarUrlOf } from '../users/users.service';
@@ -36,7 +37,7 @@ export interface CreatePostInput {
   imageIds?: unknown;
 }
 
-export interface ListFeedInput {
+interface ListFeedInput {
   cursor?: string;
   departmentId?: string;
   topic?: string;
@@ -44,7 +45,6 @@ export interface ListFeedInput {
   limit?: number;
 }
 
-const VALIDATION = 'Dữ liệu không hợp lệ.';
 const postSchema = z.object({
   topic: z.enum(TOPICS, { error: 'Chủ đề không hợp lệ.' }),
   body: z
@@ -65,12 +65,6 @@ const commentSchema = z.object({
     .min(1, 'Bình luận không được để trống.')
     .max(COMMENT_BODY_MAX, `Bình luận tối đa ${COMMENT_BODY_MAX} ký tự.`),
 });
-
-function parse<T>(schema: z.ZodType<T>, input: unknown): T {
-  const r = schema.safeParse(input);
-  if (!r.success) throw new AppError(422, 'VALIDATION', r.error.issues[0]?.message ?? VALIDATION);
-  return r.data;
-}
 
 /** Cursor đục: base64url của `createdAt|id` (createdAt dạng ISO UTC). */
 export function encodeCursor(createdAt: Date, id: string): string {
@@ -130,7 +124,7 @@ export class FeedService implements PostAccess, OnModuleInit {
   async createPost(authorId: string, input: CreatePostInput): Promise<PostDto> {
     await this.safety.assertNotRestricted(authorId, 'POST');
     if (input.pageId) await this.assertCanPostAsPage(authorId, input.pageId);
-    const data = parse(postSchema, { topic: input.topic, body: input.body, departmentId: input.departmentId, imageIds: input.imageIds });
+    const data = parseInput(postSchema, { topic: input.topic, body: input.body, departmentId: input.departmentId, imageIds: input.imageIds });
     const imageIds = [...new Set(data.imageIds ?? [])];
     if (imageIds.length !== (data.imageIds ?? []).length) throw new AppError(422, 'VALIDATION', 'Ảnh đính kèm bị lặp.');
     if (data.departmentId && !(await this.users.departmentExists(data.departmentId))) {
@@ -151,7 +145,7 @@ export class FeedService implements PostAccess, OnModuleInit {
   async listFeed(userId: string, q: ListFeedInput): Promise<Page<PostDto>> {
     const limit = clampLimit(q.limit);
     const where: Prisma.PostWhereInput = { hiddenAt: null };
-    if (q.topic !== undefined) where.topic = parse(z.enum(TOPICS, { error: 'Chủ đề không hợp lệ.' }), q.topic);
+    if (q.topic !== undefined) where.topic = parseInput(z.enum(TOPICS, { error: 'Chủ đề không hợp lệ.' }), q.topic);
     if (q.departmentId) where.departmentId = q.departmentId;
     if (q.pageId) where.pageId = q.pageId;
     if (q.cursor) {
@@ -205,7 +199,7 @@ export class FeedService implements PostAccess, OnModuleInit {
 
   async comment(userId: string, postId: string, body: unknown): Promise<CommentDto> {
     await this.safety.assertNotRestricted(userId, 'POST');
-    const data = parse(commentSchema, { body });
+    const data = parseInput(commentSchema, { body });
     await this.requireVisible(postId);
     const row = await this.prisma.comment.create({ data: { postId, authorId: userId, body: data.body } });
     return (await this.toCommentDtos([row]))[0];
@@ -230,10 +224,7 @@ export class FeedService implements PostAccess, OnModuleInit {
 
   /** Việc 8 gọi: kiểm duyệt viên hoặc quản trị ẩn bài. Ẩn lại bài đã ẩn là không đổi gì. */
   async hidePost(actorId: string, postId: string): Promise<void> {
-    const actor = await this.users.findById(actorId);
-    if (!actor || (actor.role !== 'MODERATOR' && actor.role !== 'ADMIN')) {
-      throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền ẩn bài viết.');
-    }
+    await this.users.assertStaff(actorId, 'Bạn không có quyền ẩn bài viết.');
     await this.setHidden(postId);
   }
 
@@ -258,10 +249,7 @@ export class FeedService implements PostAccess, OnModuleInit {
 
   /** Việc 8 gọi: kiểm duyệt viên hoặc quản trị ẩn bình luận. Ẩn lại là không đổi gì. */
   async hideComment(actorId: string, commentId: string): Promise<void> {
-    const actor = await this.users.findById(actorId);
-    if (!actor || (actor.role !== 'MODERATOR' && actor.role !== 'ADMIN')) {
-      throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền ẩn bình luận.');
-    }
+    await this.users.assertStaff(actorId, 'Bạn không có quyền ẩn bình luận.');
     const c = await this.prisma.comment.findUnique({ where: { id: commentId }, select: { id: true } });
     if (!c) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy bình luận này.');
     await this.prisma.comment.updateMany({ where: { id: commentId, hiddenAt: null }, data: { hiddenAt: this.clock.now() } });
@@ -272,12 +260,7 @@ export class FeedService implements PostAccess, OnModuleInit {
     const post = await this.prisma.post.findFirst({ where: { id: postId, hiddenAt: null }, select: { authorId: true } });
     if (!post) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy bài viết này.');
     const byStaff = post.authorId !== actorId;
-    if (byStaff) {
-      const actor = await this.users.findById(actorId);
-      if (!actor || (actor.role !== 'MODERATOR' && actor.role !== 'ADMIN')) {
-        throw new AppError(403, 'FORBIDDEN', 'Bạn chỉ xóa được bài viết của mình.');
-      }
-    }
+    if (byStaff) await this.users.assertStaff(actorId, 'Bạn chỉ xóa được bài viết của mình.');
     await this.setHidden(postId);
     if (byStaff) await this.audit.audit(actorId, 'post.hide', 'Post', postId, { via: 'delete' });
   }

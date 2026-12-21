@@ -13,7 +13,7 @@ function hash(s: string): number {
 }
 
 /** Vector 384 chiều từ băm n-gram ký tự (đã bỏ dấu, chữ thường), chuẩn hóa L2. Tất định, không cần mạng. */
-export function fakeEmbed(text: string): number[] {
+function fakeEmbed(text: string): number[] {
   const t = ` ${toSearch(text)} `;
   const v = new Array<number>(EMBEDDING_DIM).fill(0);
   const counts = new Map<string, number>();

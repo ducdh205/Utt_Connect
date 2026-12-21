@@ -8,7 +8,7 @@ import type { User } from '../generated/prisma/client';
 import { UsersService } from '../users/users.service';
 import { IDENTITY_KEYS, type IdentityKeys, type IdentityProvider } from './identity-keys';
 
-export const OAUTH_TTL_SECONDS = 600;
+const OAUTH_TTL_SECONDS = 600;
 const oauthKey = (state: string) => `oauth:${state}`;
 
 const notConfigured = () => new AppError(404, 'NOT_FOUND', 'Hệ thống chưa bật hình thức đăng nhập này.');

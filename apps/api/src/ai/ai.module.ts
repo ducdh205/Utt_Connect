@@ -14,7 +14,7 @@ import { AI_INGEST_QUEUE_NAME, IngestProcessor } from './ingest.processor';
 export { AI_INGEST_QUEUE } from './ai.tokens';
 
 /** Chọn nhà cung cấp theo AI_PROVIDER. Hiện chỉ có `fake` (không gọi mạng, không tốn phí). */
-export function createAiProvider(env: Pick<Env, 'AI_PROVIDER'>): AiProvider {
+function createAiProvider(env: Pick<Env, 'AI_PROVIDER'>): AiProvider {
   if (env.AI_PROVIDER === 'fake') return new FakeAiProvider();
   throw new Error(`AI_PROVIDER="${env.AI_PROVIDER}" chưa được hỗ trợ (chỉ có "fake").`);
 }

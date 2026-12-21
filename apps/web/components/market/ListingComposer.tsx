@@ -9,9 +9,10 @@ import {
   type ListingDto,
 } from '@utt/shared';
 import { ImagePlus, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
+import { useModalDialog } from '@/lib/dialog';
 
 export interface CourseOption {
   id: string;
@@ -21,7 +22,6 @@ export interface CourseOption {
 
 /** Đăng tin bán trong <dialog> gốc: tiêu đề, giá (đồng, số nguyên), loại hàng, môn (tùy chọn), tối đa 4 ảnh. */
 export function ListingComposer({ open, courses, onClose, onCreated }: { open: boolean; courses: CourseOption[]; onClose: () => void; onCreated: (l: ListingDto) => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState('');
   const [price, setPrice] = useState('');
@@ -31,12 +31,7 @@ export function ListingComposer({ open, courses, onClose, onCreated }: { open: b
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
+  const ref = useModalDialog(open);
 
   async function pick(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
@@ -57,7 +52,7 @@ export function ListingComposer({ open, courses, onClose, onCreated }: { open: b
       }
       setPhotos((l) => [...l, ...uploaded]);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không tải được ảnh lên.');
+      setError(errorMessage(err, 'Không tải được ảnh lên.'));
     } finally {
       setBusy(false);
     }
@@ -84,7 +79,7 @@ export function ListingComposer({ open, courses, onClose, onCreated }: { open: b
       onCreated(l);
       ref.current?.close();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không đăng được tin.');
+      setError(errorMessage(err, 'Không đăng được tin.'));
     } finally {
       setBusy(false);
     }

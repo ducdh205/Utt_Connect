@@ -8,10 +8,10 @@ import { RedisService } from '../common/redis.service';
 import { Prisma } from '../generated/prisma/client';
 
 const VN_OFFSET_MS = 7 * 3_600_000;
-export const ACTIVE_SET_TTL_SECONDS = 15 * 86_400;
+const ACTIVE_SET_TTL_SECONDS = 15 * 86_400;
 
 /** Khóa tuần ISO theo giờ Việt Nam: `active:<năm ISO>-W<tuần>`. */
-export function activeWeekKey(at: Date): string {
+function activeWeekKey(at: Date): string {
   const d = new Date(Math.floor((at.getTime() + VN_OFFSET_MS) / 86_400_000) * 86_400_000);
   const dayNum = d.getUTCDay() || 7; // thứ Hai = 1 ... Chủ nhật = 7
   d.setUTCDate(d.getUTCDate() + 4 - dayNum); // thứ Năm của tuần này quyết định năm ISO

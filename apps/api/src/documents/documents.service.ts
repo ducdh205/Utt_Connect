@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { DOCUMENT_EVENTS, type DocumentDto, type DocumentEvent } from '@utt/shared';
+import { DOCUMENT_EVENTS, isStaff, type DocumentDto, type DocumentEvent } from '@utt/shared';
 import { randomUUID } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import { ClassesService } from '../classes/classes.service';
@@ -14,14 +14,14 @@ import type { Document, Visibility } from '../generated/prisma/client';
 import { UsersService } from '../users/users.service';
 import { DOCUMENT_EXT, INLINE_DOCUMENT_MIMES, sniffDocumentMime } from './doc-mime';
 
-export interface UploadDocumentInput {
+interface UploadDocumentInput {
   courseId: string;
   sectionId?: string | null;
   title: string;
   visibility: Visibility;
 }
 
-export interface DocumentContent {
+interface DocumentContent {
   stream: Readable;
   mime: string;
   size: number;
@@ -30,8 +30,6 @@ export interface DocumentContent {
 
 const NOT_FOUND = () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy tài liệu này.');
 const FORBIDDEN_READ = () => new AppError(403, 'FORBIDDEN', 'Bạn không có quyền xem tài liệu này.');
-const isStaff = (role: string) => role === 'ADMIN' || role === 'MODERATOR';
-
 @Injectable()
 export class DocumentsService {
   constructor(
@@ -250,7 +248,7 @@ export class DocumentsService {
     const doc = await this.prisma.document.findUnique({ where: { id: documentId } });
     if (!doc || doc.removedAt) throw NOT_FOUND();
     const role = await this.roleOf(actorId);
-    const ok = doc.uploaderId === actorId || (role !== null && isStaff(role)) || (await this.classes.isCourseLecturer(actorId, doc.courseId));
+    const ok = doc.uploaderId === actorId || isStaff(role) || (await this.classes.isCourseLecturer(actorId, doc.courseId));
     if (!ok) throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền gỡ tài liệu này.');
     await this.prisma.document.update({ where: { id: documentId }, data: { removedAt: this.clock.now() } });
     this.emit(DOCUMENT_EVENTS.removed, documentId);

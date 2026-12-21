@@ -2,9 +2,10 @@
 
 import { CLASSIFIED_KIND_LABELS, CLASSIFIED_TITLE_MAX, COMMUNITY_BODY_MAX, STUDY_KIND_LABELS, type ClassifiedKind, type StudyKind } from '@utt/shared';
 import { X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
+import { useModalDialog } from '@/lib/dialog';
 
 export interface CourseOption {
   id: string;
@@ -16,7 +17,6 @@ export type ComposerKind = { type: 'study'; kind: StudyKind } | { type: 'classif
 
 /** Đăng bài trong <dialog> gốc: bài bạn học, gia sư (nội dung, môn tùy chọn) hoặc rao vặt (tiêu đề, nội dung). */
 export function PostComposer({ open, target, courses, onClose, onCreated }: { open: boolean; target: ComposerKind; courses: CourseOption[]; onClose: () => void; onCreated: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [courseId, setCourseId] = useState('');
@@ -24,12 +24,7 @@ export function PostComposer({ open, target, courses, onClose, onCreated }: { op
   const [busy, setBusy] = useState(false);
   const label = target.type === 'study' ? STUDY_KIND_LABELS[target.kind] : CLASSIFIED_KIND_LABELS[target.kind];
 
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
+  const ref = useModalDialog(open);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -48,7 +43,7 @@ export function PostComposer({ open, target, courses, onClose, onCreated }: { op
       onCreated();
       ref.current?.close();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không đăng được bài.');
+      setError(errorMessage(err, 'Không đăng được bài.'));
     } finally {
       setBusy(false);
     }

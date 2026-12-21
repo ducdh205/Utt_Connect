@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { AppError } from '../common/errors';
 import { paginate } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
+import { parseInput } from '../common/validation';
 import { SafetyService } from '../moderation/safety.service';
 import { decodeCursor, encodeCursor, FEED_DEFAULT_LIMIT, FEED_MAX_LIMIT } from './feed.service';
 import { PagesService } from './pages.service';
@@ -51,9 +52,8 @@ export class EventsService {
     await this.pages.requirePage(pageId);
     if (!(await this.pages.isPageAdmin(userId, pageId))) throw new AppError(403, 'FORBIDDEN', 'Chỉ quản trị trang mới tạo được sự kiện.');
     await this.safety.assertNotRestricted(userId, 'POST');
-    const r = eventSchema.safeParse(input);
-    if (!r.success) throw new AppError(422, 'VALIDATION', r.error.issues[0]?.message ?? 'Dữ liệu không hợp lệ.');
-    const row = await this.prisma.event.create({ data: { pageId, ...r.data }, include: eventInclude(userId) });
+    const data = parseInput(eventSchema, input);
+    const row = await this.prisma.event.create({ data: { pageId, ...data }, include: eventInclude(userId) });
     return toDto(row);
   }
 

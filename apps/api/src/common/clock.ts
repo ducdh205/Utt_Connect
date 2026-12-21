@@ -11,7 +11,7 @@ export class SystemClock implements Clock {
 }
 
 /** Đồng hồ cho phép tua giờ (chỉ dùng khi DEMO_MODE): giờ = giờ hệ thống + offsetDays ngày. */
-export interface OffsettableClock extends Clock {
+interface OffsettableClock extends Clock {
   setOffsetDays(days: number): void;
   getOffsetDays(): number;
 }

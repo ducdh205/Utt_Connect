@@ -11,7 +11,7 @@ import { PollCard } from './PollCard';
 /** Vị trí của tin trong một cụm tin liên tiếp cùng người gửi. */
 export type GroupPos = 'single' | 'first' | 'middle' | 'last';
 
-export interface BubbleProps {
+interface BubbleProps {
   message: MessageDto;
   mine: boolean;
   showSender: boolean;

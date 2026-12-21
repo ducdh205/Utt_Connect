@@ -19,15 +19,15 @@ import { ENV, type Env } from '../config/env';
 import { ChatService, type SendMessageInput } from './chat.service';
 import { authenticateHandshake, isAllowedOrigin } from './socket-auth';
 
-export type SendAck = { ok: true; message: MessageDto } | { ok: false; code: ErrorCode; message: string };
-export type OkAck = { ok: true } | { ok: false; code: ErrorCode; message: string };
+type SendAck = { ok: true; message: MessageDto } | { ok: false; code: ErrorCode; message: string };
+type OkAck = { ok: true } | { ok: false; code: ErrorCode; message: string };
 
 const userRoom = (id: string) => `user:${id}`;
 const convRoom = (id: string) => `conv:${id}`;
 const sidRoom = (sid: string) => `sid:${sid}`;
 
 /** Quét lại mọi socket định kỳ: phiên hết hạn hoặc tài khoản bị chuyển PENDING thì ngắt. */
-export const REVALIDATE_INTERVAL_MS = 5 * 60 * 1000;
+const REVALIDATE_INTERVAL_MS = 5 * 60 * 1000;
 const MAX_TIMER_MS = 2 ** 31 - 1;
 const UNAUTH_ACK = { ok: false, code: 'UNAUTHENTICATED', message: 'Phiên đăng nhập đã hết hạn, hãy đăng nhập lại.' } as const;
 

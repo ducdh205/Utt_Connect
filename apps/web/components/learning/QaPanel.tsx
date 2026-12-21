@@ -1,20 +1,21 @@
 'use client';
 
 import { CheckCircle2, MessageSquarePlus } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ANSWER_BODY_MAX, QUESTION_BODY_MAX, QUESTION_TITLE_MAX, type QuestionDetailDto, type QuestionDto, type QuestionPage } from '@utt/shared';
+import { useCallback, useEffect, useState } from 'react';
+import { ANSWER_BODY_MAX, QUESTION_BODY_MAX, QUESTION_TITLE_MAX, isStaff, type QuestionDetailDto, type QuestionDto, type QuestionPage } from '@utt/shared';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/chat';
+import { useModalDialog } from '@/lib/dialog';
 import { formatDate } from '@/lib/time';
 
-const msg = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
+const msg = (e: unknown, fallback: string) => (errorMessage(e, fallback));
 
 /** Báo cáo nội dung của người khác; xóa được nội dung của mình, hoặc mọi nội dung nếu là người kiểm duyệt. */
 function useModeration() {
   const me = useMe().data;
-  const staff = me?.role === 'ADMIN' || me?.role === 'MODERATOR';
+  const staff = isStaff(me?.role);
   return { mine: (authorId: string) => me?.id === authorId, canRemove: (authorId: string) => me?.id === authorId || staff };
 }
 
@@ -235,21 +236,12 @@ function QuestionDetail({ id, onChanged }: { id: string; onChanged: () => void }
 }
 
 function AskDialog({ open, courseId, onClose, onAsked }: { open: boolean; courseId: string; onClose: () => void; onAsked: (q: QuestionDto) => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) {
-      setError(null);
-      d.showModal();
-    }
-    if (!open && d.open) d.close();
-  }, [open]);
+  const ref = useModalDialog(open, () => setError(null));
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

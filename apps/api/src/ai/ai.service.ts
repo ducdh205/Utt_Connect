@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import type { Queue } from 'bullmq';
-import { DOCUMENT_EVENTS, type DocumentEvent } from '@utt/shared';
+import { DOCUMENT_EVENTS, isStaff, type DocumentEvent } from '@utt/shared';
 import { ClassesService } from '../classes/classes.service';
 import { AppError } from '../common/errors';
 import { PrismaService } from '../common/prisma.service';
@@ -15,11 +15,11 @@ import { AI_PROVIDER, type AiProvider } from './ai-provider';
 import { INGESTABLE_MIMES } from './ingest.processor';
 
 export const NOT_FOUND_ANSWER = 'Chưa tìm thấy trong tài liệu môn học';
-export const QUESTION_MAX = 500;
-export const ASK_LIMIT_PER_MINUTE = 20;
+const QUESTION_MAX = 500;
+const ASK_LIMIT_PER_MINUTE = 20;
 const TOP_K = 6;
 
-export interface AiSource {
+interface AiSource {
   documentId: string;
   title: string;
   page?: number;
@@ -131,7 +131,7 @@ export class AiService implements OnApplicationBootstrap {
     await this.rateLimit(userId);
 
     const [vector] = await this.provider.embed([q]);
-    const hits = (await this.search(userId, user.role === 'ADMIN' || user.role === 'MODERATOR', courseId, vector)).filter((h) => h.similarity >= this.env.AI_MIN_SIMILARITY);
+    const hits = (await this.search(userId, isStaff(user.role), courseId, vector)).filter((h) => h.similarity >= this.env.AI_MIN_SIMILARITY);
     if (hits.length === 0) return { answer: NOT_FOUND_ANSWER, sources: [] };
 
     const answer = await this.provider.answer(q, hits.map((h) => ({ text: h.text, title: h.title })));

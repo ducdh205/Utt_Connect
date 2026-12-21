@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import { ROSTER_HEADERS } from '../../src/classes/roster.template';
 
-export interface XlsxOptions {
+interface XlsxOptions {
   /** Bỏ hẳn một cột (theo tên tiêu đề). */
   omitColumn?: string;
   /** Ghi Mã SV thành ô số (mất số 0 đầu như khi Excel tự đổi kiểu). */

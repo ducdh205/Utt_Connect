@@ -54,7 +54,7 @@ function rng(seed: number) {
 /** Bỏ dấu nếu không tìm thấy font Unicode (font mặc định của pdfkit không có dấu tiếng Việt). */
 const stripMarks = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
 
-export function makePdf(doc: Pick<DemoDoc, 'title' | 'paragraphs'>): Promise<Buffer> {
+function makePdf(doc: Pick<DemoDoc, 'title' | 'paragraphs'>): Promise<Buffer> {
   const font = FONT_CANDIDATES.find((p) => existsSync(p));
   const fix = (s: string) => (font ? s.normalize('NFC') : stripMarks(s));
   return new Promise((resolveBuf, reject) => {
@@ -71,7 +71,7 @@ export function makePdf(doc: Pick<DemoDoc, 'title' | 'paragraphs'>): Promise<Buf
   });
 }
 
-export interface ContentSummary {
+interface ContentSummary {
   posts: number;
   messages: number;
   documents: number;

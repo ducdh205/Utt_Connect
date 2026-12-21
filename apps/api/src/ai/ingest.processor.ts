@@ -11,12 +11,12 @@ import { AI_PROVIDER, type AiProvider } from './ai-provider';
 import { chunk } from './chunker';
 
 export const AI_INGEST_QUEUE_NAME = 'ai-ingest';
-export const PDF_MIME = 'application/pdf';
-export const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const PDF_MIME = 'application/pdf';
+const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 /** Loại tệp đọc được chữ; ảnh, pptx, xlsx bị bỏ qua. */
 export const INGESTABLE_MIMES = [PDF_MIME, DOCX_MIME];
 
-export interface PageText {
+interface PageText {
   page: number | null;
   text: string;
 }

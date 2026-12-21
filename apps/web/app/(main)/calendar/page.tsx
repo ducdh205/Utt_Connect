@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { DeadlineDto } from '@utt/shared';
 import { DeadlineItem } from '@/components/classes/DeadlineList';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 import { formatDayHeading, shortDayKey, vnDayKey, vnWeekStart } from '@/lib/time';
 
 interface Day {
@@ -42,7 +42,7 @@ export default function CalendarPage() {
     <section className="flex flex-col gap-4">
       <h1 className="text-2xl font-bold text-brand">Lịch hạn nộp</h1>
       {isLoading && <p className="text-muted">Đang tải...</p>}
-      {error && <ErrorNote>{error instanceof ApiError ? error.message : 'Không tải được lịch.'}</ErrorNote>}
+      {error && <ErrorNote>{errorMessage(error, 'Không tải được lịch.')}</ErrorNote>}
       {data && data.length === 0 && <p className="text-muted">Chưa có hạn nộp hay lịch thi nào sắp tới.</p>}
       {weeks.map((w) => (
         <section key={w.start} data-testid="calendar-week" aria-label={`Tuần ${shortDayKey(w.start)} đến ${shortDayKey(w.start, 6)}`} className="flex flex-col gap-3">

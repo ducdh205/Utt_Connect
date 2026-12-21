@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BIO_MAX, type AttachmentDto, type ConversationDto, type ProfileDto } from '@utt/shared';
+import { BIO_MAX, isStaff, type AttachmentDto, type ConversationDto, type ProfileDto } from '@utt/shared';
 import { Camera, GraduationCap, MessageCircle, Pencil, ShieldCheck } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { BadgeChips } from '@/components/community/BadgeChips';
@@ -17,10 +17,10 @@ import { ComposerDialog } from '@/components/ui/ComposerDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Tabs } from '@/components/ui/Tabs';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 import { meKey, useMe } from '@/lib/chat';
 
-export const ROLE_LABELS: Record<ProfileDto['role'], string> = {
+const ROLE_LABELS: Record<ProfileDto['role'], string> = {
   STUDENT: 'Sinh viên',
   LECTURER: 'Giảng viên',
   MODERATOR: 'Điều hành viên',
@@ -53,7 +53,7 @@ export function ProfileView({ id }: { id: string }) {
       const conv = await apiFetch<ConversationDto>('/conversations/direct', { method: 'POST', body: JSON.stringify({ userId: id }) });
       dock.open(conv.id);
     } catch (e) {
-      setNote(e instanceof ApiError ? e.message : 'Không mở được hội thoại.');
+      setNote(errorMessage(e, 'Không mở được hội thoại.'));
     } finally {
       setBusy(false);
     }
@@ -70,7 +70,7 @@ export function ProfileView({ id }: { id: string }) {
     return (
       <div className="mx-auto max-w-[680px] px-4 pt-4">
         <p role="alert" className="rounded-lg bg-surface p-4 shadow-[0_1px_2px_rgb(0_0_0/0.12)]">
-          {q.error instanceof ApiError ? q.error.message : 'Không tải được hồ sơ.'}
+          {errorMessage(q.error, 'Không tải được hồ sơ.')}
         </p>
       </div>
     );
@@ -158,7 +158,7 @@ export function ProfileView({ id }: { id: string }) {
                   {profile.department.name}
                 </li>
               )}
-              {(profile.role === 'MODERATOR' || profile.role === 'ADMIN') && (
+              {isStaff(profile.role) && (
                 <li className="flex items-center gap-2">
                   <ShieldCheck size={20} aria-hidden className="text-muted" />
                   Thành viên ban điều hành UTT Connect
@@ -226,7 +226,7 @@ function ImageButton({
       const att = await apiFetch<AttachmentDto>('/uploads', { method: 'POST', body: form });
       onSaved(await apiFetch<ProfileDto>('/me/profile', { method: 'PATCH', body: JSON.stringify(kind === 'avatar' ? { avatarId: att.id } : { coverId: att.id }) }));
     } catch (err) {
-      onError(err instanceof ApiError ? err.message : 'Không đổi được ảnh.');
+      onError(errorMessage(err, 'Không đổi được ảnh.'));
     } finally {
       setBusy(false);
     }
@@ -263,7 +263,7 @@ function EditProfileDialog({ open, profile, onClose, onSaved }: { open: boolean;
       onSaved(await apiFetch<ProfileDto>('/me/profile', { method: 'PATCH', body: JSON.stringify({ bio }) }));
       onClose();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không lưu được.');
+      setError(errorMessage(err, 'Không lưu được.'));
     } finally {
       setBusy(false);
     }

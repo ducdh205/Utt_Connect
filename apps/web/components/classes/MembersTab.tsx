@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { compareVnName, toSearch } from '@utt/shared';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
+import { useModalDialog } from '@/lib/dialog';
 
 interface Member {
   id: string;
@@ -21,7 +22,6 @@ export function MembersTab({ sectionId, canManage }: { sectionId: string; canMan
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Member | null>(null);
   const [sheetError, setSheetError] = useState<string | null>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
 
   const loadMembers = useCallback(
     () => apiFetch<{ items: Member[] }>(`/sections/${id}/members`).then((r) => setMembers(r.items)),
@@ -29,7 +29,7 @@ export function MembersTab({ sectionId, canManage }: { sectionId: string; canMan
   );
 
   useEffect(() => {
-    loadMembers().catch((e: unknown) => setError(e instanceof ApiError ? e.message : 'Không tải được danh sách thành viên.'));
+    loadMembers().catch((e: unknown) => setError(errorMessage(e, 'Không tải được danh sách thành viên.')));
   }, [loadMembers]);
 
   // Lớp trưởng lên đầu, còn lại theo thứ tự Việt Nam (tên trước, rồi họ đệm).
@@ -43,13 +43,7 @@ export function MembersTab({ sectionId, canManage }: { sectionId: string; canMan
     return sorted.filter((m) => toSearch(m.name).includes(q) || toSearch(m.studentCode ?? '').includes(q));
   }, [sorted, query]);
 
-  // Dialog gốc: showModal() lo focus ban đầu, bẫy focus, Escape và trả focus về dòng đã bấm.
-  useEffect(() => {
-    const d = dialogRef.current;
-    if (!d) return;
-    if (selected && !d.open) d.showModal();
-    if (!selected && d.open) d.close();
-  }, [selected]);
+  const dialogRef = useModalDialog(!!selected);
 
   const closeSheet = () => {
     if (!busy) dialogRef.current?.close();
@@ -63,7 +57,7 @@ export function MembersTab({ sectionId, canManage }: { sectionId: string; canMan
       await loadMembers();
       dialogRef.current?.close();
     } catch (e) {
-      setSheetError(e instanceof ApiError ? e.message : 'Không cập nhật được lớp trưởng.');
+      setSheetError(errorMessage(e, 'Không cập nhật được lớp trưởng.'));
     } finally {
       setBusy(false);
     }

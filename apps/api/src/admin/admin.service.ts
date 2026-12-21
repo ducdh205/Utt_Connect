@@ -3,6 +3,7 @@ import { ROLES, type AdminStatsDto, type PendingUserDto, type PersonDto } from '
 import { z } from 'zod';
 import { ClassesService } from '../classes/classes.service';
 import { AppError } from '../common/errors';
+import { parseInput } from '../common/validation';
 import { ModerationService } from '../moderation/moderation.service';
 import { SafetyService } from '../moderation/safety.service';
 import { UsersService } from '../users/users.service';
@@ -41,16 +42,15 @@ export class AdminService {
   }
 
   async changeRole(actorId: string, userId: string, role: unknown): Promise<{ id: string; role: string }> {
-    const r = roleSchema.safeParse(role);
-    if (!r.success) throw new AppError(422, 'VALIDATION', r.error.issues[0].message);
+    const newRole = parseInput(roleSchema, role);
     if (userId === actorId) throw new AppError(403, 'FORBIDDEN', 'Bạn không thể tự đổi vai trò của chính mình.');
     const before = await this.users.findById(userId);
     if (!before) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy người dùng này.');
-    if (before.role !== r.data) {
-      await this.users.setRole(userId, r.data);
-      await this.moderation.audit(actorId, 'user.role_change', 'User', userId, { from: before.role, to: r.data });
+    if (before.role !== newRole) {
+      await this.users.setRole(userId, newRole);
+      await this.moderation.audit(actorId, 'user.role_change', 'User', userId, { from: before.role, to: newRole });
     }
-    return { id: userId, role: r.data };
+    return { id: userId, role: newRole };
   }
 
   searchUsers(actorId: string, q: string): Promise<{ items: PersonDto[] }> {

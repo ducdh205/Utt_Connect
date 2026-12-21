@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 import { conversationsKey, markReadOnServer, useConversation, useConversations, useMe, usePinned } from '@/lib/chat';
 import { discard, getServerSnapshot, getSnapshot, retry, subscribe } from '@/lib/outbox';
 import { formatDayHeading, formatTime, vnDayKey } from '@/lib/time';
@@ -86,7 +86,7 @@ export function Thread({
     try {
       await apiFetch(`/messages/${m.id}/pin`, { method: 'POST', body: JSON.stringify({ pinned: !m.pinnedAt }) });
     } catch (e) {
-      setPinError(e instanceof ApiError ? e.message : 'Không ghim được tin nhắn.');
+      setPinError(errorMessage(e, 'Không ghim được tin nhắn.'));
     }
   }
 
@@ -198,7 +198,7 @@ export function Thread({
             )}
             <div ref={scroller} onScroll={onScroll} data-testid={dock ? undefined : 'message-list'} className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-3">
               {isLoading && <p className="text-muted">Đang tải...</p>}
-              {error && <ErrorNote>{error instanceof ApiError ? error.message : 'Không tải được tin nhắn.'}</ErrorNote>}
+              {error && <ErrorNote>{errorMessage(error, 'Không tải được tin nhắn.')}</ErrorNote>}
               {pinError && <ErrorNote>{pinError}</ErrorNote>}
               {data?.olderCursor && <p className="text-center text-sm text-muted">Kéo lên để xem tin cũ hơn</p>}
               {data && messages.length === 0 && pending.length === 0 && conv && (

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
 import { PrismaService } from '../common/prisma.service';
+import { parseInput } from '../common/validation';
 import { ENV, type Env } from '../config/env';
 import { UsersService } from '../users/users.service';
 import { isQuietNow } from './quiet-hours';
@@ -49,7 +50,7 @@ const PUSH_HOSTS = ['fcm.googleapis.com', 'updates.push.services.mozilla.com', '
 const PUSH_HOST_SUFFIXES = ['.notify.windows.com', '.push.apple.com'];
 
 /** Chỉ nhận endpoint https tới dịch vụ đẩy đã biết: máy chủ không bao giờ POST tới địa chỉ tùy ý (SSRF vào mạng nội bộ). */
-export function isKnownPushEndpoint(raw: string): boolean {
+function isKnownPushEndpoint(raw: string): boolean {
   let u: URL;
   try {
     u = new URL(raw);
@@ -95,9 +96,7 @@ export class PushService {
 
   /** Một endpoint chỉ thuộc một người: đăng ký lại bằng tài khoản khác thì chuyển chủ. */
   async subscribe(userId: string, input: unknown): Promise<void> {
-    const parsed = subscribeSchema.safeParse(input ?? {});
-    if (!parsed.success) throw new AppError(422, 'VALIDATION', parsed.error.issues[0].message);
-    const { endpoint, keys } = parsed.data;
+    const { endpoint, keys } = parseInput(subscribeSchema, input ?? {});
     await this.prisma.pushSubscription.upsert({
       where: { endpoint },
       create: { userId, endpoint, p256dh: keys.p256dh, auth: keys.auth },

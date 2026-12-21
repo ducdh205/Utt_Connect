@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react';
 
 /** true khi khớp media query; lúc dựng trên máy chủ luôn false (giao diện điện thoại trước). */
-export function useMedia(query: string): boolean {
+function useMedia(query: string): boolean {
   return useSyncExternalStore(
     (cb) => {
       const m = window.matchMedia(query);

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 
 interface RosterRow {
   row: number;
@@ -46,7 +46,7 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
       setPreview(result);
       setTab(result.added.length ? 'added' : result.errors.length ? 'errors' : 'added');
     } catch (e) {
-      setMessage({ ok: false, text: e instanceof ApiError ? e.message : 'Không tải được tệp lên.' });
+      setMessage({ ok: false, text: errorMessage(e, 'Không tải được tệp lên.') });
     } finally {
       setBusy(false);
     }
@@ -62,7 +62,7 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
       setPreview(null);
       onApplied?.();
     } catch (e) {
-      setMessage({ ok: false, text: e instanceof ApiError ? e.message : 'Không áp dụng được danh sách.' });
+      setMessage({ ok: false, text: errorMessage(e, 'Không áp dụng được danh sách.') });
     } finally {
       setBusy(false);
     }

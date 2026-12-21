@@ -6,6 +6,7 @@ import { DEMO_CLOCK_KEY } from '../common/demo-clock';
 import { Roles } from '../common/decorators/roles';
 import { AppError } from '../common/errors';
 import { RedisService } from '../common/redis.service';
+import { parseInput } from '../common/validation';
 import { ENV, type Env } from '../config/env';
 import { workersEnabled } from '../jobs/jobs.module';
 
@@ -63,7 +64,7 @@ export class DemoClockSync implements OnModuleInit, OnModuleDestroy {
 
 @Controller('dev')
 @Roles('ADMIN')
-export class DevController {
+class DevController {
   constructor(
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly lifecycle: LifecycleService,
@@ -74,12 +75,11 @@ export class DevController {
   @Post('clock')
   @HttpCode(200)
   async setClock(@Body() body: unknown) {
-    const parsed = bodySchema.safeParse(body ?? {});
-    if (!parsed.success) throw new AppError(422, 'VALIDATION', parsed.error.issues[0].message);
-    await this.sync.set(parsed.data.offsetDays);
+    const data = parseInput(bodySchema, body ?? {});
+    await this.sync.set(data.offsetDays);
     const now = this.clock.now();
     const archived = await this.lifecycle.archiveDueSections(now);
-    return { now: now.toISOString(), offsetDays: parsed.data.offsetDays, archived };
+    return { now: now.toISOString(), offsetDays: data.offsetDays, archived };
   }
 }
 

@@ -4,9 +4,10 @@ import { REPORT_REASON_MAX, type ReportTargetType } from '@utt/shared';
 import { Ban, Flag, MoreHorizontal, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
+import { useModalDialog } from '@/lib/dialog';
 
-export interface SafetyMenuProps {
+interface SafetyMenuProps {
   targetType: ReportTargetType;
   targetId: string;
   /** Nhãn đọc cho trình đọc màn hình, ví dụ "bài viết", "tin nhắn". */
@@ -58,7 +59,7 @@ export function SafetyMenu({ targetType, targetId, noun, block, onBlocked, repor
       setNotice(`Đã chặn ${block.name}. Bỏ chặn tại mục Cài đặt.`);
       onBlocked?.();
     } catch (e) {
-      setNotice(e instanceof ApiError ? e.message : 'Không chặn được người này.');
+      setNotice(errorMessage(e, 'Không chặn được người này.'));
     }
   }
 
@@ -156,21 +157,14 @@ function ReportDialog({
   onClose: () => void;
   onSent: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) {
-      setReason('');
-      setError(null);
-      d.showModal();
-    }
-    if (!open && d.open) d.close();
-  }, [open]);
+  const ref = useModalDialog(open, () => {
+    setReason('');
+    setError(null);
+  });
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -182,7 +176,7 @@ function ReportDialog({
       onSent();
       onClose();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không gửi được báo cáo.');
+      setError(errorMessage(err, 'Không gửi được báo cáo.'));
     } finally {
       setBusy(false);
     }
@@ -238,19 +232,10 @@ function ConfirmRemoveDialog({
   onClose: () => void;
   onConfirm: () => Promise<void>;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) {
-      setError(null);
-      d.showModal();
-    }
-    if (!open && d.open) d.close();
-  }, [open]);
+  const ref = useModalDialog(open, () => setError(null));
 
   async function run() {
     if (busy) return;
@@ -260,7 +245,7 @@ function ConfirmRemoveDialog({
       await onConfirm();
       onClose();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : `Không xóa được ${noun}.`);
+      setError(errorMessage(err, `Không xóa được ${noun}.`));
     } finally {
       setBusy(false);
     }

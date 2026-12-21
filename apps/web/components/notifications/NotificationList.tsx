@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { RowSkeleton } from '@/components/ui/Skeleton';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 import { notificationsKey, useNotifications } from '@/lib/notifications';
 import { formatRelative } from '@/lib/time';
 
@@ -47,7 +47,7 @@ export function NotificationList({ onOpen, limit }: { onOpen?: () => void; limit
         ))}
       </div>
       {isLoading && <RowSkeleton rows={4} />}
-      {error && <ErrorNote>{error instanceof ApiError ? error.message : 'Không tải được thông báo.'}</ErrorNote>}
+      {error && <ErrorNote>{errorMessage(error, 'Không tải được thông báo.')}</ErrorNote>}
       {data && items.length === 0 && <p className="px-2 py-4 text-muted">{unreadOnly ? 'Không có thông báo chưa đọc.' : 'Chưa có thông báo nào.'}</p>}
       <ul className="flex flex-col">
         {items.map((n) => (

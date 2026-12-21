@@ -8,7 +8,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { Avatar } from '@/components/ui/Avatar';
 import { Card } from '@/components/ui/Card';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 
 const ROLE_SHORT: Record<string, string | null> = { LECTURER: 'Giảng viên', STUDENT: 'Sinh viên', MODERATOR: null, ADMIN: null };
 
@@ -34,7 +34,7 @@ function People() {
     const t = setTimeout(() => {
       apiFetch<{ items: PersonDto[] }>(`/search/people?q=${encodeURIComponent(q.trim())}`)
         .then((r) => live && (setPeople(r.items), setError(null)))
-        .catch((e: unknown) => live && setError(e instanceof ApiError ? e.message : 'Không tìm được.'));
+        .catch((e: unknown) => live && setError(errorMessage(e, 'Không tìm được.')));
     }, 250);
     return () => {
       live = false;
@@ -49,7 +49,7 @@ function People() {
       const conv = await apiFetch<ConversationDto>('/conversations/direct', { method: 'POST', body: JSON.stringify({ userId: p.id }) });
       router.push(`/chat/${conv.id}`);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Không mở được hội thoại.');
+      setError(errorMessage(e, 'Không mở được hội thoại.'));
       setBusyId(null);
     }
   }
