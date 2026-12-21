@@ -537,6 +537,8 @@ model Reaction {
   createdAt DateTime @default(now())
   postId    String
   userId    String
+  /// LIKE, LOVE, HAHA, WOW, SAD, ANGRY (REACTION_KINDS ở @utt/shared).
+  kind      String   @default("LIKE")
 
   post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id])

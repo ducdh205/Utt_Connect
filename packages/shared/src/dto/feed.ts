@@ -1,4 +1,4 @@
-import type { Role, Topic } from '../enums';
+import type { ReactionKind, Role, Topic } from '../enums';
 import type { PageRefDto } from './pages';
 
 export interface PostAuthorDto {
@@ -20,6 +20,10 @@ export interface PostDto {
   reactionCount: number;
   commentCount: number;
   reactedByMe: boolean;
+  /** Cảm xúc mình đã thả; null nếu chưa. */
+  myReaction: ReactionKind | null;
+  /** Tối đa 3 loại cảm xúc nhiều nhất, nhiều trước. */
+  topReactions: ReactionKind[];
   createdAt: string;
   /** Lần sửa gần nhất; null nếu chưa sửa. */
   editedAt: string | null;
@@ -36,6 +40,8 @@ export interface CommentDto {
 export interface ReactionDto {
   reactionCount: number;
   reactedByMe: boolean;
+  myReaction: ReactionKind | null;
+  topReactions: ReactionKind[];
 }
 
 export const POST_BODY_MAX = 5000;

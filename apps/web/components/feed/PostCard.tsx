@@ -1,7 +1,7 @@
 'use client';
 
-import { TOPIC_LABELS, type PostDto, type ReactionDto } from '@utt/shared';
-import { Heart, MessageCircle, Pencil } from 'lucide-react';
+import { TOPIC_LABELS, type PostDto, type ReactionDto, type ReactionKind } from '@utt/shared';
+import { MessageCircle, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
@@ -12,6 +12,7 @@ import { apiFetch, errorMessage } from '@/lib/api';
 import { formatDateTime, formatRelative } from '@/lib/time';
 import { CommentSection } from './CommentSection';
 import { PostEditDialog } from './PostEditDialog';
+import { ReactionButton, ReactionSummary } from './ReactionButton';
 
 const LONG_CHARS = 400;
 const LONG_LINES = 6;
@@ -34,8 +35,12 @@ export function PostCard({
 }) {
   const [post, setPost] = useState(initial);
   const [editing, setEditing] = useState(false);
-  const [liked, setLiked] = useState(post.reactedByMe);
-  const [likes, setLikes] = useState(post.reactionCount);
+  const [reaction, setReaction] = useState<Pick<ReactionDto, 'reactionCount' | 'myReaction' | 'topReactions'>>({
+    reactionCount: post.reactionCount,
+    myReaction: post.myReaction,
+    topReactions: post.topReactions,
+  });
+  const likes = reaction.reactionCount;
   const [comments, setComments] = useState(post.commentCount);
   const [showComments, setShowComments] = useState(!!initialComments);
   const [focusComment, setFocusComment] = useState(false);
@@ -45,13 +50,13 @@ export function PostCard({
   const mine = viewerId === post.author.id;
   const big = post.images.length === 0 && post.body.length <= 85 && !post.body.includes('\n');
 
-  async function toggleLike() {
+  /** kind = null: bỏ cảm xúc. */
+  async function react(kind: ReactionKind | null) {
     if (busy) return;
     setBusy(true);
     try {
-      const r = await apiFetch<ReactionDto>(`/posts/${post.id}/react`, { method: liked ? 'DELETE' : 'POST' });
-      setLiked(r.reactedByMe);
-      setLikes(r.reactionCount);
+      const r = await apiFetch<ReactionDto>(`/posts/${post.id}/react`, kind ? { method: 'POST', body: JSON.stringify({ kind }) } : { method: 'DELETE' });
+      setReaction(r);
     } catch (e) {
       onError(errorMessage(e, 'Không thả được cảm xúc.'));
     } finally {
@@ -122,9 +127,7 @@ export function PostCard({
       {post.images.length > 0 && <ImageGrid images={post.images} alt="Ảnh trong bài viết" />}
       <div className="mx-4 flex items-center justify-between py-2 text-sm text-muted">
         <span className="flex items-center gap-1">
-          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent" aria-hidden>
-            <Heart size={11} className="fill-brand text-brand" />
-          </span>
+          {likes > 0 && <ReactionSummary top={reaction.topReactions} />}
           <span data-testid="like-count" aria-label={`${likes} lượt thích`}>
             {likes}
           </span>
@@ -134,10 +137,7 @@ export function PostCard({
         </button>
       </div>
       <footer className="mx-4 flex gap-1 border-t border-line py-1">
-        <button type="button" aria-pressed={liked} aria-label={liked ? 'Bỏ thích' : 'Thích'} onClick={() => void toggleLike()} className={`${action} ${liked ? 'text-brand' : 'text-muted'}`}>
-          <Heart size={20} aria-hidden className={liked ? 'fill-accent text-brand' : undefined} />
-          <span aria-hidden>Thích</span>
-        </button>
+        <ReactionButton mine={reaction.myReaction} disabled={busy} className={action} onPick={(k) => void react(k)} onClear={() => void react(null)} />
         <button
           type="button"
           aria-label="Bình luận"

@@ -3,6 +3,8 @@ import {
   COMMENT_BODY_MAX,
   POST_BODY_MAX,
   POST_IMAGES_MAX,
+  REACTION_EMOJI,
+  REACTION_KINDS,
   TOPICS,
   attachmentUrl,
   type CommentDto,
@@ -11,6 +13,7 @@ import {
   type PageRefDto,
   type PostDto,
   type ReactionDto,
+  type ReactionKind,
   type Topic,
 } from '@utt/shared';
 import { z } from 'zod';
@@ -92,7 +95,7 @@ const postInclude = (userId: string) =>
   ({
     page: { select: { id: true, name: true, kind: true } },
     images: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true } },
-    reactions: { where: { userId }, select: { id: true }, take: 1 },
+    reactions: { where: { userId }, select: { kind: true }, take: 1 },
     _count: { select: { reactions: true, comments: { where: { hiddenAt: null } } } },
   }) satisfies Prisma.PostInclude;
 
@@ -205,14 +208,16 @@ export class FeedService implements PostAccess, OnModuleInit {
     return { items: await this.toDtos(page.items), nextCursor: page.nextCursor };
   }
 
-  async react(userId: string, postId: string): Promise<ReactionDto> {
+  /** Thả hoặc đổi cảm xúc (mặc định Thích). Mỗi người một cảm xúc cho mỗi bài. */
+  async react(userId: string, postId: string, kind: unknown = 'LIKE'): Promise<ReactionDto> {
+    const k = parseInput(z.enum(REACTION_KINDS, { error: 'Cảm xúc không hợp lệ.' }), kind ?? 'LIKE');
     await this.requireVisible(postId);
     await this.prisma.reaction.upsert({
       where: { postId_userId: { postId, userId } },
-      update: {},
-      create: { postId, userId },
+      update: { kind: k },
+      create: { postId, userId, kind: k },
     });
-    await this.notifyAuthor(userId, postId, 'post.reacted', (name) => `${name} đã thích bài viết của bạn`, null, true);
+    await this.notifyAuthor(userId, postId, 'post.reacted', (name) => (k === 'LIKE' ? `${name} đã thích bài viết của bạn` : `${name} đã bày tỏ cảm xúc ${REACTION_EMOJI[k]} về bài viết của bạn`), null, true);
     return this.reactionState(userId, postId);
   }
 
@@ -343,11 +348,30 @@ export class FeedService implements PostAccess, OnModuleInit {
   }
 
   private async reactionState(userId: string, postId: string): Promise<ReactionDto> {
-    const [reactionCount, mine] = await Promise.all([
+    const [reactionCount, mine, top] = await Promise.all([
       this.prisma.reaction.count({ where: { postId } }),
-      this.prisma.reaction.count({ where: { postId, userId } }),
+      this.prisma.reaction.findUnique({ where: { postId_userId: { postId, userId } }, select: { kind: true } }),
+      this.topReactions([postId]),
     ]);
-    return { reactionCount, reactedByMe: mine > 0 };
+    const myReaction = (mine?.kind as ReactionKind | undefined) ?? null;
+    return { reactionCount, reactedByMe: !!myReaction, myReaction, topReactions: top.get(postId) ?? [] };
+  }
+
+  /** Tối đa 3 loại cảm xúc nhiều nhất của mỗi bài; bằng nhau thì theo thứ tự REACTION_KINDS. */
+  private async topReactions(postIds: string[]): Promise<Map<string, ReactionKind[]>> {
+    const out = new Map<string, ReactionKind[]>();
+    if (postIds.length === 0) return out;
+    const groups = await this.prisma.reaction.groupBy({ by: ['postId', 'kind'], where: { postId: { in: postIds } }, _count: { _all: true } });
+    const order = (k: string) => REACTION_KINDS.indexOf(k as ReactionKind);
+    for (const id of postIds) {
+      const kinds = groups
+        .filter((g) => g.postId === id)
+        .sort((a, b) => b._count._all - a._count._all || order(a.kind) - order(b.kind))
+        .slice(0, 3)
+        .map((g) => g.kind as ReactionKind);
+      out.set(id, kinds);
+    }
+    return out;
   }
 
   private async authorsOf(ids: string[]): Promise<Map<string, PostAuthorDto>> {
@@ -356,7 +380,7 @@ export class FeedService implements PostAccess, OnModuleInit {
   }
 
   private async toDtos(rows: PostRow[]): Promise<PostDto[]> {
-    const authors = await this.authorsOf(rows.map((r) => r.authorId));
+    const [authors, top] = await Promise.all([this.authorsOf(rows.map((r) => r.authorId)), this.topReactions(rows.map((r) => r.id))]);
     return rows.map((r) => ({
       id: r.id,
       author: authors.get(r.authorId) ?? { id: r.authorId, name: 'Người dùng đã xóa', role: 'STUDENT', avatarUrl: null },
@@ -368,6 +392,8 @@ export class FeedService implements PostAccess, OnModuleInit {
       reactionCount: r._count.reactions,
       commentCount: r._count.comments,
       reactedByMe: r.reactions.length > 0,
+      myReaction: (r.reactions[0]?.kind as ReactionKind | undefined) ?? null,
+      topReactions: top.get(r.id) ?? [],
       createdAt: r.createdAt.toISOString(),
       editedAt: r.editedAt?.toISOString() ?? null,
     }));

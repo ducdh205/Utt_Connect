@@ -69,8 +69,8 @@ export class FeedController {
 
   @Post('posts/:id/react')
   @HttpCode(200)
-  react(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string) {
-    return this.feed.react(user.id, id);
+  react(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string, @Body() body: { kind?: unknown } | undefined) {
+    return this.feed.react(user.id, id, body?.kind);
   }
 
   @Delete('posts/:id/react')

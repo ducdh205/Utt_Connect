@@ -17,6 +17,12 @@ export type SectionStatus = (typeof SECTION_STATUSES)[number];
 export const CONVERSATION_TYPES = ['DIRECT', 'GROUP', 'SECTION', 'ANNOUNCEMENT', 'ASSIGNMENT'] as const;
 export type ConversationType = (typeof CONVERSATION_TYPES)[number];
 
+/** Cảm xúc thả vào bài viết, theo thứ tự hiện trên thanh chọn. */
+export const REACTION_KINDS = ['LIKE', 'LOVE', 'HAHA', 'WOW', 'SAD', 'ANGRY'] as const;
+export type ReactionKind = (typeof REACTION_KINDS)[number];
+export const REACTION_LABELS: Record<ReactionKind, string> = { LIKE: 'Thích', LOVE: 'Yêu thích', HAHA: 'Haha', WOW: 'Wow', SAD: 'Buồn', ANGRY: 'Phẫn nộ' };
+export const REACTION_EMOJI: Record<ReactionKind, string> = { LIKE: '👍', LOVE: '❤️', HAHA: '😆', WOW: '😮', SAD: '😢', ANGRY: '😠' };
+
 export const TOPICS = ['STUDY', 'LIFE', 'QA', 'EVENT', 'OTHER'] as const;
 export type Topic = (typeof TOPICS)[number];
 
