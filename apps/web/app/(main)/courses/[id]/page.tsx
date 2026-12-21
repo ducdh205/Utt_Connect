@@ -9,7 +9,7 @@ import { DocumentsPanel } from '@/components/documents/DocumentsPanel';
 import { ExperiencePanel } from '@/components/learning/ExperiencePanel';
 import { QaPanel } from '@/components/learning/QaPanel';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 
 const TABS = [
   { key: 'documents', label: 'Tài liệu' },
@@ -31,7 +31,7 @@ function CourseView() {
   useEffect(() => {
     apiFetch<CourseBriefDto>(`/courses/${id}`)
       .then(setCourse)
-      .catch((e: unknown) => setError(e instanceof ApiError ? e.message : 'Không tải được thông tin môn học.'));
+      .catch((e: unknown) => setError(errorMessage(e, 'Không tải được thông tin môn học.')));
   }, [id]);
 
   return (

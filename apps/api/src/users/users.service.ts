@@ -1,9 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { BIO_MAX, attachmentUrl, compareVnName, toSearch, type PersonDto, type ProfileDto, type UpdateProfileInput } from '@utt/shared';
+import { BIO_MAX, attachmentUrl, compareVnName, isStaff, toSearch, type PersonDto, type ProfileDto, type UpdateProfileInput } from '@utt/shared';
 import { z } from 'zod';
 import { PrismaService } from '../common/prisma.service';
 import { AppError } from '../common/errors';
 import { escapeLike } from '../common/sql';
+import { parseInput } from '../common/validation';
 import { Prisma, type Role, type User } from '../generated/prisma/client';
 import { SafetyService } from '../moderation/safety.service';
 import { SECTION_RELATIONS, type SectionRelations } from './section-relations';
@@ -37,7 +38,7 @@ const profileSchema = z.object({
 /** Ảnh đại diện của người dùng, null nếu chưa đặt. */
 export const avatarUrlOf = (u: { avatarId: string | null }): string | null => (u.avatarId ? attachmentUrl(u.avatarId) : null);
 
-export interface NewExternalUser {
+interface NewExternalUser {
   email: string;
   name: string;
   role: Role;
@@ -63,6 +64,11 @@ export class UsersService {
 
   async departmentExists(id: string): Promise<boolean> {
     return (await this.prisma.department.count({ where: { id } })) > 0;
+  }
+
+  /** Ném 403 với `message` nếu người dùng không phải kiểm duyệt viên hoặc quản trị viên. */
+  async assertStaff(id: string, message: string): Promise<void> {
+    if (!isStaff((await this.findById(id))?.role)) throw new AppError(403, 'FORBIDDEN', message);
   }
 
   findByIds(ids: string[]): Promise<User[]> {
@@ -203,9 +209,8 @@ export class UsersService {
   }
 
   async updateSettings(id: string, input: UserSettingsInput): Promise<User> {
-    const parsed = settingsSchema.safeParse(input);
-    if (!parsed.success) throw new AppError(422, 'VALIDATION', parsed.error.issues[0].message);
-    return this.prisma.user.update({ where: { id }, data: parsed.data });
+    const data = parseInput(settingsSchema, input);
+    return this.prisma.user.update({ where: { id }, data });
   }
 
   async getProfile(viewerId: string, id: string) {
@@ -236,9 +241,7 @@ export class UsersService {
    * ảnh được đánh dấu profileUserId để ai đăng nhập cũng xem được. null bỏ ảnh (ảnh cũ vẫn giữ quyền xem công khai).
    */
   async updateProfile(id: string, input: UpdateProfileInput): Promise<ProfileDto> {
-    const parsed = profileSchema.safeParse(input ?? {});
-    if (!parsed.success) throw new AppError(422, 'VALIDATION', parsed.error.issues[0].message);
-    const { bio, avatarId, coverId } = parsed.data;
+    const { bio, avatarId, coverId } = parseInput(profileSchema, input ?? {});
     if (avatarId && coverId && avatarId === coverId) throw new AppError(422, 'VALIDATION', IMAGE_MSG);
     const user = await this.prisma.$transaction(async (tx) => {
       const current = await tx.user.findUniqueOrThrow({ where: { id } });

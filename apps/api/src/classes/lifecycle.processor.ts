@@ -6,12 +6,12 @@ import { LIFECYCLE_QUEUE, LIFECYCLE_QUEUE_NAME, startWorker, workersEnabled } fr
 import { DeadlinesService } from './deadlines.service';
 import { LifecycleService } from './lifecycle.service';
 
-export const ARCHIVE_DUE_JOB = 'archive-due';
-export const END_REMINDER_JOB = 'end-reminder';
-export const ARCHIVE_EVERY_MS = 3_600_000;
-export const REMINDER_EVERY_MS = 86_400_000;
-export const DUE_REMINDER_JOB = 'due-reminders';
-export const DUE_REMINDER_EVERY_MS = 15 * 60_000;
+const ARCHIVE_DUE_JOB = 'archive-due';
+const END_REMINDER_JOB = 'end-reminder';
+const ARCHIVE_EVERY_MS = 3_600_000;
+const REMINDER_EVERY_MS = 86_400_000;
+const DUE_REMINDER_JOB = 'due-reminders';
+const DUE_REMINDER_EVERY_MS = 15 * 60_000;
 
 /** Hàng đợi `lifecycle`: lưu trữ lớp mỗi giờ, nhắc học kỳ sắp hết mỗi ngày, nhắc hạn nộp mỗi 15 phút. Không chạy khi NODE_ENV=test. */
 @Injectable()

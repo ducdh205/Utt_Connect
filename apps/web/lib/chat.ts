@@ -6,7 +6,7 @@ import { useCallback } from 'react';
 import { apiFetch } from './api';
 import { getSocket } from './socket';
 
-export interface ThreadData {
+interface ThreadData {
   /** Tăng dần theo (createdAt, id), không trùng id. */
   messages: MessageDto[];
   /** Con trỏ để tải tin cũ hơn; null khi đã hết. */
@@ -18,11 +18,11 @@ export const threadKey = (id: string) => ['thread', id] as const;
 export const conversationsKey = ['conversations'] as const;
 export const meKey = ['me'] as const;
 
-export const compareMessages = (a: MessageDto, b: MessageDto) =>
+const compareMessages = (a: MessageDto, b: MessageDto) =>
   a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 
 /** Gộp theo id (khử trùng) rồi sắp theo (createdAt, id). */
-export function mergeMessages(current: MessageDto[], incoming: MessageDto[]): MessageDto[] {
+function mergeMessages(current: MessageDto[], incoming: MessageDto[]): MessageDto[] {
   const byId = new Map(current.map((m) => [m.id, m]));
   for (const m of incoming) byId.set(m.id, m);
   return [...byId.values()].sort(compareMessages);
@@ -42,7 +42,7 @@ export function removeFromThread(qc: QueryClient, conversationId: string, messag
 }
 
 /** Lấy lại tin bị lỡ: after=<tin cuối thật> rồi after=<nextCursor> tới khi null, gộp theo id. */
-export async function syncThread(qc: QueryClient, conversationId: string): Promise<void> {
+async function syncThread(qc: QueryClient, conversationId: string): Promise<void> {
   const data = qc.getQueryData<ThreadData>(threadKey(conversationId));
   const last = data?.messages[data.messages.length - 1];
   if (!last) return;
@@ -108,7 +108,7 @@ export function markReadOnServer(conversationId: string, messageId: string) {
 }
 
 /** Tài khoản hiện tại (dùng chung một cache cho mọi nơi cần biết "tôi là ai"). */
-export interface Me {
+interface Me {
   id: string;
   name: string;
   email: string;

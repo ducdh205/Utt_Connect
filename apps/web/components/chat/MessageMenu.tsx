@@ -4,7 +4,7 @@ import type { MessageDto } from '@utt/shared';
 import { FileDown, HelpCircle, MoreHorizontal } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 
 type Notice = { text: string; href?: string; linkLabel?: string };
 
@@ -44,7 +44,7 @@ export function MessageMenu({ message }: { message: MessageDto }) {
       const q = await apiFetch<{ id: string; courseId: string }>(`/messages/${message.id}/question`, { method: 'POST' });
       setNotice({ text: 'Đã lưu thành câu hỏi của môn.', href: `/courses/${q.courseId}?tab=qa&q=${q.id}`, linkLabel: 'Xem câu hỏi' });
     } catch (e) {
-      setNotice({ text: e instanceof ApiError ? e.message : 'Không lưu được thành câu hỏi.' });
+      setNotice({ text: errorMessage(e, 'Không lưu được thành câu hỏi.') });
     } finally {
       setBusy(false);
     }
@@ -62,7 +62,7 @@ export function MessageMenu({ message }: { message: MessageDto }) {
       }
       setNotice({ text: 'Đã lưu tệp vào tài liệu của lớp.', href: `/courses/${courseId}?tab=documents`, linkLabel: 'Xem tài liệu' });
     } catch (e) {
-      setNotice({ text: e instanceof ApiError ? e.message : 'Không lưu được tệp vào tài liệu.' });
+      setNotice({ text: errorMessage(e, 'Không lưu được tệp vào tài liệu.') });
     } finally {
       setBusy(false);
     }

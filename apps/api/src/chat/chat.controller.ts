@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { SessionUser } from '../auth/session.service';
 import { CurrentUser } from '../common/decorators/current-user';
 import { AppError } from '../common/errors';
+import { parseInput } from '../common/validation';
 import { ChatService, type SendMessageInput } from './chat.service';
 
 /** limit trong query: không phải số thì bỏ qua (dùng mặc định). */
@@ -26,10 +27,9 @@ export class MessagesController {
   @Post(':id/pin')
   @HttpCode(200)
   async pin(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string, @Body() body: unknown) {
-    const parsed = pinSchema.safeParse(body ?? {});
-    if (!parsed.success) throw new AppError(422, 'VALIDATION', parsed.error.issues[0].message);
-    await this.chat.pinMessage(user.id, id, parsed.data.pinned);
-    return { ok: true, pinned: parsed.data.pinned };
+    const data = parseInput(pinSchema, body ?? {});
+    await this.chat.pinMessage(user.id, id, data.pinned);
+    return { ok: true, pinned: data.pinned };
   }
 }
 
@@ -45,9 +45,8 @@ export class ChatController {
   @Post('direct')
   @HttpCode(200)
   openDirect(@CurrentUser() user: SessionUser, @Body() body: unknown) {
-    const parsed = directSchema.safeParse(body ?? {});
-    if (!parsed.success) throw new AppError(422, 'VALIDATION', parsed.error.issues[0].message);
-    return this.chat.openDirect(user.id, parsed.data.userId);
+    const data = parseInput(directSchema, body ?? {});
+    return this.chat.openDirect(user.id, data.userId);
   }
 
   @Get(':id/messages')

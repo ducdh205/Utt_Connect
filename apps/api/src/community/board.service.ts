@@ -29,7 +29,7 @@ const STUDY_NOT_FOUND = () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy
 const CLASSIFIED_NOT_FOUND = () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin rao này.');
 const HIDDEN = '[Nội dung đã bị ẩn hoặc gỡ]';
 
-export interface BoardListInput {
+interface BoardListInput {
   cursor?: string;
   limit?: number;
   kind?: string;
@@ -47,8 +47,6 @@ function kindOf<T extends string>(v: unknown, allowed: readonly T[], label: stri
   if (typeof v !== 'string' || !(allowed as readonly string[]).includes(v)) throw bad(`${label} không hợp lệ.`);
   return v as T;
 }
-
-const isStaff = (role: string) => role === 'MODERATOR' || role === 'ADMIN';
 
 const studyInclude = { course: { select: { id: true, code: true, name: true } } } satisfies Prisma.StudyPostInclude;
 type StudyRow = Prisma.StudyPostGetPayload<{ include: typeof studyInclude }>;
@@ -219,8 +217,7 @@ export class BoardService implements OnModuleInit {
   /** Trả true nếu người thao tác là nhân sự kiểm duyệt (không phải tác giả); ném 403 nếu không đủ quyền. */
   private async assertAuthorOrStaff(actorId: string, authorId: string, message: string): Promise<boolean> {
     if (actorId === authorId) return false;
-    const actor = await this.users.findById(actorId);
-    if (!actor || !isStaff(actor.role)) throw new AppError(403, 'FORBIDDEN', message);
+    await this.users.assertStaff(actorId, message);
     return true;
   }
 

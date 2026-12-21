@@ -3,7 +3,7 @@
 import type { MessageDto, ReadersDto } from '@utt/shared';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 import { addToThread, markReadOnServer, useConversation } from '@/lib/chat';
 import { formatShort } from '@/lib/time';
 import { useQueryClient } from '@tanstack/react-query';
@@ -21,7 +21,7 @@ function Readers({ conversationId, messageId }: { conversationId: string; messag
     try {
       setData(await apiFetch<ReadersDto>(`/conversations/${conversationId}/messages/${messageId}/reads`));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Không tải được danh sách đã đọc.');
+      setError(errorMessage(e, 'Không tải được danh sách đã đọc.'));
     }
   }
 
@@ -95,7 +95,7 @@ export function AnnouncementsTab({
       addToThread(qc, m);
       setText('');
     } catch (err) {
-      setPostError(err instanceof ApiError ? err.message : 'Không đăng được thông báo.');
+      setPostError(errorMessage(err, 'Không đăng được thông báo.'));
     } finally {
       setBusy(false);
     }
@@ -127,7 +127,7 @@ export function AnnouncementsTab({
         </form>
       )}
       {isLoading && <p className="text-muted">Đang tải...</p>}
-      {error && <ErrorNote>{error instanceof ApiError ? error.message : 'Không tải được thông báo.'}</ErrorNote>}
+      {error && <ErrorNote>{errorMessage(error, 'Không tải được thông báo.')}</ErrorNote>}
       {data && messages.length === 0 && <p className="text-muted">Chưa có thông báo nào.</p>}
       <ul className="flex flex-col gap-3">
         {messages.map((m) => (

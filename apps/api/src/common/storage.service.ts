@@ -12,7 +12,7 @@ import type { Readable } from 'node:stream';
 import { ENV, type Env } from '../config/env';
 import { AppError } from './errors';
 
-export const SIGNED_URL_TTL_SECONDS = 300;
+const SIGNED_URL_TTL_SECONDS = 300;
 
 @Injectable()
 export class StorageService {

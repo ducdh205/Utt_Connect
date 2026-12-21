@@ -3,7 +3,7 @@ import { SOCKET_EVENTS, type MessageDto } from '@utt/shared';
 import { onSessionExpired } from './api';
 import { getSocket, isOnline } from './socket';
 
-export interface OutboxEntry {
+interface OutboxEntry {
   clientId: string;
   /** Chủ của tin: chỉ gửi khi đang đăng nhập đúng người này (máy dùng chung). */
   userId: string;
@@ -119,7 +119,7 @@ async function run(): Promise<void> {
 }
 
 /** Một lượt gửi tại một thời điểm (single-flight), tin đi theo thứ tự tạo. Gọi chồng thì chạy lại một lượt sau khi xong. */
-export function flush(): Promise<void> {
+function flush(): Promise<void> {
   if (flushing) {
     flushAgain = true;
     return flushing;

@@ -4,7 +4,7 @@ import type { AttachmentDto, MessageDto } from '@utt/shared';
 import { Paperclip, Send, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/chat';
 import { enqueue } from '@/lib/outbox';
 import { PollDialog } from './PollDialog';
@@ -52,7 +52,7 @@ export function Composer({
       const att = await apiFetch<AttachmentDto>('/uploads', { method: 'POST', body: form });
       setFiles((f) => [...f, att]);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không tải được tệp lên.');
+      setError(errorMessage(err, 'Không tải được tệp lên.'));
     } finally {
       setBusy(false);
     }

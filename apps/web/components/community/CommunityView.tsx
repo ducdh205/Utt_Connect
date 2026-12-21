@@ -5,10 +5,8 @@ import {
   CLASSIFIED_KIND_LABELS,
   STUDY_KIND_LABELS,
   type ClassifiedDto,
-  type ClassifiedKind,
   type ConversationDto,
   type Page,
-  type StudyKind,
   type StudyPostDto,
 } from '@utt/shared';
 import { MessageCircle, Plus, Trash2 } from 'lucide-react';
@@ -17,7 +15,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 import { formatRelative } from '@/lib/time';
 import { PostComposer, type ComposerKind, type CourseOption } from './PostComposer';
 
@@ -139,7 +137,7 @@ function TabList({ tab }: { tab: Tab }) {
       const conv = await apiFetch<ConversationDto>(`${base}/${id}/contact`, { method: 'POST' });
       router.push(`/chat/${conv.id}`);
     } catch (e) {
-      setNotice(e instanceof ApiError ? e.message : 'Không mở được cuộc trò chuyện.');
+      setNotice(errorMessage(e, 'Không mở được cuộc trò chuyện.'));
     }
   }
 
@@ -151,7 +149,7 @@ function TabList({ tab }: { tab: Tab }) {
       await apiFetch(`${base}/${id}`, { method: 'DELETE' });
       await qc.invalidateQueries({ queryKey: ['community', tab.id] });
     } catch (e) {
-      setNotice(e instanceof ApiError ? e.message : 'Không xóa được bài.');
+      setNotice(errorMessage(e, 'Không xóa được bài.'));
     }
   }
 

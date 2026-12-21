@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { RosterImport } from '@/components/classes/RosterImport';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 
 interface Section {
   id: string;
@@ -25,7 +25,7 @@ export default function ClassesPage() {
   const load = useCallback(() => {
     apiFetch<{ items: Section[] }>('/sections')
       .then((r) => setSections(r.items))
-      .catch((e: unknown) => setError(e instanceof ApiError ? e.message : 'Không tải được danh sách lớp.'));
+      .catch((e: unknown) => setError(errorMessage(e, 'Không tải được danh sách lớp.')));
   }, []);
 
   useEffect(() => {

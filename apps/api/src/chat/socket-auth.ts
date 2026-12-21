@@ -1,9 +1,9 @@
 import { SessionService, type SessionUser } from '../auth/session.service';
 
-export const SESSION_COOKIE_NAME = 'sid';
+const SESSION_COOKIE_NAME = 'sid';
 
 /** Lấy giá trị cookie `sid` từ header Cookie của handshake. */
-export function sidFromCookieHeader(header: string | undefined): string | null {
+function sidFromCookieHeader(header: string | undefined): string | null {
   if (!header) return null;
   for (const part of header.split(';')) {
     const i = part.indexOf('=');

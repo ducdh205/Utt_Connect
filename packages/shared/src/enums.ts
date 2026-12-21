@@ -1,6 +1,9 @@
 export const ROLES = ['STUDENT', 'LECTURER', 'MODERATOR', 'ADMIN'] as const;
 export type Role = (typeof ROLES)[number];
 
+/** Kiểm duyệt viên hoặc quản trị viên. */
+export const isStaff = (role: string | null | undefined): boolean => role === 'MODERATOR' || role === 'ADMIN';
+
 export const POLICIES = ['EVERYONE', 'CLASSMATES', 'NOBODY'] as const;
 export type Policy = (typeof POLICIES)[number];
 

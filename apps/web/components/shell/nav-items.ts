@@ -13,8 +13,9 @@ import {
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
+import { isStaff } from '@utt/shared';
 
-export interface NavItem {
+interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
@@ -53,7 +54,7 @@ export const SHORTCUTS: NavItem[] = [
 
 export function staffShortcuts(role: string | undefined): NavItem[] {
   const out: NavItem[] = [];
-  if (role === 'MODERATOR' || role === 'ADMIN') out.push({ href: '/moderation', label: 'Kiểm duyệt', icon: ShieldCheck });
+  if (isStaff(role)) out.push({ href: '/moderation', label: 'Kiểm duyệt', icon: ShieldCheck });
   if (role === 'ADMIN') out.push({ href: '/admin', label: 'Quản trị', icon: Wrench });
   return out;
 }

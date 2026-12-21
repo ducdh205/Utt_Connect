@@ -253,7 +253,7 @@ export const DOCS: DemoDoc[] = [
   },
 ];
 
-export interface DemoListing {
+interface DemoListing {
   title: string;
   price: number;
   category: string;

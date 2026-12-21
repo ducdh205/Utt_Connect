@@ -7,6 +7,7 @@ import {
   QUESTION_BODY_MAX,
   QUESTION_TITLE_MAX,
   REVIEW_BODY_MAX,
+  isStaff,
   type AnswerAcceptedEvent,
   type AnswerDto,
   type CourseReviewDto,
@@ -23,6 +24,7 @@ import { AUDIT, type AuditPort } from '../common/audit';
 import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
 import { PrismaService } from '../common/prisma.service';
+import { excerpt } from '../common/text';
 import { StorageService } from '../common/storage.service';
 import { paginate } from '../common/pagination';
 import { DocumentsService } from '../documents/documents.service';
@@ -35,10 +37,7 @@ import { UsersService } from '../users/users.service';
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 50;
 const AUTHOR = { select: { id: true, name: true } } as const;
-const isStaff = (role: string | undefined) => role === 'ADMIN' || role === 'MODERATOR';
-
 const HIDDEN = '[Nội dung đã bị ẩn hoặc gỡ]';
-const excerpt = (s: string) => (s.length > 200 ? `${s.slice(0, 200)}…` : s);
 const QUESTION_NOT_FOUND = () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy câu hỏi này.');
 const ANSWER_NOT_FOUND = () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy câu trả lời này.');
 const REVIEW_NOT_FOUND = () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy bài kinh nghiệm này.');
@@ -127,7 +126,7 @@ export class LearningService implements OnModuleInit {
   /** Tác giả xóa của mình (false); MODERATOR/ADMIN xóa của người khác (true, ghi nhật ký); còn lại 403. */
   private async authorOrStaff(actorId: string, authorId: string, message: string): Promise<boolean> {
     if (actorId === authorId) return false;
-    if (!isStaff((await this.users.findById(actorId))?.role)) throw new AppError(403, 'FORBIDDEN', message);
+    await this.users.assertStaff(actorId, message);
     return true;
   }
 

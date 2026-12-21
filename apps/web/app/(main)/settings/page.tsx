@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import type { BlockedUserDto } from '@utt/shared';
-import { ApiError, apiFetch } from '@/lib/api';
+import { isStaff, type BlockedUserDto } from '@utt/shared';
+import { apiFetch, errorMessage } from '@/lib/api';
 import { PushToggle } from '@/components/settings/PushToggle';
 import { logout as endSession } from '@/lib/session';
 
@@ -49,7 +49,7 @@ function BlockedList() {
   const load = useCallback(() => {
     apiFetch<{ items: BlockedUserDto[] }>('/blocks')
       .then((r) => setItems(r.items))
-      .catch((e: unknown) => setError(e instanceof ApiError ? e.message : 'Không tải được danh sách chặn.'));
+      .catch((e: unknown) => setError(errorMessage(e, 'Không tải được danh sách chặn.')));
   }, []);
   useEffect(load, [load]);
 
@@ -59,7 +59,7 @@ function BlockedList() {
       await apiFetch(`/blocks/${u.userId}`, { method: 'DELETE' });
       load();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Không bỏ chặn được.');
+      setError(errorMessage(e, 'Không bỏ chặn được.'));
     }
   }
 
@@ -92,7 +92,7 @@ export default function SettingsPage() {
   useEffect(() => {
     apiFetch<Me>('/me')
       .then(setMe)
-      .catch((e: unknown) => setMessage({ ok: false, text: e instanceof ApiError ? e.message : 'Không tải được cài đặt.' }));
+      .catch((e: unknown) => setMessage({ ok: false, text: errorMessage(e, 'Không tải được cài đặt.') }));
   }, []);
 
   async function save(e: FormEvent) {
@@ -111,7 +111,7 @@ export default function SettingsPage() {
       });
       setMessage({ ok: true, text: 'Đã lưu cài đặt.' });
     } catch (err) {
-      setMessage({ ok: false, text: err instanceof ApiError ? err.message : 'Không lưu được cài đặt.' });
+      setMessage({ ok: false, text: errorMessage(err, 'Không lưu được cài đặt.') });
     }
   }
 
@@ -174,7 +174,7 @@ export default function SettingsPage() {
         </Link>
       </nav>
       <PushToggle />
-      {me && (me.role === 'MODERATOR' || me.role === 'ADMIN') && (
+      {me && isStaff(me.role) && (
         <nav aria-label="Công cụ quản trị" className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4">
           <Link href="/moderation" className="flex min-h-11 items-center text-lg font-bold text-brand underline">
             Kiểm duyệt báo cáo

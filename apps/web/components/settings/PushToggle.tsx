@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError } from '@/lib/api';
+import { errorMessage } from '@/lib/api';
 import { currentSubscription, disablePush, enablePush, isIos, isStandalone, pushSupported } from '@/lib/push';
 
 type State = 'loading' | 'unsupported' | 'ios-browser' | 'denied' | 'off' | 'on';
@@ -35,7 +35,7 @@ export function PushToggle() {
         setState(Notification.permission === 'denied' ? 'denied' : 'off');
       }
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Không bật được thông báo. Hãy thử lại.');
+      setError(errorMessage(e, 'Không bật được thông báo. Hãy thử lại.'));
     } finally {
       setBusy(false);
     }

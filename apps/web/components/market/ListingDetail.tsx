@@ -7,12 +7,12 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/chat';
 import { formatVnd } from '@/lib/format';
 import { formatRelative } from '@/lib/time';
 
-const msg = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
+const msg = (e: unknown, fallback: string) => (errorMessage(e, fallback));
 
 export function ListingDetail({ id }: { id: string }) {
   const router = useRouter();

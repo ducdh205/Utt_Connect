@@ -10,7 +10,7 @@ import { GroupsTab } from '@/components/classes/GroupsTab';
 import { AnnouncementsTab } from '@/components/classes/AnnouncementsTab';
 import { MembersTab } from '@/components/classes/MembersTab';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 import { useConversations, useMe } from '@/lib/chat';
 import { formatShort } from '@/lib/time';
 
@@ -54,7 +54,7 @@ function SectionView() {
     () =>
       apiFetch<SectionDetail>(`/sections/${id}`)
         .then(setSection)
-        .catch((e: unknown) => setError(e instanceof ApiError ? e.message : 'Không tải được thông tin lớp.')),
+        .catch((e: unknown) => setError(errorMessage(e, 'Không tải được thông tin lớp.'))),
     [id],
   );
   useEffect(() => {
@@ -81,7 +81,7 @@ function SectionView() {
       await load();
     } catch (e) {
       closeRef.current?.close();
-      setActionError(e instanceof ApiError ? e.message : 'Không thực hiện được thao tác.');
+      setActionError(errorMessage(e, 'Không thực hiện được thao tác.'));
     } finally {
       setBusy(false);
     }

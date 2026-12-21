@@ -5,7 +5,7 @@ import type { PollDto } from '@utt/shared';
 import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 import { pollKey } from '@/lib/chat';
 
 /** Thẻ bình chọn trong chat: bấm một lựa chọn để bỏ phiếu, bấm lựa chọn khác để đổi phiếu. Kết quả cập nhật qua message:updated. */
@@ -19,10 +19,10 @@ export function PollCard({ pollId }: { pollId: string }) {
       setError(null);
       qc.setQueryData(pollKey(pollId), p);
     },
-    onError: (e) => setError(e instanceof ApiError ? e.message : 'Không bỏ phiếu được.'),
+    onError: (e) => setError(errorMessage(e, 'Không bỏ phiếu được.')),
   });
 
-  if (loadError) return <ErrorNote>{loadError instanceof ApiError ? loadError.message : 'Không tải được bình chọn.'}</ErrorNote>;
+  if (loadError) return <ErrorNote>{errorMessage(loadError, 'Không tải được bình chọn.')}</ErrorNote>;
   if (!poll) return <p className="text-muted">Đang tải bình chọn...</p>;
   return (
     <div data-testid="poll-card" className="flex w-full max-w-[85%] flex-col gap-2 rounded-2xl border border-line bg-surface p-3 text-ink">

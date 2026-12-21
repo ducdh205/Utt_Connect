@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '@/components/ui/Avatar';
 import { ComposerDialog } from '@/components/ui/ComposerDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/chat';
 
 const IMAGE_TYPES = ['image/png', 'image/jpeg'];
@@ -59,7 +59,7 @@ export function PostComposer({
       }
       setImages((l) => [...l, ...uploaded]);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không tải được ảnh lên.');
+      setError(errorMessage(err, 'Không tải được ảnh lên.'));
     } finally {
       setBusy(false);
     }
@@ -77,7 +77,7 @@ export function PostComposer({
       onPosted(post);
       onClose();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không đăng được bài.');
+      setError(errorMessage(err, 'Không đăng được bài.'));
     } finally {
       setBusy(false);
     }

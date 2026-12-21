@@ -7,6 +7,7 @@ import { ClassesService } from '../classes/classes.service';
 import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
 import { PrismaService } from '../common/prisma.service';
+import { parseInput } from '../common/validation';
 import { SafetyService } from '../moderation/safety.service';
 import { ChatService } from './chat.service';
 
@@ -21,7 +22,7 @@ const createSchema = z.object({
     .refine((o) => new Set(o).size === o.length, 'Các lựa chọn không được trùng nhau.'),
 });
 
-export type CreatePollInput = z.input<typeof createSchema>;
+type CreatePollInput = z.input<typeof createSchema>;
 
 /** Bình chọn trong hội thoại: mỗi bình chọn là một tin nhắn; mỗi người một phiếu, đổi phiếu được. */
 @Injectable()
@@ -37,9 +38,7 @@ export class PollsService {
 
   /** Thành viên hội thoại tạo được (cùng quy tắc gửi tin: kênh ANNOUNCEMENT chỉ giảng viên, lớp ARCHIVED chỉ đọc). */
   async createPoll(conversationId: string, actorId: string, input: CreatePollInput): Promise<PollDto> {
-    const parsed = createSchema.safeParse(input ?? {});
-    if (!parsed.success) throw new AppError(422, 'VALIDATION', parsed.error.issues[0].message);
-    const { question, options } = parsed.data;
+    const { question, options } = parseInput(createSchema, input ?? {});
     await this.chat.assertCanPost(actorId, conversationId);
     await this.safety.assertNotRestricted(actorId, 'CHAT');
 

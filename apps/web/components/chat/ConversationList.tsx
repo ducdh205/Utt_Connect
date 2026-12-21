@@ -7,7 +7,7 @@ import { toSearch } from '@utt/shared';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { RowSkeleton } from '@/components/ui/Skeleton';
 import { useConversations } from '@/lib/chat';
-import { ApiError } from '@/lib/api';
+import { errorMessage } from '@/lib/api';
 import { ConversationRowBody } from './ConversationRow';
 
 type Filter = 'all' | 'unread' | 'groups';
@@ -61,7 +61,7 @@ export function ConversationList({ activeId }: { activeId?: string }) {
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-        {error && <ErrorNote>{error instanceof ApiError ? error.message : 'Không tải được danh sách hội thoại.'}</ErrorNote>}
+        {error && <ErrorNote>{errorMessage(error, 'Không tải được danh sách hội thoại.')}</ErrorNote>}
         {isLoading && <RowSkeleton />}
         {data?.length === 0 && (
           <p className="p-2 text-muted">

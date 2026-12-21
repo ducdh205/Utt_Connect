@@ -1,10 +1,10 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { RESTRICTION_FEATURES, RESTRICTION_LABELS, type Page, type ReportContextDto, type ReportDto, type ReportTargetType, type RestrictionFeature } from '@utt/shared';
+import { RESTRICTION_FEATURES, RESTRICTION_LABELS, isStaff, type Page, type ReportContextDto, type ReportDto, type ReportTargetType, type RestrictionFeature } from '@utt/shared';
 import { useState } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/chat';
 import { formatRelative, formatTime } from '@/lib/time';
 
@@ -34,7 +34,7 @@ const field = 'min-h-11 rounded-lg border border-line bg-surface px-3 text-base 
 
 export default function ModerationPage() {
   const { data: me, isPending } = useMe();
-  const allowed = me?.role === 'MODERATOR' || me?.role === 'ADMIN';
+  const allowed = isStaff(me?.role);
   const q = useQuery({
     queryKey: queueKey,
     enabled: allowed,
@@ -49,7 +49,7 @@ export default function ModerationPage() {
       {allowed && (
         <>
           {q.isPending && <p className="text-muted">Đang tải...</p>}
-          {q.isError && <ErrorNote>{q.error instanceof ApiError ? q.error.message : 'Không tải được hàng đợi báo cáo.'}</ErrorNote>}
+          {q.isError && <ErrorNote>{errorMessage(q.error, 'Không tải được hàng đợi báo cáo.')}</ErrorNote>}
           {q.isSuccess && q.data.items.length === 0 && <p data-testid="queue-empty" className="text-muted">Không có báo cáo nào đang chờ.</p>}
           <ul className="flex flex-col gap-3">
             {q.data?.items.map((r) => (
@@ -79,7 +79,7 @@ function ReportItem({ report }: { report: ReportDto }) {
       await apiFetch(`/moderation/reports/${report.id}/${path}`, { method: 'POST', body: JSON.stringify(body) });
       await qc.invalidateQueries({ queryKey: queueKey });
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Không xử lý được báo cáo.');
+      setError(errorMessage(e, 'Không xử lý được báo cáo.'));
       setBusy(false);
     }
   }
@@ -89,7 +89,7 @@ function ReportItem({ report }: { report: ReportDto }) {
     try {
       setContext(await apiFetch<ReportContextDto>(`/moderation/reports/${report.id}/context`));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Không tải được ngữ cảnh.');
+      setError(errorMessage(e, 'Không tải được ngữ cảnh.'));
     }
   }
 

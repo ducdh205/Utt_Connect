@@ -1,7 +1,7 @@
 'use client';
 
 import { X } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useModalDialog } from '@/lib/dialog';
 
 /**
  * Khung hộp thoại soạn nội dung kiểu mạng xã hội: tiêu đề giữa, nút đóng tròn, thân cuộn được.
@@ -25,14 +25,7 @@ export function ComposerDialog({
   onSubmit: (e: React.FormEvent) => void;
   children: React.ReactNode;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
+  const ref = useModalDialog(open);
 
   function requestClose() {
     if (busy) return;

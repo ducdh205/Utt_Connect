@@ -1,16 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { REVIEW_BODY_MAX, type CourseReviewDto, type ReviewPage, type ReviewStatusDto } from '@utt/shared';
+import { REVIEW_BODY_MAX, isStaff, type CourseReviewDto, type ReviewPage, type ReviewStatusDto } from '@utt/shared';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/chat';
 import { formatDate } from '@/lib/time';
 
 const LEVELS = [1, 2, 3, 4, 5] as const;
 const LEVEL_LABEL: Record<number, string> = { 1: 'rất dễ', 2: 'dễ', 3: 'vừa', 4: 'khó', 5: 'rất khó' };
-const msg = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
+const msg = (e: unknown, fallback: string) => (errorMessage(e, fallback));
 
 /** Kinh nghiệm học môn: ai cũng đọc; chỉ người đã học xong (lớp đã lưu trữ) mới viết, viết lại thì ghi đè. */
 export function ExperiencePanel({ courseId }: { courseId: string }) {
@@ -23,7 +23,7 @@ export function ExperiencePanel({ courseId }: { courseId: string }) {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const me = useMe().data;
-  const staff = me?.role === 'ADMIN' || me?.role === 'MODERATOR';
+  const staff = isStaff(me?.role);
 
   const load = useCallback(async () => {
     try {

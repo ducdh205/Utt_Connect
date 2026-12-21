@@ -4,7 +4,7 @@ import { compareVnName } from '@utt/shared';
 import { AUDIT, type AuditPort } from '../common/audit';
 import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
-import { PrismaService } from '../common/prisma.service';
+import { isUniqueViolation, PrismaService } from '../common/prisma.service';
 import type { Prisma, User } from '../generated/prisma/client';
 import { UsersService } from '../users/users.service';
 import { ClassesService } from './classes.service';
@@ -17,7 +17,7 @@ export interface RosterAppliedEvent {
   removed: { userId: string; sectionId: string }[];
 }
 
-export interface RosterSectionSummary {
+interface RosterSectionSummary {
   courseCode: string;
   courseName: string;
   code: string;
@@ -26,7 +26,7 @@ export interface RosterSectionSummary {
   isNew: boolean;
 }
 
-export interface RosterRemovedDetail {
+interface RosterRemovedDetail {
   userId: string;
   sectionId: string;
   name: string;
@@ -35,7 +35,7 @@ export interface RosterRemovedDetail {
   sectionCode: string;
 }
 
-export interface RosterPreview {
+interface RosterPreview {
   importId: string;
   added: RosterRow[];
   removed: { userId: string; sectionId: string }[];
@@ -241,7 +241,7 @@ export class RosterService {
     try {
       return await this.applyInTransaction(importId, diff);
     } catch (e) {
-      if ((e as { code?: unknown } | null)?.code === 'P2002') {
+      if (isUniqueViolation(e)) {
         throw new AppError(409, 'CONFLICT', 'Dữ liệu đã thay đổi kể từ lúc xem trước, hãy tải tệp lên lại');
       }
       throw e;

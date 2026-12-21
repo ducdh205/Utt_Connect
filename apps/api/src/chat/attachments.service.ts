@@ -13,7 +13,7 @@ import type { ListingAccess, PostAccess } from './post-access';
 
 const POST_IMAGE_MIMES = new Set(['image/png', 'image/jpeg']);
 
-export interface AttachmentContent {
+interface AttachmentContent {
   stream: Readable;
   mime: string;
   size: number;

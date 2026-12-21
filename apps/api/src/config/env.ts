@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** Mạng Docker riêng của Caddy (docker-compose.yml, network `edge`): chỉ có cổng (gateway) và chính Caddy. */
-export const DEFAULT_PROXY_SUBNET = '172.31.250.0/24';
+const DEFAULT_PROXY_SUBNET = '172.31.250.0/24';
 
 const bool = z
   .enum(['true', 'false', '1', '0'])

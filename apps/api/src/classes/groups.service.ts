@@ -4,7 +4,8 @@ import { CHAT_EVENTS, compareVnName, type ChatMemberAddedEvent, type GroupDto, t
 import { z } from 'zod';
 import { MembershipService } from '../chat/membership.service';
 import { AppError } from '../common/errors';
-import { PrismaService } from '../common/prisma.service';
+import { isUniqueViolation, PrismaService } from '../common/prisma.service';
+import { parseInput } from '../common/validation';
 import { UsersService } from '../users/users.service';
 import { ClassesService } from './classes.service';
 
@@ -20,7 +21,6 @@ const groupsSchema = z
   .min(1, 'Cần có ít nhất một nhóm.')
   .max(MAX_GROUPS, `Tối đa ${MAX_GROUPS} nhóm mỗi lần.`);
 
-const isUniqueViolation = (e: unknown) => (e as { code?: string } | null)?.code === 'P2002';
 
 /** Nhóm bài tập của một lớp học phần: mỗi nhóm có một hội thoại ASSIGNMENT; một sinh viên chỉ ở một nhóm mỗi lớp. */
 @Injectable()
@@ -47,11 +47,10 @@ export class GroupsService {
   async createGroups(sectionId: string, actorId: string, groups: GroupProposal[]): Promise<GroupDto[]> {
     const brief = await this.classes.getSectionBrief(sectionId);
     await this.assertCanManage(sectionId, actorId);
-    const parsed = groupsSchema.safeParse(groups);
-    if (!parsed.success) throw new AppError(422, 'VALIDATION', parsed.error.issues[0].message);
+    const data = parseInput(groupsSchema, groups);
     if (brief.status === 'ARCHIVED') throw new AppError(409, 'CONFLICT', 'Lớp đã lưu trữ, không chia nhóm được.');
 
-    const all = parsed.data.flatMap((g) => g.userIds);
+    const all = data.flatMap((g) => g.userIds);
     if (new Set(all).size !== all.length) throw new AppError(422, 'VALIDATION', 'Một sinh viên không được nằm ở hai nhóm trong cùng yêu cầu.');
     const enrolled = await this.prisma.enrollment.count({ where: { sectionId, status: 'ACTIVE', userId: { in: all } } });
     if (enrolled !== all.length) throw new AppError(422, 'VALIDATION', 'Có người không thuộc lớp này.');
@@ -66,7 +65,7 @@ export class GroupsService {
         }
         const events: ChatMemberAddedEvent[] = [];
         const created: { id: string; name: string; conversationId: string; userIds: string[] }[] = [];
-        for (const g of parsed.data) {
+        for (const g of data) {
           const conv = await this.membership.createAssignmentConversation(tx, sectionId, `${g.name.startsWith('Nhóm') ? '' : 'Nhóm '}${g.name} · ${brief.courseName}`, [...g.userIds, brief.lecturerId]);
           events.push(...conv.events);
           const group = await tx.assignmentGroup.create({ data: { sectionId, name: g.name, conversationId: conv.conversationId } });

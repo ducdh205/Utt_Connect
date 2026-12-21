@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
-import { ApiError, apiFetch, safeNext, setLoggingOut } from '@/lib/api';
+import { apiFetch, errorMessage, safeNext, setLoggingOut } from '@/lib/api';
 
 interface AuthConfig {
   demo: boolean;
@@ -36,7 +36,7 @@ export default function LoginPage() {
     if (code) setError(OAUTH_ERRORS[code] ?? OAUTH_ERRORS.failed);
     apiFetch<AuthConfig>('/auth/config')
       .then(setConfig)
-      .catch((e: unknown) => setError(e instanceof ApiError ? e.message : 'Đã xảy ra lỗi, hãy thử lại sau.'));
+      .catch((e: unknown) => setError(errorMessage(e, 'Đã xảy ra lỗi, hãy thử lại sau.')));
   }, []);
 
   async function submit(e: FormEvent) {
@@ -51,7 +51,7 @@ export default function LoginPage() {
       const next = safeNext(new URLSearchParams(window.location.search).get('next'));
       router.replace(res.user.status === 'PENDING' ? '/pending' : (next ?? '/'));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Đã xảy ra lỗi, hãy thử lại sau.');
+      setError(errorMessage(err, 'Đã xảy ra lỗi, hãy thử lại sau.'));
       setBusy(false);
     }
   }

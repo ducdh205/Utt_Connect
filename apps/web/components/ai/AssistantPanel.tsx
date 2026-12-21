@@ -3,7 +3,7 @@
 import { FileText, Send } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 
 const QUESTION_MAX = 500;
 
@@ -41,7 +41,7 @@ export function AssistantPanel({ courseId }: { courseId: string }) {
       setItems((cur) => [...cur, { id: ++seq.current, question: q, answer: r.answer, sources: r.sources }]);
       setQuestion('');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không gửi được câu hỏi, hãy thử lại.');
+      setError(errorMessage(err, 'Không gửi được câu hỏi, hãy thử lại.'));
     } finally {
       setBusy(false);
     }

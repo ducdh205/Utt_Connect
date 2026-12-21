@@ -1,16 +1,17 @@
 'use client';
 
-import { PAGE_KIND_LABELS, TOPICS, TOPIC_LABELS, type AttendanceDto, type EventDto, type Page, type PageDto, type PostDto, type Topic } from '@utt/shared';
+import { PAGE_KIND_LABELS, TOPICS, TOPIC_LABELS, isStaff, type AttendanceDto, type EventDto, type Page, type PageDto, type PostDto, type Topic } from '@utt/shared';
 import { CalendarDays, MapPin, Plus } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { PostCard } from '@/components/feed/PostCard';
 import { Avatar } from '@/components/ui/Avatar';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/chat';
+import { useModalDialog } from '@/lib/dialog';
 import { formatDateTime } from '@/lib/time';
 
-const msg = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
+const msg = (e: unknown, fallback: string) => (errorMessage(e, fallback));
 
 export function PageView({ id }: { id: string }) {
   const { data: me } = useMe();
@@ -129,7 +130,7 @@ export function PageView({ id }: { id: string }) {
           key={p.id}
           post={p}
           viewerId={me?.id}
-          canDelete={!!me && (me.id === p.author.id || me.role === 'MODERATOR' || me.role === 'ADMIN')}
+          canDelete={!!me && (me.id === p.author.id || isStaff(me.role))}
           onDeleted={(pid) => setPosts((cur) => cur.filter((x) => x.id !== pid))}
           onError={setNote}
         />
@@ -147,7 +148,6 @@ export function PageView({ id }: { id: string }) {
 
 /** Hộp thoại cho quản trị trang: đăng bài hoặc tạo sự kiện. Giờ nhập là giờ Việt Nam (UTC+7). */
 function PageDialog({ kind, open, pageId, onClose, onDone }: { kind: 'post' | 'event'; open: boolean; pageId: string; onClose: () => void; onDone: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [topic, setTopic] = useState<Topic>('EVENT');
   const [body, setBody] = useState('');
   const [title, setTitle] = useState('');
@@ -156,12 +156,7 @@ function PageDialog({ kind, open, pageId, onClose, onDone }: { kind: 'post' | 'e
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
+  const ref = useModalDialog(open);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

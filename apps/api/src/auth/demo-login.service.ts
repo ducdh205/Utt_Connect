@@ -1,20 +1,22 @@
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { isStaff } from '@utt/shared';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { isIPv6 } from 'node:net';
 import { z } from 'zod';
 import { AppError } from '../common/errors';
 import { RedisService } from '../common/redis.service';
+import { parseInput } from '../common/validation';
 import { ENV, type Env } from '../config/env';
 import type { User } from '../generated/prisma/client';
 import { UsersService } from '../users/users.service';
 
-export const DEMO_MAX_ATTEMPTS = 10;
-export const DEMO_WINDOW_SECONDS = 900;
+const DEMO_MAX_ATTEMPTS = 10;
+const DEMO_WINDOW_SECONDS = 900;
 
 /** Giá trị mẫu trong .env.example: ai đọc README cũng biết, nên không được dùng khi mở link công khai. */
 export const DEFAULT_DEMO_PASSCODE = 'demo-passcode';
 export const DEFAULT_DEMO_STAFF_PASSCODE = 'demo-staff-passcode';
-export const MIN_PUBLIC_PASSCODE_LENGTH = 8;
+const MIN_PUBLIC_PASSCODE_LENGTH = 8;
 
 /**
  * Biến mã truy cập yếu khi APP_ORIGIN là https (link công khai qua tunnel): bằng giá trị mẫu hoặc ngắn hơn 8 ký tự.
@@ -90,9 +92,7 @@ export class DemoLoginService implements OnModuleInit {
       );
     }
 
-    const parsed = bodySchema.safeParse(body);
-    if (!parsed.success) throw new AppError(422, 'VALIDATION', parsed.error.issues[0].message);
-    const { email, passcode } = parsed.data;
+    const { email, passcode } = parseInput(bodySchema, body);
 
     // Giữ chỗ nguyên tử trước khi kiểm tra mã: các request song song không thể cùng lọt qua.
     // Đăng nhập đúng thì trả chỗ (DECR), nên chỉ lần sai mới bị tính. Email không tồn tại cũng bị tính như mã sai
@@ -105,7 +105,7 @@ export class DemoLoginService implements OnModuleInit {
     }
 
     const user = await this.users.findByEmail(email);
-    const staff = user?.role === 'ADMIN' || user?.role === 'MODERATOR';
+    const staff = isStaff(user?.role);
     const expected = staff ? this.env.DEMO_STAFF_PASSCODE : this.env.DEMO_PASSCODE;
     if (!user || !expected || !same(passcode, expected)) {
       throw new AppError(401, 'UNAUTHENTICATED', 'Email hoặc mã truy cập không đúng.');

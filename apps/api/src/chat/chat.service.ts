@@ -18,14 +18,15 @@ import { ClassesService } from '../classes/classes.service';
 import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
 import { paginate } from '../common/pagination';
-import { PrismaService } from '../common/prisma.service';
+import { isUniqueViolation, PrismaService } from '../common/prisma.service';
+import { parseInput } from '../common/validation';
 import { SafetyService } from '../moderation/safety.service';
 import type { Attachment, Conversation, Message } from '../generated/prisma/client';
 import { UsersService, avatarUrlOf } from '../users/users.service';
 
 const MESSAGE_INVALID = 'Tin nhắn không hợp lệ.';
-export const DEFAULT_LIMIT = 30;
-export const MAX_LIMIT = 100;
+const DEFAULT_LIMIT = 30;
+const MAX_LIMIT = 100;
 
 const sendSchema = z.object({
   conversationId: z.string({ error: MESSAGE_INVALID }).min(1, MESSAGE_INVALID),
@@ -40,7 +41,7 @@ export interface PageOptions {
   cursor?: string;
   limit?: number;
 }
-export interface ListMessagesOptions extends PageOptions {
+interface ListMessagesOptions extends PageOptions {
   after?: string;
 }
 
@@ -56,7 +57,6 @@ function decodeContinuation(raw: string): Anchor | null {
   const createdAt = match ? new Date(match[1]) : null;
   return match && createdAt && !Number.isNaN(createdAt.getTime()) ? { createdAt, id: match[2] } : null;
 }
-const isUniqueViolation = (e: unknown) => (e as { code?: string } | null)?.code === 'P2002';
 /** Tin nằm sau anchor theo (createdAt, id). */
 const afterAnchor = (a: Anchor) => ({ OR: [{ createdAt: { gt: a.createdAt } }, { createdAt: a.createdAt, id: { gt: a.id } }] });
 const beforeAnchor = (a: Anchor) => ({ OR: [{ createdAt: { lt: a.createdAt } }, { createdAt: a.createdAt, id: { lt: a.id } }] });
@@ -199,11 +199,10 @@ export class ChatService {
   // ---------- gửi và đọc tin ----------
 
   async sendMessage(senderId: string, input: SendMessageInput): Promise<MessageDto> {
-    const parsed = sendSchema.safeParse(input);
-    if (!parsed.success) throw new AppError(422, 'VALIDATION', parsed.error.issues[0].message);
-    const { conversationId, clientId, replyToId } = parsed.data;
-    const body = parsed.data.body.normalize('NFC').trim();
-    const attachmentIds = [...new Set(parsed.data.attachmentIds ?? [])];
+    const data = parseInput(sendSchema, input);
+    const { conversationId, clientId, replyToId } = data;
+    const body = data.body.normalize('NFC').trim();
+    const attachmentIds = [...new Set(data.attachmentIds ?? [])];
     if (!body && attachmentIds.length === 0) throw new AppError(422, 'VALIDATION', 'Tin nhắn không được để trống.');
 
     await this.assertCanPost(senderId, conversationId);

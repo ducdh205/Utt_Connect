@@ -5,7 +5,7 @@ import { Megaphone, Users } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
 import { formatShort } from '@/lib/time';
 
-export function previewOf(c: ConversationDto): string {
+function previewOf(c: ConversationDto): string {
   const m = c.lastMessage;
   if (!m) return 'Chưa có tin nhắn';
   const text = m.body || (m.pollId ? '[Bình chọn]' : m.attachments.length ? '[Tệp đính kèm]' : '');

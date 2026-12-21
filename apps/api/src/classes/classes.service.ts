@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { compareVnName } from '@utt/shared';
+import { compareVnName, isStaff } from '@utt/shared';
 import { AUDIT, type AuditPort } from '../common/audit';
 import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
@@ -200,7 +200,7 @@ export class ClassesService implements SectionRelations {
 
   /** Người được phép xem lớp: thành viên, giảng viên lớp, hoặc ADMIN/MODERATOR. */
   async canViewSection(userId: string, role: string, sectionId: string): Promise<boolean> {
-    if (role === 'ADMIN' || role === 'MODERATOR') return true;
+    if (isStaff(role)) return true;
     return (await this.isSectionLecturer(userId, sectionId)) || (await this.isSectionMember(userId, sectionId));
   }
 

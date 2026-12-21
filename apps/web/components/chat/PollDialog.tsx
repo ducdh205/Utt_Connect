@@ -3,7 +3,7 @@
 import { BarChart3, Plus } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
 
 const MAX_OPTIONS = 10;
 
@@ -29,7 +29,7 @@ export function PollDialog({ conversationId, disabled }: { conversationId: strin
       setOptions(['', '']);
       ref.current?.close();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không tạo được bình chọn.');
+      setError(errorMessage(err, 'Không tạo được bình chọn.'));
     } finally {
       setBusy(false);
     }
