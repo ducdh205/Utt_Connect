@@ -79,7 +79,7 @@ function SearchBox() {
       role="search"
       onSubmit={(e) => {
         e.preventDefault();
-        router.push(`/people${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`);
+        router.push(`/search${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`);
       }}
       className="flex h-10 w-full max-w-60 items-center gap-2 rounded-full bg-surface/15 px-3"
     >
@@ -100,7 +100,7 @@ function MobileActions() {
   const unread = useNotifications().data?.unreadCount ?? 0;
   return (
     <>
-      <Link href="/people" aria-label="Tìm người" className={roundBtn}>
+      <Link href="/search" aria-label="Tìm kiếm" className={roundBtn}>
         <Search size={20} aria-hidden />
       </Link>
       <Link href="/notifications" aria-label={unread > 0 ? `Thông báo, ${unread} chưa đọc` : 'Thông báo'} className={roundBtn}>

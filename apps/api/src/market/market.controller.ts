@@ -24,6 +24,7 @@ export class MarketController {
     @Query('category') category?: string,
     @Query('courseId') courseId?: string,
     @Query('mine') mine?: string,
+    @Query('q') q?: string,
   ) {
     return this.market.listListings(user.id, {
       cursor: cursor || undefined,
@@ -31,6 +32,7 @@ export class MarketController {
       category: category || undefined,
       courseId: courseId || undefined,
       mine: mine === 'true' || mine === '1',
+      q: typeof q === 'string' ? q : undefined,
     });
   }
 

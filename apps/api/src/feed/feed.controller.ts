@@ -50,6 +50,11 @@ export class FeedController {
     });
   }
 
+  @Get('search/posts')
+  searchPosts(@CurrentUser() user: SessionUser, @Query('q') q?: string, @Query('cursor') cursor?: string, @Query('limit') limit?: string) {
+    return this.feed.searchPosts(user.id, typeof q === 'string' ? q : '', { cursor: cursor || undefined, limit: parseLimit(limit) });
+  }
+
   @Get('posts/:id')
   get(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string) {
     return this.feed.getPost(user.id, id);

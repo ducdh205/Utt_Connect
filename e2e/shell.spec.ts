@@ -53,7 +53,7 @@ test.describe('khung giao diện', () => {
     expect(width).toBeLessThanOrEqual(680);
   });
 
-  test('1280px: menu tài khoản có trang cá nhân và Đăng xuất; tìm kiếm dẫn tới Tìm người', async ({ page }) => {
+  test('1280px: menu tài khoản có trang cá nhân và Đăng xuất; tìm kiếm dẫn tới trang Tìm kiếm', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');
     await page.getByRole('button', { name: 'Tài khoản của bạn' }).click();
@@ -64,7 +64,8 @@ test.describe('khung giao diện', () => {
     const search = page.getByRole('searchbox', { name: 'Tìm trên UTT Connect' });
     await search.fill('Sinh');
     await search.press('Enter');
-    await expect(page).toHaveURL(/\/people\?q=Sinh$/);
-    await expect(page.getByRole('searchbox', { name: /Tìm theo tên/ })).toHaveValue('Sinh');
+    await expect(page).toHaveURL(/\/search\?q=Sinh$/);
+    await expect(page.getByRole('searchbox', { name: /Tìm người, bài viết/ })).toHaveValue('Sinh');
+    await expect(page.getByTestId('search-people').getByTestId('person').first()).toBeVisible();
   });
 });

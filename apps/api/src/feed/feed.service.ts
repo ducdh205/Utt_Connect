@@ -7,6 +7,7 @@ import {
   REACTION_KINDS,
   TOPICS,
   attachmentUrl,
+  toSearch,
   type CommentDto,
   type Page,
   type PostAuthorDto,
@@ -22,6 +23,7 @@ import type { PostAccess } from '../chat/post-access';
 import { AUDIT, type AuditPort } from '../common/audit';
 import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
+import { escapeLike } from '../common/sql';
 import { assertClean, excerpt } from '../common/text';
 import { NotificationsService } from '../notifications/notifications.service';
 import { paginate } from '../common/pagination';
@@ -160,6 +162,26 @@ export class FeedService implements PostAccess, OnModuleInit {
     await this.prisma.post.update({ where: { id: postId }, data: { body: data.body, topic: data.topic, editedAt: this.clock.now() } });
     const row = await this.prisma.post.findUniqueOrThrow({ where: { id: postId }, include: postInclude(authorId) });
     return (await this.toDtos([row]))[0];
+  }
+
+  /** Tìm bài theo nội dung, không dấu, không phân biệt hoa thường; mới nhất trước. `cursor` = id bài cuối trang trước. */
+  async searchPosts(viewerId: string, q: string, opts: { cursor?: string; limit?: number } = {}): Promise<Page<PostDto>> {
+    const needle = toSearch(q);
+    if (!needle) return { items: [], nextCursor: null };
+    const limit = clampLimit(opts.limit);
+    const pattern = `%${escapeLike(needle)}%`;
+    const cursor = opts.cursor
+      ? Prisma.sql`AND (p."createdAt", p."id") < (SELECT c."createdAt", c."id" FROM "Post" c WHERE c."id" = ${opts.cursor})`
+      : Prisma.empty;
+    const hits = await this.prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT p."id" FROM "Post" p
+      WHERE p."hiddenAt" IS NULL AND replace(unaccent(lower(p."body")), 'đ', 'd') LIKE ${pattern} ${cursor}
+      ORDER BY p."createdAt" DESC, p."id" DESC
+      LIMIT ${limit + 1}`);
+    const page = paginate(hits, limit, (r) => r.id);
+    const rows = await this.prisma.post.findMany({ where: { id: { in: page.items.map((r) => r.id) } }, include: postInclude(viewerId) });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return { items: await this.toDtos(page.items.flatMap((r) => (byId.has(r.id) ? [byId.get(r.id)!] : []))), nextCursor: page.nextCursor };
   }
 
   /** Một bài (mở từ thông báo hoặc liên kết). Bài đã ẩn/xóa thì 404. */

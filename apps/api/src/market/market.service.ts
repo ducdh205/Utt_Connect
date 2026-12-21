@@ -8,6 +8,7 @@ import {
   LISTING_PRICE_MAX,
   LISTING_TITLE_MAX,
   MARKET_EVENTS,
+  toSearch,
   type ConversationDto,
   type ListingDto,
   type Page,
@@ -20,6 +21,7 @@ import { ChatService } from '../chat/chat.service';
 import { ClassesService } from '../classes/classes.service';
 import { CLOCK, type Clock } from '../common/clock';
 import { AppError } from '../common/errors';
+import { escapeLike } from '../common/sql';
 import { assertClean } from '../common/text';
 import { paginate } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
@@ -64,6 +66,8 @@ interface ListListingsInput {
   courseId?: string;
   /** Chỉ tin của chính mình (mọi trạng thái). */
   mine?: boolean;
+  /** Tìm trong tiêu đề và mô tả, không dấu. */
+  q?: string;
 }
 
 function listingTitle(v: unknown): string {
@@ -198,6 +202,15 @@ export class MarketService implements ListingAccess, OnModuleInit {
     }
     if (q.category) where.category = q.category;
     if (q.courseId) where.courseId = q.courseId;
+    const needle = toSearch(q.q ?? '');
+    if (needle) {
+      const pattern = `%${escapeLike(needle)}%`;
+      const hits = await this.prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+        SELECT l."id" FROM "Listing" l
+        WHERE l."hiddenAt" IS NULL
+          AND replace(unaccent(lower(l."title" || ' ' || l."description")), 'đ', 'd') LIKE ${pattern}`);
+      and.push({ id: { in: hits.map((h) => h.id) } });
+    }
     if (q.cursor) {
       const c = decodeCursor(q.cursor);
       and.push({ OR: [{ createdAt: { lt: c.createdAt } }, { createdAt: c.createdAt, id: { lt: c.id } }] });
