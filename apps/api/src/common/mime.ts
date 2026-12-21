@@ -9,8 +9,11 @@ const OLE_BY_EXT: Record<string, string> = {
   ppt: 'application/vnd.ms-powerpoint',
 };
 
-/** Ảnh duy nhất được phát inline; mọi loại khác luôn là tệp tải về. */
-export const INLINE_MIMES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+/** Âm thanh (tin nhắn thoại) nhận theo nội dung tệp. */
+export const AUDIO_MIMES = new Set(['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg']);
+
+/** Ảnh và âm thanh được phát inline (thẻ <img>/<audio>); mọi loại khác luôn là tệp tải về. */
+export const INLINE_MIMES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', ...AUDIO_MIMES]);
 
 const startsWith = (buf: Buffer, hex: string, at = 0) => buf.subarray(at, at + hex.length / 2).toString('hex') === hex;
 
@@ -24,6 +27,11 @@ export function sniffMime(buf: Buffer, name: string): string {
   if (buf.subarray(0, 5).toString('latin1') === '%PDF-') return 'application/pdf';
   if (startsWith(buf, '504b0304')) return OFFICE_BY_EXT[ext] ?? 'application/zip';
   if (startsWith(buf, 'd0cf11e0a1b11ae1')) return OLE_BY_EXT[ext] ?? 'application/octet-stream';
+  // Ghi âm từ trình duyệt: Chrome/Firefox cho WebM hoặc Ogg, Safari cho MP4 (đặt đuôi .m4a).
+  if (startsWith(buf, '1a45dfa3') && (ext === 'webm' || ext === 'weba')) return 'audio/webm';
+  if (buf.subarray(0, 4).toString('latin1') === 'OggS') return 'audio/ogg';
+  if (buf.subarray(4, 8).toString('latin1') === 'ftyp' && ext === 'm4a') return 'audio/mp4';
+  if (buf.subarray(0, 3).toString('latin1') === 'ID3' || (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0 && ext === 'mp3')) return 'audio/mpeg';
   return 'application/octet-stream';
 }
 

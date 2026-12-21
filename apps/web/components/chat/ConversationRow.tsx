@@ -8,7 +8,7 @@ import { formatShort } from '@/lib/time';
 function previewOf(c: ConversationDto): string {
   const m = c.lastMessage;
   if (!m) return 'Chưa có tin nhắn';
-  const text = m.body || (m.pollId ? '[Bình chọn]' : m.attachments.length ? '[Tệp đính kèm]' : '');
+  const text = m.body || (m.pollId ? '[Bình chọn]' : m.attachments.some((a) => a.mime.startsWith('audio/')) ? '[Tin nhắn thoại]' : m.attachments.length ? '[Tệp đính kèm]' : '');
   return c.type === 'DIRECT' ? text : `${m.sender.name}: ${text}`;
 }
 

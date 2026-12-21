@@ -34,6 +34,7 @@ interface BubbleProps {
 }
 
 const isImage = (mime: string) => mime.startsWith('image/');
+const isAudio = (mime: string) => mime.startsWith('audio/');
 
 /** Bo góc kiểu bong bóng: góc phía người gửi nhỏ lại ở giữa cụm. */
 function radius(mine: boolean, g: GroupPos): string {
@@ -106,7 +107,9 @@ export function MessageBubble({ message, mine, showSender, replyTo, onReply, can
           )}
           {time}
           {message.attachments.map((a) =>
-            isImage(a.mime) ? (
+            isAudio(a.mime) ? (
+              <audio key={a.id} controls preload="metadata" src={attachmentUrl(a.id)} aria-label="Tin nhắn thoại" className="mt-1 block h-10 w-60 max-w-full" />
+            ) : isImage(a.mime) ? (
               <a key={a.id} href={attachmentUrl(a.id)} target="_blank" rel="noreferrer" className="mt-1 block">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={attachmentUrl(a.id)} alt={a.name} className="max-h-60 rounded-lg" />

@@ -8,6 +8,7 @@ import { apiFetch, errorMessage } from '@/lib/api';
 import { takeDraft, useMe } from '@/lib/chat';
 import { enqueue } from '@/lib/outbox';
 import { PollDialog } from './PollDialog';
+import { VoiceRecorder } from './VoiceRecorder';
 
 export function Composer({
   conversationId,
@@ -46,6 +47,7 @@ export function Composer({
   const [files, setFiles] = useState<AttachmentDto[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const { data: me } = useMe();
@@ -59,6 +61,24 @@ export function Composer({
     setFiles([]);
     setError(null);
     onClearReply();
+  }
+
+  /** Gửi bản ghi âm ngay khi ghi xong: tải lên rồi xếp vào hàng đợi gửi như tin có tệp. */
+  async function sendVoice(file: File) {
+    if (!me) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const att = await apiFetch<AttachmentDto>('/uploads', { method: 'POST', body: form });
+      enqueue({ userId: me.id, conversationId, body: '', replyToId: replyTo?.id ?? null, attachmentIds: [att.id] });
+      onClearReply();
+    } catch (err) {
+      setError(errorMessage(err, 'Không gửi được tin nhắn thoại.'));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function pick(e: React.ChangeEvent<HTMLInputElement>) {
@@ -106,28 +126,37 @@ export function Composer({
           "Đăng bình chọn" không chạy. Gửi bằng nút Gửi, hoặc Enter ở màn rộng. */}
       <div className="flex items-end gap-1">
         <input ref={fileRef} type="file" hidden onChange={pick} data-testid="file-input" />
-        <button type="button" aria-label="Đính kèm tệp" onClick={() => fileRef.current?.click()} disabled={busy} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-brand hover:bg-hover">
-          <Paperclip size={22} aria-hidden />
-        </button>
-        {!compact && <PollDialog conversationId={conversationId} />}
-        <textarea
-          ref={inputRef}
-          aria-label="Nhập tin nhắn"
-          placeholder="Aa"
-          rows={1}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && window.matchMedia('(min-width: 1024px)').matches) {
-              e.preventDefault();
-              submit();
-            }
-          }}
-          className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] bg-hover px-4 py-2.5 text-base text-ink placeholder:text-muted focus:outline-none focus-visible:outline-2 focus-visible:outline-info"
-        />
-        <button type="button" aria-label="Gửi" disabled={!canSend} onClick={submit} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-brand disabled:opacity-40">
-          <Send size={22} aria-hidden />
-        </button>
+        {!recording && (
+          <>
+            <button type="button" aria-label="Đính kèm tệp" onClick={() => fileRef.current?.click()} disabled={busy} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-brand hover:bg-hover">
+              <Paperclip size={22} aria-hidden />
+            </button>
+            {!compact && <PollDialog conversationId={conversationId} />}
+            <textarea
+              ref={inputRef}
+              aria-label="Nhập tin nhắn"
+              placeholder="Aa"
+              rows={1}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && window.matchMedia('(min-width: 1024px)').matches) {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
+              className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] bg-hover px-4 py-2.5 text-base text-ink placeholder:text-muted focus:outline-none focus-visible:outline-2 focus-visible:outline-info"
+            />
+          </>
+        )}
+        {/* Chưa gõ gì: nút micro thay nút Gửi, như Messenger/Zalo. */}
+        {recording || (!text.trim() && files.length === 0) ? (
+          <VoiceRecorder disabled={busy || !me} onRecorded={(f) => void sendVoice(f)} onRecordingChange={setRecording} onError={setError} />
+        ) : (
+          <button type="button" aria-label="Gửi" disabled={!canSend} onClick={submit} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-brand disabled:opacity-40">
+            <Send size={22} aria-hidden />
+          </button>
+        )}
       </div>
     </div>
   );
