@@ -14,6 +14,7 @@ import { ComposerBox } from './ComposerBox';
 import { PostCard } from './PostCard';
 import { PostComposer } from './PostComposer';
 import { TopicChips } from './TopicChips';
+import { WelcomeCard } from './WelcomeCard';
 
 /** Danh sách bài có cuộn vô hạn; dùng cho bảng tin (/feed) và trang cá nhân (/users/:id/posts). */
 export function PostList({ queryKey, path, emptyText }: { queryKey: unknown[]; path: string; emptyText: string }) {
@@ -124,6 +125,7 @@ export function FeedView() {
       <Suspense>
         <FocusedPost />
       </Suspense>
+      <WelcomeCard />
       <ComposerBox onOpen={(withImage) => setComposing(withImage ? 'image' : 'text')} />
       <TopicChips value={topic} onChange={setTopic} />
       <PostList key={topic ?? 'all'} queryKey={['feed', topic]} path={`/feed${topic ? `?topic=${topic}` : ''}`} emptyText="Chưa có bài viết nào." />
