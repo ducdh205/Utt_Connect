@@ -55,7 +55,7 @@ export function SafetyMenu({ targetType, targetId, noun, block, onBlocked, repor
     if (!block || !window.confirm(`Chặn ${block.name}? Hai bên sẽ không nhắn riêng hay xem hồ sơ của nhau.`)) return;
     try {
       await apiFetch('/blocks', { method: 'POST', body: JSON.stringify({ userId: block.userId }) });
-      setNotice(`Đã chặn ${block.name}. Bỏ chặn tại mục Cá nhân.`);
+      setNotice(`Đã chặn ${block.name}. Bỏ chặn tại mục Cài đặt.`);
       onBlocked?.();
     } catch (e) {
       setNotice(e instanceof ApiError ? e.message : 'Không chặn được người này.');
@@ -70,12 +70,12 @@ export function SafetyMenu({ targetType, targetId, noun, block, onBlocked, repor
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-11 w-11 items-center justify-center text-muted"
+        className="flex h-11 w-11 items-center justify-center rounded-full text-muted hover:bg-hover"
       >
         <MoreHorizontal size={20} aria-hidden />
       </button>
       {open && (
-        <ul role="menu" className="absolute top-full right-0 z-30 w-48 rounded-lg border border-line bg-surface py-1 shadow-lg">
+        <ul role="menu" className="absolute top-full right-0 z-30 w-56 rounded-lg bg-surface p-1 shadow-[0_4px_16px_rgb(0_0_0/0.2)]">
           {report && (
             <li role="none">
               <button
@@ -85,7 +85,7 @@ export function SafetyMenu({ targetType, targetId, noun, block, onBlocked, repor
                   setOpen(false);
                   setReporting(true);
                 }}
-                className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-ink"
+                className="flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left text-ink hover:bg-hover"
               >
                 <Flag size={18} aria-hidden /> Báo cáo
               </button>
@@ -100,7 +100,7 @@ export function SafetyMenu({ targetType, targetId, noun, block, onBlocked, repor
                   setOpen(false);
                   setRemoving(true);
                 }}
-                className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-ink"
+                className="flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left text-ink hover:bg-hover"
               >
                 <Trash2 size={18} aria-hidden /> Xóa
               </button>
@@ -108,7 +108,7 @@ export function SafetyMenu({ targetType, targetId, noun, block, onBlocked, repor
           )}
           {block && (
             <li role="none">
-              <button type="button" role="menuitem" onClick={() => void doBlock()} className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-ink">
+              <button type="button" role="menuitem" onClick={() => void doBlock()} className="flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left text-ink hover:bg-hover">
                 <Ban size={18} aria-hidden /> Chặn {block.name}
               </button>
             </li>
@@ -133,7 +133,7 @@ export function SafetyMenu({ targetType, targetId, noun, block, onBlocked, repor
         />
       )}
       {notice && (
-        <p role="status" data-testid="safety-notice" className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-lg border border-line bg-surface p-3 text-ink shadow-lg">
+        <p role="status" data-testid="safety-notice" className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3 text-ink shadow-lg">
           {notice}
         </p>
       )}

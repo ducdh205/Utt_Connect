@@ -79,7 +79,7 @@ export function ExperiencePanel({ courseId }: { courseId: string }) {
       {error && <ErrorNote>{error}</ErrorNote>}
       {status && !status.completed && <p className="text-muted">Chỉ sinh viên đã học xong môn này mới viết được kinh nghiệm. Bạn vẫn đọc được bài của các bạn khác.</p>}
       {status?.completed && (
-        <form onSubmit={(e) => void submit(e)} data-testid="review-form" className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-3">
+        <form onSubmit={(e) => void submit(e)} data-testid="review-form" className="flex flex-col gap-3 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3">
           <p className="font-semibold text-brand">{status.mine ? 'Sửa kinh nghiệm của bạn' : 'Chia sẻ kinh nghiệm của bạn'}</p>
           <fieldset className="flex flex-col gap-1">
             <legend className="font-semibold">Độ khó (1 rất dễ, 5 rất khó)</legend>
@@ -113,7 +113,7 @@ export function ExperiencePanel({ courseId }: { courseId: string }) {
       {items && items.length === 0 && <p className="text-muted">Chưa có kinh nghiệm nào.</p>}
       <ul className="flex flex-col gap-3">
         {items?.map((r) => (
-          <li key={r.id} data-testid="review-item" className="flex flex-col gap-1 rounded-lg border border-line bg-surface p-3">
+          <li key={r.id} data-testid="review-item" className="flex flex-col gap-1 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3">
             <div className="flex items-start justify-between gap-1">
               <p className="font-semibold text-brand">
                 Độ khó {r.difficulty}/5 ({LEVEL_LABEL[r.difficulty]})

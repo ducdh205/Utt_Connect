@@ -1,15 +1,19 @@
+import { MessageCircle } from 'lucide-react';
 import { ConversationList } from './ConversationList';
 
-/** Từ 1024px chia hai cột (danh sách | khung tin); dưới đó chỉ hiện một cột. */
+/** Từ 1024px chia cột (danh sách | khung tin [| thông tin]) cao hết màn hình; dưới đó chỉ hiện một cột. */
 export function ChatLayout({ activeId, children }: { activeId?: string; children?: React.ReactNode }) {
   return (
-    <div className="relative lg:left-1/2 lg:grid lg:w-[min(960px,calc(100vw-20rem))] lg:-translate-x-1/2 lg:grid-cols-[320px_1fr] lg:gap-4">
-      <div className={`${activeId ? 'hidden lg:block' : ''} lg:max-h-[calc(100dvh-4rem)] lg:overflow-y-auto`}>
+    <div className="lg:grid lg:h-[calc(100dvh-3.5rem)] lg:grid-cols-[320px_1fr] xl:grid-cols-[360px_1fr]">
+      <div className={`${activeId ? 'hidden lg:flex' : 'flex'} min-h-0 flex-col bg-surface pb-24 lg:border-r lg:border-line lg:pb-0`}>
         <ConversationList activeId={activeId} />
       </div>
-      <div className={activeId ? '' : 'hidden lg:block'}>
+      <div className={`${activeId ? '' : 'hidden lg:flex'} min-h-0 lg:flex lg:flex-col`}>
         {children ?? (
-          <p className="hidden rounded-lg border border-line bg-surface p-6 text-muted lg:block">Chọn một hội thoại để bắt đầu nhắn tin.</p>
+          <div className="hidden h-full flex-col items-center justify-center gap-3 text-muted lg:flex">
+            <MessageCircle size={56} aria-hidden className="text-brand" />
+            <p>Chọn một hội thoại để bắt đầu nhắn tin.</p>
+          </div>
         )}
       </div>
     </div>

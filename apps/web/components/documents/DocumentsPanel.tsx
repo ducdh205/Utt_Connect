@@ -166,7 +166,7 @@ export function DocumentsPanel({
       {!docs && !error && <p className="text-muted">Đang tải...</p>}
       <ul className="flex flex-col gap-3">
         {docs?.map((d) => (
-          <li key={d.id} data-testid="document-item" className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-3">
+          <li key={d.id} data-testid="document-item" className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3">
             <div className="flex items-start gap-3">
               <FileText size={24} aria-hidden className="mt-1 shrink-0 text-brand" />
               <div className="min-w-0 flex-1">

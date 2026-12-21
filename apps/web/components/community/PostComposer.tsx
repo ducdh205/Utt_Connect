@@ -63,12 +63,12 @@ export function PostComposer({ open, target, courses, onClose, onCreated }: { op
       onCancel={(e) => {
         if (busy) e.preventDefault();
       }}
-      className="m-0 mt-auto max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-ink/50 lg:m-auto lg:max-w-md lg:rounded-2xl"
+      className="m-0 w-full max-w-none overflow-y-auto bg-surface p-0 text-ink backdrop:bg-surface/70 max-lg:h-dvh max-lg:max-h-none lg:m-auto lg:max-h-[90dvh] lg:max-w-[500px] lg:rounded-lg lg:shadow-[0_12px_28px_rgb(0_0_0/0.2)]"
     >
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 p-4">
         <div className="flex items-center justify-between">
-          <p className="text-lg font-bold text-brand">{heading}</p>
-          <button type="button" aria-label="Đóng" onClick={() => ref.current?.close()} className="-mr-2 flex h-11 w-11 items-center justify-center">
+          <p className="text-xl font-bold text-ink">{heading}</p>
+          <button type="button" aria-label="Đóng" onClick={() => ref.current?.close()} className="flex h-10 w-10 items-center justify-center rounded-full bg-hover text-muted">
             <X size={22} aria-hidden />
           </button>
         </div>

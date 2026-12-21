@@ -11,7 +11,7 @@ export interface MessageDto {
   id: string;
   conversationId: string;
   clientId: string;
-  sender: { id: string; name: string };
+  sender: { id: string; name: string; avatarUrl?: string | null };
   body: string;
   replyToId: string | null;
   attachments: AttachmentDto[];
@@ -28,7 +28,7 @@ export interface ConversationDto {
   /** DIRECT: tên người kia; còn lại: tiêu đề hội thoại. */
   title: string;
   /** Chỉ DIRECT. */
-  peer: { id: string; name: string } | null;
+  peer: { id: string; name: string; avatarUrl?: string | null } | null;
   lastMessage: MessageDto | null;
   unreadCount: number;
   /** Người dùng này không gửi được ở đây: lớp ARCHIVED, hoặc kênh ANNOUNCEMENT mà họ không phải giảng viên. */
@@ -46,6 +46,7 @@ export interface PersonDto {
   role: Role;
   studentCode: string | null;
   department: string | null;
+  avatarUrl?: string | null;
 }
 
 /** Sự kiện nội bộ (EventEmitter2), không phải sự kiện socket. */

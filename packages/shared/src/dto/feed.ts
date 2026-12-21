@@ -5,6 +5,7 @@ export interface PostAuthorDto {
   id: string;
   name: string;
   role: Role;
+  avatarUrl: string | null;
 }
 
 export interface PostDto {

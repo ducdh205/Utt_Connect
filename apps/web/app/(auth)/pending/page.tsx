@@ -10,7 +10,7 @@ export default function PendingPage() {
     router.replace('/login');
   }
   return (
-    <section className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4">
+    <section className="flex flex-col gap-4 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4">
       <h2 className="text-xl font-bold text-brand">Tài khoản đang chờ duyệt</h2>
       <p>
         Bạn đã đăng nhập thành công nhưng chưa có tên trong danh sách của nhà trường. Quản trị viên sẽ duyệt tài khoản

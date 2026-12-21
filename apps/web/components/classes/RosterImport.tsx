@@ -75,7 +75,7 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
   };
 
   return (
-    <section className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4" aria-labelledby="roster-title">
+    <section className="flex flex-col gap-3 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4" aria-labelledby="roster-title">
       <h2 id="roster-title" className="text-lg font-bold text-brand">
         Nhập danh sách
       </h2>

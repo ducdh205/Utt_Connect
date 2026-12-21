@@ -21,7 +21,7 @@ import { paginate } from '../common/pagination';
 import { PrismaService } from '../common/prisma.service';
 import { SafetyService } from '../moderation/safety.service';
 import type { Attachment, Conversation, Message } from '../generated/prisma/client';
-import { UsersService } from '../users/users.service';
+import { UsersService, avatarUrlOf } from '../users/users.service';
 
 const MESSAGE_INVALID = 'Tin nhắn không hợp lệ.';
 export const DEFAULT_LIMIT = 30;
@@ -169,7 +169,7 @@ export class ChatService {
   // ---------- DTO ----------
 
   async toMessageDtos(rows: MessageRow[]): Promise<MessageDto[]> {
-    const senders = new Map((await this.users.findByIds([...new Set(rows.map((r) => r.senderId))])).map((u) => [u.id, u.name]));
+    const senders = new Map((await this.users.findByIds([...new Set(rows.map((r) => r.senderId))])).map((u) => [u.id, u]));
     const pollOf = new Map(
       (await this.prisma.poll.findMany({ where: { messageId: { in: rows.map((r) => r.id) } }, select: { id: true, messageId: true } })).map((p) => [p.messageId, p.id]),
     );
@@ -177,7 +177,7 @@ export class ChatService {
       id: m.id,
       conversationId: m.conversationId,
       clientId: m.clientId,
-      sender: { id: m.senderId, name: senders.get(m.senderId) ?? '' },
+      sender: { id: m.senderId, name: senders.get(m.senderId)?.name ?? '', avatarUrl: avatarUrlOf(senders.get(m.senderId) ?? { avatarId: null }) },
       body: m.body,
       replyToId: m.replyToId,
       attachments: [...m.attachments]
@@ -225,7 +225,7 @@ export class ChatService {
         });
         if (attachmentIds.length > 0) {
           const claimed = await tx.attachment.updateMany({
-            where: { id: { in: attachmentIds }, uploaderId: senderId, messageId: null, postId: null, listingId: null },
+            where: { id: { in: attachmentIds }, uploaderId: senderId, messageId: null, postId: null, listingId: null, profileUserId: null },
             data: { messageId: created.id },
           });
           if (claimed.count !== attachmentIds.length) {
@@ -559,7 +559,7 @@ export class ChatService {
           type: c.type,
           sectionId: c.sectionId,
           title: c.type === 'DIRECT' ? (peerUser?.name ?? '') : (c.title ?? ''),
-          peer: c.type === 'DIRECT' && peerUser ? { id: peerUser.id, name: peerUser.name } : null,
+          peer: c.type === 'DIRECT' && peerUser ? { id: peerUser.id, name: peerUser.name, avatarUrl: avatarUrlOf(peerUser) } : null,
           lastMessage: last ? (await this.toMessageDtos([last]))[0] : null,
           unreadCount,
           readOnly: !!section && (section.status === 'ARCHIVED' || (c.type === 'ANNOUNCEMENT' && section.lecturerId !== userId)),

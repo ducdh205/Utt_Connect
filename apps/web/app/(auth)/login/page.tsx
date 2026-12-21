@@ -57,7 +57,7 @@ export default function LoginPage() {
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4">
+    <section className="flex flex-col gap-4 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4">
       <h2 className="text-xl font-bold text-brand">Đăng nhập</h2>
       {error && (
         <p role="alert" className="rounded-lg border border-line bg-canvas p-3 text-ink">

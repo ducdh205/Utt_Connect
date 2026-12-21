@@ -41,7 +41,7 @@ function CourseView() {
       </Link>
       {error && <ErrorNote>{error}</ErrorNote>}
       {course && (
-        <header className="rounded-lg border border-line bg-surface p-4">
+        <header className="rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4">
           <p className="text-sm text-muted" data-testid="course-code">
             {course.code}
           </p>

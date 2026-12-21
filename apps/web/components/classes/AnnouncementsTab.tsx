@@ -105,7 +105,7 @@ export function AnnouncementsTab({
     <div className="flex flex-col gap-4">
       <h2 className="text-lg font-bold text-brand">Thông báo của lớp</h2>
       {isLecturer && !archived && (
-        <form onSubmit={post} className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-3">
+        <form onSubmit={post} className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3">
           <label className="flex flex-col gap-1">
             <span>Đăng thông báo cho cả lớp</span>
             <textarea
@@ -131,7 +131,7 @@ export function AnnouncementsTab({
       {data && messages.length === 0 && <p className="text-muted">Chưa có thông báo nào.</p>}
       <ul className="flex flex-col gap-3">
         {messages.map((m) => (
-          <li key={m.id} data-testid="announcement" className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-3">
+          <li key={m.id} data-testid="announcement" className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3">
             <p className="text-sm text-muted">
               {m.sender.name} · {formatShort(m.createdAt)}
             </p>

@@ -9,8 +9,8 @@ test('bài chứa <script> hiện thành chữ, không chạy mã', async ({ pag
   });
   await loginDemo(page, 'sv1@demo.test');
   await page.goto('/');
-  await page.getByRole('button', { name: 'Đăng bài' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Soạn bài viết' });
+  await page.getByRole('button', { name: /bạn đang nghĩ gì/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Tạo bài viết' });
   await sheet.getByLabel('Chủ đề').selectOption({ label: 'Hỏi đáp' });
   const text = `<script>alert(1)</script> ${Date.now()}`;
   await sheet.getByLabel('Nội dung').fill(text);
@@ -49,13 +49,11 @@ test('cuộn vô hạn tải trang 2; thích và bình luận', async ({ page })
   await first.getByRole('button', { name: 'Bỏ thích' }).click();
   await expect(likes).toHaveText(String(n));
 
-  // Bình luận
-  await first.getByRole('button', { name: 'Bình luận' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Bình luận' });
-  await sheet.getByLabel('Viết bình luận').fill('Bình luận thử\ndòng hai');
-  await sheet.getByRole('button', { name: 'Gửi bình luận' }).click();
-  await expect(sheet.getByTestId('comment').last()).toContainText('Bình luận thử');
-  await sheet.getByRole('button', { name: 'Đóng' }).click();
+  // Bình luận ngay dưới bài
+  await first.getByRole('button', { name: 'Bình luận', exact: true }).click();
+  await first.getByLabel('Viết bình luận').fill('Bình luận thử\ndòng hai');
+  await first.getByRole('button', { name: 'Gửi bình luận' }).click();
+  await expect(first.getByTestId('comment').last()).toContainText('Bình luận thử');
   await expect(first.getByTestId('comment-count')).not.toHaveText('0');
 });
 

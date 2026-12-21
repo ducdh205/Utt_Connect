@@ -108,8 +108,18 @@ export function markReadOnServer(conversationId: string, messageId: string) {
 }
 
 /** Tài khoản hiện tại (dùng chung một cache cho mọi nơi cần biết "tôi là ai"). */
+export interface Me {
+  id: string;
+  name: string;
+  email: string;
+  role: 'STUDENT' | 'LECTURER' | 'MODERATOR' | 'ADMIN';
+  status: 'PENDING' | 'ACTIVE';
+  bio: string | null;
+  avatarUrl: string | null;
+}
+
 export function useMe() {
-  return useQuery({ queryKey: meKey, queryFn: () => apiFetch<{ id: string; role: string; status: 'PENDING' | 'ACTIVE' }>('/me'), staleTime: Infinity });
+  return useQuery({ queryKey: meKey, queryFn: () => apiFetch<Me>('/me'), staleTime: Infinity });
 }
 
 /** Sau khi nối lại: lấy tin bị lỡ cho mọi hội thoại đã có trong cache, không chỉ hội thoại đang mở. */

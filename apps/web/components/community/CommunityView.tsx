@@ -163,7 +163,7 @@ function TabList({ tab }: { tab: Tab }) {
       {q.isSuccess && items.length === 0 && <p className="text-muted">Chưa có bài nào trong mục {tab.label}.</p>}
       <ul data-testid="community-items" className="flex flex-col gap-2">
         {items.map((it) => (
-          <li key={it.id} data-testid="community-item" className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-3">
+          <li key={it.id} data-testid="community-item" className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3">
             <div className="flex items-start justify-between gap-2">
               <div className="flex min-w-0 flex-col gap-0.5">
                 {'title' in it && <p className="font-bold break-words text-ink">{it.title}</p>}
