@@ -6,14 +6,15 @@
     "node": ">=24"
   },
   "workspaces": [
-    "apps/*",
-    "packages/*",
+    "backend",
+    "frontend",
+    "shared",
     "e2e"
   ],
   "scripts": {
-    "build:shared": "npm run build -w packages/shared",
-    "dev": "npm run build:shared && concurrently -n api,web -c blue,magenta \"npm run dev -w apps/api\" \"npm run dev -w apps/web\"",
-    "test": "npm test -w packages/shared && npm test -w apps/api",
+    "build:shared": "npm run build -w shared",
+    "dev": "npm run build:shared && concurrently -n api,web -c blue,magenta \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "test": "npm test -w shared && npm test -w backend",
     "e2e": "playwright test -c e2e",
     "shots": "playwright test -c e2e shots.spec.ts",
     "demo": "tsx scripts/demo.ts",

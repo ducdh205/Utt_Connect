@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist-seed",
+    "tsBuildInfoFile": "dist-seed/.tsbuildinfo",
+    "sourceMap": false,
+    "types": ["node"],
+    "paths": {}
+  },
+  "include": ["src", "seeds/seed.ts", "seeds/seed-data.ts", "seeds/seed-demo-content.ts", "seeds/seed-demo-content-data.ts", "seeds/seed-content-cli.ts"],
+  "exclude": ["test", "dist", "dist-seed"]
+}

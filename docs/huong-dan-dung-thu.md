@@ -77,7 +77,7 @@ Giảng viên (`gv2`...): đăng thông báo cho lớp, chia nhóm bài tập, �
 ## Dành cho người vận hành
 
 - Trước hết đặt mã truy cập của riêng bạn trong `.env`: `DEMO_PASSCODE` và `DEMO_STAFF_PASSCODE` (đổi giá trị này, mỗi mã ít nhất 8 ký tự). Còn giá trị mẫu thì `npm run tunnel` dừng lại, và API khóa đăng nhập demo khi chạy qua link https.
-- Chuẩn bị: `npm run demo` (dựng dữ liệu, build và chạy bản production), rồi `npm run tunnel`, đặt `APP_ORIGIN` trong `.env` bằng link tunnel và khởi động lại (Ctrl+C rồi `npm run demo:serve`; xem `README.md`). Mở link trên điện thoại của chính bạn để thử đăng nhập trước khi phát. Giữ cửa sổ terminal WSL mở trong lúc người dùng thử.
+- Chuẩn bị: `npm run demo` (dựng dữ liệu, build và chạy bản production), rồi `npm run tunnel`, đặt `APP_ORIGIN` trong `.env` bằng link tunnel và khởi động lại (Ctrl+C rồi `npm run demo:serve`; xem `docs/van-hanh.md`). Mở link trên điện thoại của chính bạn để thử đăng nhập trước khi phát. Giữ cửa sổ terminal WSL mở trong lúc người dùng thử.
 - Có sửa mã web hoặc API trong lúc thử: Ctrl+C rồi `npm run demo:serve` (build lại, giữ dữ liệu).
 - Phát cho người dùng thử: link, mã sinh viên/giảng viên bạn đã đặt (`DEMO_PASSCODE`), danh sách `sv3`...`sv30` và `gv2`...`gv5`. Giữ riêng `DEMO_STAFF_PASSCODE`.
 - Đặt lại giữa các nhóm thử: `npm run demo:reset` (lịch nhắc hạn và lưu trữ lớp vẫn chạy, đồng hồ tua về giờ thật).

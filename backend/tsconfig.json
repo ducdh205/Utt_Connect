@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "strict": true,
+    "strictPropertyInitialization": false,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "esModuleInterop": true,
+    "allowJs": true,
+    "skipLibCheck": true,
+    "sourceMap": true,
+    "declaration": false,
+    "incremental": true,
+    "outDir": "dist",
+    "baseUrl": ".",
+    "paths": { "@utt/shared": ["../shared/src/index.ts"] },
+    "types": ["node", "jest"]
+  },
+  "include": ["src", "test", "seeds", "prisma.config.ts"]
+}

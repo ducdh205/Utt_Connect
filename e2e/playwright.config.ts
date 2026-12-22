@@ -22,14 +22,14 @@ export default defineConfig({
   // Dùng lại server đang chạy nếu có; không thì tự bật. Mọi truy cập đi qua proxy Caddy (docker compose up).
   webServer: [
     {
-      command: 'npm run dev -w apps/api',
+      command: 'npm run dev -w backend',
       cwd: '..',
       url: `http://localhost:${API_PORT}/api/health`,
       reuseExistingServer: true,
       timeout: 300_000,
     },
     {
-      command: 'npm run dev -w apps/web',
+      command: 'npm run dev -w frontend',
       cwd: '..',
       url: `http://localhost:${WEB_PORT}`,
       reuseExistingServer: true,

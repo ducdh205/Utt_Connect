@@ -53,7 +53,7 @@ function banner(env: Record<string, string>) {
  Tài khoản demo (đăng nhập bằng email và mã truy cập đặt trong .env):
    sv1..sv120@demo.test, gv1..gv5@demo.test   mã DEMO_PASSCODE
    admin@demo.test, mod@demo.test             mã DEMO_STAFF_PASSCODE
- Mở tunnel công khai: npm run tunnel (đổi mã truy cập trong .env và đặt APP_ORIGIN trước, xem README)
+ Mở tunnel công khai: npm run tunnel (đổi mã truy cập trong .env và đặt APP_ORIGIN trước, xem docs/van-hanh.md)
  Đặt lại dữ liệu:     npm run demo:reset
  Sửa mã xong:         Ctrl+C rồi npm run demo:serve (build lại, giữ dữ liệu)
  Giữ cửa sổ WSL này mở. Nhấn Ctrl+C để dừng.
@@ -62,26 +62,26 @@ function banner(env: Record<string, string>) {
 
 function seedAll() {
   step('Đặt lại dữ liệu');
-  run('npm run reset-data -w apps/api');
+  run('npm run reset-data -w backend');
   step('Seed người dùng, môn, lớp');
-  run('npm run seed -w apps/api');
+  run('npm run seed -w backend');
   step('Seed nội dung (bài viết, tin nhắn, tài liệu, tin bán, trang CLB)');
-  run('npm run seed:content -w apps/api');
+  run('npm run seed:content -w backend');
 }
 
-/** Build API (nest build → apps/api/dist) và web (next build → apps/web/.next), rồi chạy bản build sau Caddy. */
+/** Build API (nest build → backend/dist) và web (next build → frontend/.next), rồi chạy bản build sau Caddy. */
 async function buildAndServe(env: Record<string, string>, t0: number) {
   const childEnv = { ...process.env, ...env };
   step('Build API và web (bản production)');
   run('npm run build:shared', childEnv);
-  run('npm run build -w apps/api', childEnv);
+  run('npm run build -w backend', childEnv);
   // API giữ NODE_ENV của .env (development, cần cho DEMO_MODE); web build/start luôn ở production.
-  run('npm run build -w apps/web', { ...childEnv, NODE_ENV: 'production' });
+  run('npm run build -w frontend', { ...childEnv, NODE_ENV: 'production' });
   console.log(`\nBuild xong sau ${Math.round((Date.now() - t0) / 1000)} giây. Đang chạy API và web...`);
 
   const serve = spawn(
     'npx',
-    ['concurrently', '-n', 'api,web', '-c', 'blue,magenta', '"npm run start -w apps/api"', '"NODE_ENV=production npm run start -w apps/web"'],
+    ['concurrently', '-n', 'api,web', '-c', 'blue,magenta', '"npm run start -w backend"', '"NODE_ENV=production npm run start -w frontend"'],
     { cwd: ROOT, stdio: 'inherit', shell: true, env: childEnv },
   );
   const stop = () => serve.kill('SIGINT');
@@ -106,7 +106,7 @@ async function main() {
   }
   if (mode === 'serve') {
     run('docker compose up -d --wait');
-    run('npm run prisma:generate -w apps/api');
+    run('npm run prisma:generate -w backend');
     await buildAndServe(env, t0);
     return;
   }
@@ -115,9 +115,9 @@ async function main() {
   run('docker compose up -d --wait');
   step('Chuẩn bị mã');
   run('npm run build:shared');
-  run('npm run prisma:generate -w apps/api');
+  run('npm run prisma:generate -w backend');
   step('Migrate reset');
-  run('npx prisma migrate reset --force --skip-seed --config apps/api/prisma.config.ts');
+  run('npm exec -w backend -- prisma migrate reset --force --skip-seed');
   seedAll();
   await buildAndServe(env, t0);
 }
