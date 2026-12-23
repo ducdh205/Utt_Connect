@@ -15,7 +15,7 @@ mkdir -p "$L"
 step() { local log=$L/$1.log; shift; "$@" > "$log" 2>&1 || { echo "Hỏng: $* (xem $log)"; tail -30 "$log"; exit 1; }; }
 
 copy() {
-  rsync -a --delete --exclude node_modules --exclude dist --exclude '.next*' --exclude generated --exclude screenshots \
+  rsync -a --delete --exclude node_modules --exclude dist --exclude dist-seed --exclude '.next*' --exclude generated --exclude screenshots \
     --exclude test-results --exclude '*.tsbuildinfo' --exclude .git --exclude .env --exclude .log --exclude .lock.md5 --exclude .superpowers \
     --exclude huongdansudung "$SRC/" "$F/"
   local h; h=$(md5sum < "$F/package-lock.json")
