@@ -97,7 +97,9 @@ export function NotificationList({ onOpen, limit }: { onOpen?: () => void; limit
                 <TypeIcon type={n.type} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className={`block ${n.readAt ? 'text-ink' : 'font-bold text-brand'}`}>{n.payload.title}</span>
+                <span className={`block break-words ${n.readAt ? 'text-ink' : 'font-bold text-brand'}`}>
+                  {n.payload.title}
+                </span>
                 <span className="block break-words text-ink">{n.payload.body}</span>
                 <span className={`block text-sm ${n.readAt ? 'text-muted' : 'font-semibold text-brand'}`}>
                   {formatRelative(n.createdAt)}

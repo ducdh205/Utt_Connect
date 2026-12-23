@@ -630,6 +630,9 @@ for (const width of [375, 1280]) {
       await expect(post(leader, body).getByRole('link', { name })).toBeVisible();
       await expect(post(leader, body).getByRole('link', { name: long }).last()).toBeVisible();
       await noSideScroll(leader);
+      await member.goto('/notifications');
+      await expect(member.getByTestId('notification-item').filter({ hasText: name })).toBeVisible();
+      await noSideScroll(member);
 
       await leader.route('**/members?status=ACTIVE*', async (r) => {
         const res = await r.fetch();
