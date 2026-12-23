@@ -19,6 +19,8 @@ export interface GroupView {
   canViewContent: boolean;
 }
 
+type Db = Prisma.TransactionClient | PrismaService;
+
 const MANAGERS = ['LEADER', 'DEPUTY'] as const;
 
 /** Nơi duy nhất trả lời "ai xem được nhóm này, bài này". Mọi khối khác hỏi ở đây, không tự viết điều kiện. */
@@ -39,28 +41,28 @@ export class GroupAccessService {
     };
   }
 
-  /** Nhóm bị kiểm duyệt ẩn, hoặc nhóm Ẩn mà người xem không ở trong và không được mời: coi như không tồn tại. */
-  async findGroup(viewerId: string, groupId: string): Promise<GroupView | null> {
-    const row = await this.prisma.socialGroup.findFirst({
+  /** Nhóm bị kiểm duyệt ẩn, hoặc nhóm Ẩn mà người xem không dính dáng gì: coi như không tồn tại. */
+  async findGroup(viewerId: string, groupId: string, db: Db = this.prisma): Promise<GroupView | null> {
+    const row = await db.socialGroup.findFirst({
       where: { id: groupId, ...this.listable(viewerId) },
       include: groupInclude(viewerId),
     });
     return row && this.toView(row);
   }
 
-  /** Điều kiện: nhóm mà người này được biết là có. */
+  /** Điều kiện: nhóm mà người này được biết là có (REQUESTED: xin vào từ trước khi nhóm chuyển thành Ẩn). */
   listable(viewerId: string): Prisma.SocialGroupWhereInput {
     return {
       hiddenAt: null,
       OR: [
         { visibility: { not: 'SECRET' } },
-        { members: { some: { userId: viewerId, status: { in: ['ACTIVE', 'INVITED'] } } } },
+        { members: { some: { userId: viewerId, status: { in: ['ACTIVE', 'INVITED', 'REQUESTED'] } } } },
       ],
     };
   }
 
-  async requireGroup(viewerId: string, groupId: string): Promise<GroupView> {
-    const view = await this.findGroup(viewerId, groupId);
+  async requireGroup(viewerId: string, groupId: string, db: Db = this.prisma): Promise<GroupView> {
+    const view = await this.findGroup(viewerId, groupId, db);
     if (!view) throw notFound(GROUP_NOT_FOUND);
     return view;
   }
@@ -71,22 +73,31 @@ export class GroupAccessService {
     return view;
   }
 
-  async requireMember(userId: string, groupId: string): Promise<GroupView> {
-    const view = await this.requireGroup(userId, groupId);
+  assertMember(view: GroupView): GroupView {
     if (!view.isMember) throw forbidden('Bạn cần là thành viên của nhóm.');
     return view;
   }
 
-  async requireManager(userId: string, groupId: string): Promise<GroupView> {
-    const view = await this.requireGroup(userId, groupId);
+  assertManager(view: GroupView): GroupView {
     if (!view.isManager) throw forbidden('Chỉ trưởng nhóm hoặc phó nhóm mới làm được việc này.');
     return view;
   }
 
-  async requireLeader(userId: string, groupId: string): Promise<GroupView> {
-    const view = await this.requireGroup(userId, groupId);
+  assertLeader(view: GroupView): GroupView {
     if (!view.isLeader) throw forbidden('Chỉ trưởng nhóm mới làm được việc này.');
     return view;
+  }
+
+  async requireMember(userId: string, groupId: string): Promise<GroupView> {
+    return this.assertMember(await this.requireGroup(userId, groupId));
+  }
+
+  async requireManager(userId: string, groupId: string): Promise<GroupView> {
+    return this.assertManager(await this.requireGroup(userId, groupId));
+  }
+
+  async requireLeader(userId: string, groupId: string): Promise<GroupView> {
+    return this.assertLeader(await this.requireGroup(userId, groupId));
   }
 
   // ---------- bài viết ----------

@@ -105,7 +105,11 @@ export class SocialGroupsService {
       where: { OR: [{ coverGroupId: groupId }, { post: { groupId } }] },
       select: { storageKey: true },
     });
-    await this.prisma.socialGroup.delete({ where: { id: groupId } });
+    // Điều kiện trưởng nhóm nằm ngay trong lệnh xóa: vừa chuyển quyền xong thì không giải tán được nữa.
+    const gone = await this.prisma.socialGroup.deleteMany({
+      where: { id: groupId, members: { some: { userId, role: 'LEADER' } } },
+    });
+    if (gone.count === 0) throw conflict('Bạn không còn là trưởng nhóm này.');
     await this.safety.audit(userId, 'group.disband', 'SocialGroup', groupId, { name: group.name });
     // Nhóm đã mất; tệp còn sót trong kho thì không ai mở được nữa, chỉ tốn chỗ.
     const removed = await Promise.allSettled(files.map((x) => this.storage.remove(x.storageKey)));

@@ -1,16 +1,23 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { CurrentUser, PageQuery } from '../middlewares/decorators';
 import { type SessionUser } from '../services/auth/session.service';
+import { memberIdSchema } from '../models/group.model';
+import { GroupMembersService } from '../services/groups/group-members.service';
 import { SocialGroupsService } from '../services/groups/social-groups.service';
 import { type PageOptions } from '../utils/pagination';
-import { uuidParam } from '../utils/validation';
+import { parseInput, uuidParam } from '../utils/validation';
 
 const GROUP_ID = uuidParam('Không tìm thấy nhóm này.');
+const USER_ID = uuidParam('Không tìm thấy người dùng này.');
+const OK = { ok: true };
 
 /** Hội nhóm do người dùng tự lập. */
 @Controller('groups')
 export class SocialGroupsController {
-  constructor(private readonly groups: SocialGroupsService) {}
+  constructor(
+    private readonly groups: SocialGroupsService,
+    private readonly members: GroupMembersService,
+  ) {}
 
   @Post()
   create(@CurrentUser() user: SessionUser, @Body() body: unknown) {
@@ -46,6 +53,91 @@ export class SocialGroupsController {
     @Body() body: { name?: unknown } | undefined,
   ) {
     await this.groups.disband(user.id, id, body?.name);
-    return { ok: true };
+    return OK;
+  }
+
+  // ---------- thành viên ----------
+
+  @Post(':id/join')
+  @HttpCode(200)
+  join(@CurrentUser() user: SessionUser, @Param('id', GROUP_ID) id: string) {
+    return this.members.join(user.id, id);
+  }
+
+  /** Rời nhóm, hủy yêu cầu hoặc từ chối lời mời. */
+  @Delete(':id/join')
+  @HttpCode(200)
+  async leave(@CurrentUser() user: SessionUser, @Param('id', GROUP_ID) id: string) {
+    await this.members.leave(user.id, id);
+    return OK;
+  }
+
+  @Get(':id/members')
+  listMembers(
+    @CurrentUser() user: SessionUser,
+    @Param('id', GROUP_ID) id: string,
+    @PageQuery() page: PageOptions,
+    @Query('status') status?: string,
+  ) {
+    return this.members.list(user.id, id, { ...page, status });
+  }
+
+  @Post(':id/invites')
+  @HttpCode(200)
+  async invite(@CurrentUser() user: SessionUser, @Param('id', GROUP_ID) id: string, @Body() body: unknown) {
+    await this.members.invite(user.id, id, parseInput(memberIdSchema, body).userId);
+    return OK;
+  }
+
+  @Post(':id/transfer')
+  @HttpCode(200)
+  async transfer(@CurrentUser() user: SessionUser, @Param('id', GROUP_ID) id: string, @Body() body: unknown) {
+    await this.members.transfer(user.id, id, parseInput(memberIdSchema, body).userId);
+    return OK;
+  }
+
+  @Post(':id/members/:userId/approve')
+  @HttpCode(200)
+  async approveMember(
+    @CurrentUser() user: SessionUser,
+    @Param('id', GROUP_ID) id: string,
+    @Param('userId', USER_ID) userId: string,
+  ) {
+    await this.members.approve(user.id, id, userId);
+    return OK;
+  }
+
+  @Post(':id/members/:userId/ban')
+  @HttpCode(200)
+  async ban(
+    @CurrentUser() user: SessionUser,
+    @Param('id', GROUP_ID) id: string,
+    @Param('userId', USER_ID) userId: string,
+  ) {
+    await this.members.ban(user.id, id, userId);
+    return OK;
+  }
+
+  @Patch(':id/members/:userId')
+  async setRole(
+    @CurrentUser() user: SessionUser,
+    @Param('id', GROUP_ID) id: string,
+    @Param('userId', USER_ID) userId: string,
+    @Body() body: { role?: unknown } | undefined,
+  ) {
+    await this.members.setRole(user.id, id, userId, body?.role);
+    return OK;
+  }
+
+  /** Mời ra, từ chối yêu cầu, rút lời mời hoặc bỏ cấm. */
+  @Delete(':id/members/:userId')
+  @HttpCode(200)
+  async removeMember(
+    @CurrentUser() user: SessionUser,
+    @Param('id', GROUP_ID) id: string,
+    @Param('userId', USER_ID) userId: string,
+  ) {
+    await this.members.remove(user.id, id, userId);
+    return OK;
   }
 }
