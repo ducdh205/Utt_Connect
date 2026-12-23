@@ -7,6 +7,7 @@ import { excerpt } from '../../utils/text';
 import { ChatAccessService } from '../chat/chat-access.service';
 import { MessageActionsService } from '../chat/message-actions.service';
 import { DocumentsService } from '../documents/documents.service';
+import { GroupAccessService } from '../groups/group-access.service';
 import { UsersService } from '../users/users.service';
 import { SafetyService } from './safety.service';
 
@@ -39,6 +40,8 @@ interface SoftHidden {
   targetType: string;
   find(id: string): Promise<Content | null>;
   update(args: { where: { id: string; hiddenAt?: null }; data: { hiddenAt: Date | null } }): Promise<unknown>;
+  /** Điều kiện xem riêng của loại này, ngoài việc chưa bị ẩn (bài trong hội nhóm). */
+  visibleTo?(userId: string, id: string): Promise<boolean>;
   /** Hai người chặn nhau thì không thấy nội dung của nhau. */
   respectsBlocks?: boolean;
   /** Tác giả xóa hẳn được: ẩn một nội dung không còn nữa thì coi như xong. */
@@ -55,6 +58,7 @@ export class ReportTargetsService {
     private readonly access: ChatAccessService,
     private readonly messageActions: MessageActionsService,
     private readonly documents: DocumentsService,
+    private readonly groups: GroupAccessService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -70,6 +74,7 @@ export class ReportTargetsService {
         const post = await this.prisma.post.findUnique({ where: { id } });
         return post && { authorId: post.authorId, summary: excerpt(post.body), hidden: !!post.hiddenAt };
       },
+      visibleTo: (userId, id) => this.groups.canSeePost(userId, id),
       update: (args) => this.prisma.post.updateMany(args),
     }),
 
@@ -85,6 +90,10 @@ export class ReportTargetsService {
             hidden: !!(comment.hiddenAt ?? comment.post.hiddenAt),
           }
         );
+      },
+      visibleTo: async (userId, id) => {
+        const comment = await this.prisma.comment.findUnique({ where: { id }, select: { postId: true } });
+        return !!comment && this.groups.canSeePost(userId, comment.postId);
       },
       update: (args) => this.prisma.comment.updateMany(args),
     }),
@@ -217,11 +226,13 @@ export class ReportTargetsService {
     },
   };
 
-  private softHidden({ name, targetType, find, update, respectsBlocks, mayBeGone }: SoftHidden): ReportTarget {
+  private softHidden(options: SoftHidden): ReportTarget {
+    const { name, targetType, find, update, visibleTo, respectsBlocks, mayBeGone } = options;
     return {
       canSee: async (userId, id) => {
         const content = await find(id);
         if (!content || content.hidden || content.parentHidden) return false;
+        if (visibleTo && !(await visibleTo(userId, id))) return false;
         return !(respectsBlocks && (await this.safety.isBlocked(userId, content.authorId)));
       },
       preview: async (id) => {

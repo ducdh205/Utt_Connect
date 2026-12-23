@@ -81,12 +81,32 @@ enum ReportTargetType {
   STUDY_POST
   CLASSIFIED
   COURSE_REVIEW
+  GROUP
 }
 
 enum RestrictionFeature {
   POST
   CHAT
   SELL
+}
+
+enum GroupVisibility {
+  PUBLIC
+  PRIVATE
+  SECRET
+}
+
+enum GroupRole {
+  LEADER
+  DEPUTY
+  MEMBER
+}
+
+enum GroupMemberStatus {
+  ACTIVE
+  REQUESTED
+  INVITED
+  BANNED
 }
 
 enum ListingStatus {
@@ -144,6 +164,7 @@ model User {
   taughtSections       ClassSection[]
   enrollments          Enrollment[]
   groupMembers         GroupMember[]
+  socialGroupMembers   SocialGroupMember[]
   rosterImports        RosterImport[]
   conversationMembers  ConversationMember[]
   messages             Message[]
@@ -378,6 +399,8 @@ model Attachment {
   listingId  String?
   /// Ảnh đại diện hoặc ảnh bìa của người dùng này: ai đăng nhập cũng xem được.
   profileUserId String?
+  /// Ảnh bìa của hội nhóm này: ai xem được trang giới thiệu nhóm thì xem được.
+  coverGroupId String? @unique
   uploaderId String
   storageKey String
   name       String
@@ -390,6 +413,7 @@ model Attachment {
   message Message? @relation(fields: [messageId], references: [id], onDelete: Cascade)
   post    Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
   listing Listing? @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  coverGroup SocialGroup? @relation(fields: [coverGroupId], references: [id], onDelete: Cascade)
 
   @@index([messageId])
   @@index([postId])
@@ -514,15 +538,23 @@ model Post {
   body         String
   hiddenAt     DateTime?
   editedAt     DateTime?
+  /// Bài trong hội nhóm; ai xem được thì hỏi GroupAccessService.
+  groupId      String?
+  /// Đang chờ trưởng hoặc phó nhóm duyệt; null là đã lên.
+  pendingAt    DateTime?
+  /// Được ghim ở đầu nhóm.
+  pinnedAt     DateTime?
 
   author     User        @relation(fields: [authorId], references: [id])
   page       Page?       @relation(fields: [pageId], references: [id])
   department Department? @relation(fields: [departmentId], references: [id])
+  group      SocialGroup? @relation(fields: [groupId], references: [id], onDelete: Cascade)
   comments   Comment[]
   reactions  Reaction[]
   images     Attachment[]
 
   @@index([createdAt, id])
+  @@index([groupId, createdAt, id])
 }
 
 model Comment {
@@ -575,6 +607,45 @@ model EventAttendee {
   user  User  @relation(fields: [userId], references: [id])
 
   @@unique([eventId, userId])
+}
+
+// ---------- social groups ----------
+
+/// Hội nhóm do người dùng tự lập (khác AssignmentGroup là nhóm bài tập trong lớp).
+model SocialGroup {
+  id           String          @id @default(uuid())
+  createdAt    DateTime        @default(now())
+  name         String
+  nameSearch   String
+  description  String          @default("")
+  rules        String          @default("")
+  visibility   GroupVisibility @default(PUBLIC)
+  approvePosts Boolean         @default(false)
+  hiddenAt     DateTime?
+
+  members SocialGroupMember[]
+  posts   Post[]
+  cover   Attachment?
+
+  @@index([createdAt, id])
+}
+
+/// Một dòng cho mỗi người trong mỗi nhóm, kể cả người đang xin vào, được mời hay bị cấm.
+/// Mỗi nhóm nhiều nhất một LEADER: chỉ mục có điều kiện "SocialGroupMember_one_leader_idx" trong migration.
+model SocialGroupMember {
+  id        String            @id @default(uuid())
+  createdAt DateTime          @default(now())
+  groupId   String
+  userId    String
+  role      GroupRole         @default(MEMBER)
+  status    GroupMemberStatus @default(ACTIVE)
+  joinedAt  DateTime?
+
+  group SocialGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User        @relation(fields: [userId], references: [id])
+
+  @@unique([groupId, userId])
+  @@index([userId, status])
 }
 
 // ---------- moderation ----------

@@ -22,8 +22,9 @@ import {
   type NewPostCountInput,
   type PostRow,
 } from '../../models/feed.model';
+import { toGroupRef } from '../../models/group.model';
 import { pickInOrder, unique } from '../../utils/collections';
-import { forbidden, invalid, notFound } from '../../utils/errors';
+import { conflict, forbidden, invalid, notFound } from '../../utils/errors';
 import {
   clampLimit,
   cursorPage,
@@ -36,12 +37,16 @@ import {
 import { assertClean, containsPattern, excerpt } from '../../utils/text';
 import { parseInput } from '../../utils/validation';
 import { AttachmentsService } from '../chat/attachments.service';
+import { GroupAccessService } from '../groups/group-access.service';
 import { SafetyService } from '../moderation/safety.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ProfilesService } from '../users/profiles.service';
 import { UsersService } from '../users/users.service';
 
 const NEW_POSTS_MAX = 100;
+
+const canInteract = (r: PostRow): boolean => !r.pendingAt && (!r.group || r.group.members.length > 0);
+const isGroupManager = (r: PostRow): boolean => !!r.group?.members.some((m) => m.role !== 'MEMBER');
 
 /** Bài viết trên bảng tin. "Xóa" và "ẩn" đều là ẩn mềm: ghi hiddenAt, không xóa dòng. */
 @Injectable()
@@ -53,6 +58,7 @@ export class PostsService {
     private readonly attachments: AttachmentsService,
     private readonly safety: SafetyService,
     private readonly notifications: NotificationsService,
+    private readonly access: GroupAccessService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -76,7 +82,7 @@ export class PostsService {
 
   /** Tác giả sửa nội dung (và chủ đề nếu gửi kèm) bài của mình; ghi editedAt để người đọc biết bài đã sửa. */
   async updatePost(authorId: string, postId: string, input: { body?: unknown; topic?: unknown }): Promise<PostDto> {
-    const post = await this.requireVisible(postId);
+    const post = await this.requireVisible(authorId, postId);
     if (post.authorId !== authorId) throw forbidden('Bạn chỉ sửa được bài viết của mình.');
     await this.safety.assertNotRestricted(authorId, 'POST');
     const data = parseInput(postSchema.pick({ topic: true, body: true }), {
@@ -88,10 +94,13 @@ export class PostsService {
     return this.getPost(authorId, postId);
   }
 
-  /** Tác giả xóa bài của mình; kiểm duyệt viên và quản trị xóa được mọi bài (có ghi nhật ký). */
+  /**
+   * Tác giả xóa bài của mình (kể cả bài trong nhóm đã rời); trưởng và phó nhóm xóa bài trong nhóm; kiểm duyệt viên và
+   * quản trị xóa được mọi bài mình xem được (có ghi nhật ký).
+   */
   async deletePost(actorId: string, postId: string): Promise<void> {
-    const post = await this.requireVisible(postId);
-    const byStaff = await this.users.actsAsStaff(actorId, post.authorId, 'Bạn chỉ xóa được bài viết của mình.');
+    const own = await this.prisma.post.count({ where: { id: postId, hiddenAt: null, authorId: actorId } });
+    const byStaff = own === 0 && (await this.assertCanRemove(actorId, postId));
     await this.prisma.post.updateMany({ where: { id: postId, hiddenAt: null }, data: { hiddenAt: this.clock.now() } });
     if (byStaff) await this.safety.audit(actorId, 'post.hide', 'Post', postId, { via: 'delete' });
   }
@@ -99,7 +108,7 @@ export class PostsService {
   /** Một bài (mở từ thông báo hoặc liên kết). Bài đã ẩn/xóa thì 404. */
   async getPost(viewerId: string, postId: string): Promise<PostDto> {
     const row = await this.prisma.post.findFirst({
-      where: { id: postId, hiddenAt: null },
+      where: { id: postId, AND: this.access.openablePosts(viewerId) },
       include: postInclude(viewerId),
     });
     if (!row) throw notFound('Bài viết này không còn nữa.');
@@ -112,29 +121,28 @@ export class PostsService {
       departmentId: departmentId || undefined,
       pageId: pageId || undefined,
     };
-    return this.listPosts(viewerId, where, page);
+    return this.listPosts(viewerId, { AND: [where, this.access.feedPosts(viewerId)] }, page);
   }
 
   /** Số bài mới hơn bài `after` (kể cả khi bài đó vừa bị ẩn), để báo "Có N bài viết mới"; đếm tối đa NEW_POSTS_MAX. */
-  async countNewPosts({ after, topic }: NewPostCountInput): Promise<NewPostCountDto> {
+  async countNewPosts(viewerId: string, { after, topic }: NewPostCountInput): Promise<NewPostCountDto> {
     const top = after
       ? await this.prisma.post.findUnique({ where: { id: after }, select: { createdAt: true, id: true } })
       : null;
     const count = await this.prisma.post.count({
       where: {
-        hiddenAt: null,
         topic: topic === undefined ? undefined : parseInput(topicSchema, topic),
-        AND: top ? newerThan(top) : {},
+        AND: [this.access.feedPosts(viewerId), top ? newerThan(top) : {}],
       },
       take: NEW_POSTS_MAX,
     });
     return { count };
   }
 
-  /** Bài của một người trên trang cá nhân (không gồm bài thay mặt trang). Cùng quy tắc xem hồ sơ: chặn → 404, chính sách → 403. */
+  /** Bài của một người trên trang cá nhân (không gồm bài thay mặt trang và bài trong hội nhóm). Cùng quy tắc xem hồ sơ: chặn → 404, chính sách → 403. */
   async listUserPosts(viewerId: string, userId: string, page: PageOptions = {}): Promise<Page<PostDto>> {
     await this.profiles.getProfile(viewerId, userId);
-    return this.listPosts(viewerId, { authorId: userId, pageId: null }, page);
+    return this.listPosts(viewerId, { authorId: userId, pageId: null, groupId: null }, page);
   }
 
   /** Tìm bài theo nội dung, không dấu, không phân biệt hoa thường; mới nhất trước. `cursor` = id bài cuối trang trước. */
@@ -147,7 +155,7 @@ export class PostsService {
       : Prisma.empty;
     const hits = await this.prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT p."id" FROM "Post" p
-      WHERE p."hiddenAt" IS NULL AND replace(unaccent(lower(p."body")), 'đ', 'd') LIKE ${containsPattern(needle)} ${cursor}
+      WHERE ${this.access.readablePostsSql(viewerId)} AND replace(unaccent(lower(p."body")), 'đ', 'd') LIKE ${containsPattern(needle)} ${cursor}
       ORDER BY p."createdAt" DESC, p."id" DESC
       LIMIT ${limit + 1}`);
     const page = paginate(hits, limit, (r) => r.id);
@@ -156,10 +164,21 @@ export class PostsService {
     return { items: await this.toDtos(pickInOrder(ids, rows)), nextCursor: page.nextCursor };
   }
 
-  /** Bài chưa ẩn; không có thì 404. */
-  async requireVisible(postId: string) {
-    const post = await this.prisma.post.findFirst({ where: { id: postId, hiddenAt: null } });
+  /** Bài chưa ẩn mà người này xem được; không thì 404. */
+  async requireVisible(viewerId: string, postId: string) {
+    const post = await this.prisma.post.findFirst({
+      where: { id: postId, AND: this.access.openablePosts(viewerId) },
+      include: postInclude(viewerId),
+    });
     if (!post) throw notFound('Không tìm thấy bài viết này.');
+    return post;
+  }
+
+  /** Như `requireVisible`, và người này được bình luận, thả cảm xúc: bài trong nhóm thì phải là thành viên, bài đã lên. */
+  async requireInteractive(viewerId: string, postId: string) {
+    const post = await this.requireVisible(viewerId, postId);
+    if (post.pendingAt) throw conflict('Bài viết đang chờ duyệt.');
+    if (!canInteract(post)) throw forbidden('Hãy vào nhóm để bình luận và bày tỏ cảm xúc.');
     return post;
   }
 
@@ -176,6 +195,8 @@ export class PostsService {
     try {
       const post = await this.prisma.post.findUnique({ where: { id: postId }, select: { authorId: true, body: true } });
       if (!post || post.authorId === actorId) return;
+      // Đã rời nhóm thì không được biết chuyện trong nhóm qua thông báo.
+      if (!(await this.access.canSeePost(post.authorId, postId))) return;
       if (opts.once && (await this.wasNotified(post.authorId, type, postId, actorId))) return;
       const actor = await this.users.findById(actorId);
       await this.notifications.notify([post.authorId], type, {
@@ -203,6 +224,13 @@ export class PostsService {
     return new Map(postIds.map((id) => [id, topOf(id).map((g) => g.kind as ReactionKind)]));
   }
 
+  /** Người không phải tác giả có được xóa bài không; trả true nếu xóa với tư cách kiểm duyệt (người gọi ghi nhật ký). */
+  private async assertCanRemove(actorId: string, postId: string): Promise<boolean> {
+    const post = await this.requireVisible(actorId, postId);
+    if (isGroupManager(post)) return false;
+    return this.users.actsAsStaff(actorId, post.authorId, 'Bạn chỉ xóa được bài viết của mình.');
+  }
+
   private async assertPageAdmin(userId: string, pageId: string): Promise<void> {
     if ((await this.prisma.pageAdmin.count({ where: { pageId, userId } })) === 0)
       throw forbidden('Chỉ quản trị trang mới đăng bài cho trang');
@@ -223,7 +251,7 @@ export class PostsService {
   private async listPosts(viewerId: string, where: Prisma.PostWhereInput, page: PageOptions): Promise<Page<PostDto>> {
     const limit = clampLimit(page.limit);
     const rows = await this.prisma.post.findMany({
-      where: { ...where, hiddenAt: null, AND: olderThanCursor(page.cursor) },
+      where: { hiddenAt: null, AND: [where, olderThanCursor(page.cursor)] },
       orderBy: NEWEST_FIRST,
       take: limit + 1,
       include: postInclude(viewerId),
@@ -242,6 +270,7 @@ export class PostsService {
       author: toAuthor(authors, r.authorId),
       topic: r.topic as Topic,
       page: r.page,
+      group: r.group && toGroupRef(r.group),
       departmentId: r.departmentId,
       body: r.body,
       images: r.images.map((i) => ({ id: i.id, url: attachmentUrl(i.id), width: i.width, height: i.height })),
@@ -252,6 +281,10 @@ export class PostsService {
       topReactions: top.get(r.id) ?? [],
       createdAt: r.createdAt.toISOString(),
       editedAt: r.editedAt?.toISOString() ?? null,
+      pinnedAt: r.pinnedAt?.toISOString() ?? null,
+      pending: r.pendingAt !== null,
+      canInteract: canInteract(r),
+      canModerate: isGroupManager(r),
     }));
   }
 }

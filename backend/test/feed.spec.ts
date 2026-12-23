@@ -249,12 +249,12 @@ describe('feed: bảng tin', () => {
       data: Array.from({ length: 3 }, (_, i) => ({ authorId: sv1.id, topic: 'QA', body: `Cùng giờ ${i}`, createdAt: at })),
     });
     const listed = (await posts.listFeed(sv1.id, {})).items;
-    expect(await posts.countNewPosts({ after: listed[1].id })).toEqual({ count: 1 });
+    expect(await posts.countNewPosts(sv1.id, { after: listed[1].id })).toEqual({ count: 1 });
 
     await ctx.prisma.post.createMany({
       data: Array.from({ length: 120 }, (_, i) => ({ authorId: sv1.id, topic: 'QA', body: `Mới ${i}` })),
     });
-    expect(await posts.countNewPosts({ after: listed[0].id })).toEqual({ count: 100 });
+    expect(await posts.countNewPosts(sv1.id, { after: listed[0].id })).toEqual({ count: 100 });
   });
 
   it('ẩn bài: chỉ MODERATOR/ADMIN; tác giả tự xóa bài mình; người khác → 403', async () => {

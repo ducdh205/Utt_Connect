@@ -59,8 +59,14 @@ export const voteSchema = z.object({ optionIndex: z.number({ error: VOTE_INVALID
 export const WITH_ATTACHMENTS = { attachments: true } as const;
 export type MessageRow = Message & { attachments: Attachment[] };
 
-/** Điều kiện của tệp vừa tải lên, chưa gắn vào tin nhắn, bài đăng, tin bán hay hồ sơ nào. */
-export const UNUSED_ATTACHMENT = { messageId: null, postId: null, listingId: null, profileUserId: null };
+/** Điều kiện của tệp vừa tải lên, chưa gắn vào tin nhắn, bài đăng, tin bán, hồ sơ hay hội nhóm nào. */
+export const UNUSED_ATTACHMENT = {
+  messageId: null,
+  postId: null,
+  listingId: null,
+  profileUserId: null,
+  coverGroupId: null,
+};
 
 /** Loại tệp được dùng làm ảnh (bài đăng, tin bán, hồ sơ). */
 export const PHOTO_MIMES = ['image/png', 'image/jpeg'];

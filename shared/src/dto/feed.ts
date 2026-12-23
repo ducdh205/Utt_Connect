@@ -1,4 +1,5 @@
 import type { ReactionKind, Role, Topic } from '../enums';
+import type { SocialGroupRefDto } from './groups';
 import type { PageRefDto } from './pages';
 
 export interface PostAuthorDto {
@@ -22,6 +23,8 @@ export interface PostDto {
   topic: Topic;
   /** Bài đăng thay mặt trang chính thức; null với bài thường. */
   page: PageRefDto | null;
+  /** Bài trong hội nhóm; null với bài thường. */
+  group: SocialGroupRefDto | null;
   departmentId: string | null;
   body: string;
   images: PostImageDto[];
@@ -35,6 +38,14 @@ export interface PostDto {
   createdAt: string;
   /** Lần sửa gần nhất; null nếu chưa sửa. */
   editedAt: string | null;
+  /** Được ghim ở đầu nhóm. */
+  pinnedAt: string | null;
+  /** Đang chờ trưởng hoặc phó nhóm duyệt. */
+  pending: boolean;
+  /** Bình luận và thả cảm xúc được (bài trong nhóm: chỉ thành viên). */
+  canInteract: boolean;
+  /** Người xem là trưởng hoặc phó nhóm của bài này: ghim và xóa được. */
+  canModerate: boolean;
 }
 
 /** Số bài mới hơn bài đang ở đầu danh sách; đếm tối đa 100. */

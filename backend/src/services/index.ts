@@ -35,6 +35,8 @@ import { EventsService } from './feed/events.service';
 import { PagesService } from './feed/pages.service';
 import { PostsService } from './feed/posts.service';
 import { ReactionsService } from './feed/reactions.service';
+import { GroupAccessService } from './groups/group-access.service';
+import { SocialGroupsService } from './groups/social-groups.service';
 import { ChatExportService } from './learning/chat-export.service';
 import { CourseReviewsService } from './learning/course-reviews.service';
 import { QuestionsService } from './learning/questions.service';
@@ -94,6 +96,9 @@ export const SERVICES: Provider[] = [
   ReactionsService,
   PagesService,
   EventsService,
+  // Hội nhóm do người dùng tự lập
+  GroupAccessService,
+  SocialGroupsService,
   // Tài liệu, hỏi đáp, kinh nghiệm môn học
   DocumentsService,
   QuestionsService,

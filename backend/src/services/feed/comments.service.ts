@@ -23,7 +23,7 @@ export class CommentsService {
     await this.safety.assertNotRestricted(userId, 'POST');
     const body = parseInput(commentSchema, input);
     assertClean(body);
-    await this.posts.requireVisible(postId);
+    await this.posts.requireInteractive(userId, postId);
     const row = await this.prisma.comment.create({ data: { postId, authorId: userId, body } });
     await this.posts.notifyAuthor(userId, postId, 'post.commented', {
       title: (name) => `${name} đã bình luận bài viết của bạn`,
@@ -33,8 +33,8 @@ export class CommentsService {
   }
 
   /** Bình luận chưa ẩn, cũ nhất trước. */
-  async listComments(postId: string, page: PageOptions = {}): Promise<Page<CommentDto>> {
-    await this.posts.requireVisible(postId);
+  async listComments(viewerId: string, postId: string, page: PageOptions = {}): Promise<Page<CommentDto>> {
+    await this.posts.requireVisible(viewerId, postId);
     const limit = clampLimit(page.limit);
     const rows = await this.prisma.comment.findMany({
       where: { postId, hiddenAt: null, AND: newerThanCursor(page.cursor) },

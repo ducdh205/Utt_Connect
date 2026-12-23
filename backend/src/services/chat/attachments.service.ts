@@ -9,15 +9,17 @@ import { PHOTO_MIMES, UNUSED_ATTACHMENT } from '../../models/chat.model';
 import { forbidden, invalid, notFound } from '../../utils/errors';
 import { imageSize } from '../../utils/image-size';
 import { contentDisposition, INLINE_MIMES, sniffMime, type FileContent } from '../../utils/mime';
+import { GroupAccessService } from '../groups/group-access.service';
 import { ChatAccessService } from './chat-access.service';
 
-/** Tệp người dùng tải lên: đính kèm tin nhắn, ảnh bài đăng, ảnh tin bán, ảnh hồ sơ. */
+/** Tệp người dùng tải lên: đính kèm tin nhắn, ảnh bài đăng, ảnh tin bán, ảnh hồ sơ, ảnh bìa hội nhóm. */
 @Injectable()
 export class AttachmentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly access: ChatAccessService,
+    private readonly groups: GroupAccessService,
   ) {}
 
   async upload(userId: string, file: UploadedFileInfo | undefined): Promise<AttachmentDto> {
@@ -80,30 +82,40 @@ export class AttachmentsService {
     return { url: `/api/attachments/${attachment.id}/content` };
   }
 
-  /** `cacheable`: ảnh bài viết ai đăng nhập cũng xem được và không bao giờ đổi, nên trình duyệt giữ lại được. */
+  /**
+   * `cacheable`: ảnh bài viết ai đăng nhập cũng xem được và không bao giờ đổi, nên trình duyệt giữ lại được.
+   * Ảnh trong nhóm riêng tư, nhóm ẩn thì không: rời nhóm là phải hết xem được.
+   */
   async open(userId: string, id: string): Promise<FileContent & { cacheable: boolean }> {
-    const { storageKey, mime, size, name, postId } = await this.findAccessible(userId, id);
+    const { storageKey, mime, size, name, post } = await this.findAccessible(userId, id);
     const disposition = contentDisposition(INLINE_MIMES.has(mime) ? 'inline' : 'attachment', name);
-    return { stream: await this.storage.getStream(storageKey), mime, size, disposition, cacheable: postId !== null };
+    const cacheable = !!post && (!post.group || post.group.visibility === 'PUBLIC');
+    return { stream: await this.storage.getStream(storageKey), mime, size, disposition, cacheable };
   }
 
   /**
-   * Ai xem được tệp: tệp trong tin nhắn thì theo quyền đọc hội thoại; ảnh bài đăng, tin bán và hồ sơ thì mọi người
-   * đã đăng nhập (khi nội dung chưa bị ẩn); tệp chưa gửi thì chỉ người tải lên.
+   * Ai xem được tệp: tệp trong tin nhắn thì theo quyền đọc hội thoại; ảnh bài đăng thì theo quyền xem bài; ảnh tin bán
+   * và hồ sơ thì mọi người đã đăng nhập (khi nội dung chưa bị ẩn); ảnh bìa hội nhóm thì người xem được trang giới thiệu nhóm; tệp chưa gửi
+   * thì chỉ người tải lên.
    */
-  private async findAccessible(userId: string, id: string): Promise<Attachment> {
+  private async findAccessible(userId: string, id: string) {
     const attachment = await this.prisma.attachment.findUnique({
       where: { id },
       include: {
-        post: { select: { hiddenAt: true } },
+        post: { select: { id: true, hiddenAt: true, group: { select: { visibility: true } } } },
         listing: { select: { hiddenAt: true } },
         message: { select: { hiddenAt: true, conversationId: true } },
       },
     });
     if (!attachment) throw notFound('Không tìm thấy tệp này.');
-    const { post, listing, message, profileUserId, uploaderId } = attachment;
+    const { post, listing, message, profileUserId, coverGroupId, uploaderId } = attachment;
+    if (coverGroupId) {
+      if (!(await this.groups.findGroup(userId, coverGroupId))) throw notFound('Không tìm thấy tệp này.');
+      return attachment;
+    }
     const owner = post ?? listing ?? (profileUserId ? null : message);
     if (owner?.hiddenAt) throw notFound('Không tìm thấy tệp này.');
+    if (post && !(await this.groups.canSeePost(userId, post.id))) throw notFound('Không tìm thấy tệp này.');
     if (post || listing || profileUserId) return attachment;
     if (message) await this.access.assertCanRead(userId, message.conversationId);
     else if (uploaderId !== userId) throw forbidden('Bạn không có quyền xem tệp này.');

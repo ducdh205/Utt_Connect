@@ -16,7 +16,7 @@ export class ReactionsService {
   /** Thả hoặc đổi cảm xúc (mặc định Thích). */
   async react(userId: string, postId: string, input: unknown = 'LIKE'): Promise<ReactionDto> {
     const kind = parseInput(reactionSchema, input ?? 'LIKE');
-    await this.posts.requireVisible(postId);
+    await this.posts.requireInteractive(userId, postId);
     await this.prisma.reaction.upsert({
       where: { postId_userId: { postId, userId } },
       update: { kind },
@@ -29,7 +29,7 @@ export class ReactionsService {
   }
 
   async unreact(userId: string, postId: string): Promise<ReactionDto> {
-    await this.posts.requireVisible(postId);
+    await this.posts.requireInteractive(userId, postId);
     await this.prisma.reaction.deleteMany({ where: { postId, userId } });
     return this.stateOf(userId, postId);
   }

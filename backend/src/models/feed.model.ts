@@ -99,6 +99,14 @@ export interface NewPostCountInput {
 export const postInclude = (userId: string) =>
   ({
     page: { select: { id: true, name: true, kind: true } },
+    group: {
+      select: {
+        id: true,
+        name: true,
+        visibility: true,
+        members: { where: { userId, status: 'ACTIVE' }, select: { role: true }, take: 1 },
+      },
+    },
     images: { orderBy: OLDEST_FIRST, select: { id: true, width: true, height: true } },
     reactions: { where: { userId }, select: { kind: true }, take: 1 },
     _count: { select: { reactions: true, comments: { where: { hiddenAt: null } } } },
