@@ -8,8 +8,12 @@
 set -uo pipefail
 SRC=$(cd "$(dirname "$0")/.." && pwd)
 # Nhiều bản sao mã (git worktree) chạy cùng lúc: đặt TEN và LECH trong tệp .thu-rieng ở gốc bản sao để có thư mục, cổng, container riêng.
+# Biến môi trường cùng tên thắng tệp đó, để một bản sao mã dựng được hai bộ (chia đôi e2e cho nhanh).
+CHON="${TEN:-} ${LECH:-}"
 TEN=uttc-thu; LECH=0
 [ -f "$SRC/.thu-rieng" ] && . "$SRC/.thu-rieng"
+[ "$CHON" = " " ] || read -r TEN LECH <<< "$CHON"
+[[ $TEN =~ ^uttc-[a-z0-9]+$ && $LECH =~ ^[0-9]+$ ]] || { echo "TEN phải có dạng uttc-<chữ>, LECH là số."; exit 1; }
 F=$HOME/$TEN; L=$F/.log
 PG=$((5551 + LECH)); RD=$((6491 + LECH)); S3=$((9190 + LECH)); API=$((4100 + LECH)); WEB=$((3100 + LECH)); PROXY=$((8180 + LECH))
 [ -d "$HOME/pwlibs/root/usr/lib/x86_64-linux-gnu" ] && export LD_LIBRARY_PATH=$HOME/pwlibs/root/usr/lib/x86_64-linux-gnu
