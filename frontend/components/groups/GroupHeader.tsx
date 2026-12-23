@@ -123,7 +123,7 @@ export function GroupHeader({
         {error && <ErrorNote>{error}</ErrorNote>}
         {g.myStatus === 'BANNED' && <p className="text-ink">Bạn đã bị cấm vào nhóm này.</p>}
         {g.myStatus === 'INVITED' && <p className="text-ink">Bạn được mời vào nhóm này.</p>}
-        {g.myStatus === 'REQUESTED' && <p className="text-ink">Yêu cầu của bạn đang chờ trưởng nhóm duyệt.</p>}
+        {g.myStatus === 'REQUESTED' && <p className="text-ink">Yêu cầu của bạn đang chờ trưởng hoặc phó nhóm duyệt.</p>}
         <div className="flex flex-wrap items-center gap-2 empty:hidden">
           {(g.myStatus === null || g.myStatus === 'INVITED') && (
             <button type="button" disabled={busy} onClick={() => void join()} className={primary}>

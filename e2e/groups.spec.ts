@@ -169,12 +169,16 @@ for (const width of [375, 1280]) {
     });
 
     test('giải tán: cảnh báo mất gì, phải gõ đúng tên, xong thì link cũ không còn', async ({ browser, baseURL }) => {
-      const leader = await openAs(browser, baseURL, 'sv7@demo.test');
-      const { id, name } = await makeGroup(leader, {});
+      const [leader, member] = await Promise.all([
+        openAs(browser, baseURL, 'sv7@demo.test'),
+        openAs(browser, baseURL, 'sv8@demo.test'),
+      ]);
+      const { id, name } = await makeGroup(leader, {}, [member]);
       await leader.goto(`/groups/${id}?tab=manage`);
       await leader.getByRole('main').getByRole('button', { name: 'Giải tán nhóm' }).click();
       const dlg = leader.getByRole('dialog', { name: 'Giải tán nhóm?' });
       await expect(dlg).toContainText('bài viết, bình luận, ảnh');
+      await expect(dlg).toContainText('chuyển quyền trưởng nhóm cho người khác rồi rời nhóm');
       await expect(dlg).toContainText('không lấy lại được');
       const confirm = dlg.getByRole('button', { name: 'Giải tán nhóm' });
       await expect(confirm).toBeDisabled();
@@ -372,7 +376,7 @@ for (const width of [375, 1280]) {
       await leader.getByRole('button', { name: '1 việc chờ duyệt' }).click();
       const card = leader.getByTestId('post');
       await expect(card).toHaveCount(1);
-      await expect(card.getByText('Bài sửa lại')).toBeVisible();
+      await expect(card.getByText('Bản sửa', { exact: true })).toBeVisible();
       await expect(card.getByText(one)).toBeVisible();
       await expect(card.getByText(old)).toBeHidden();
       await card.getByText('Xem bản đang đăng').click();
@@ -503,6 +507,7 @@ for (const width of [375, 1280]) {
       const typed = dlg.getByLabel('Gõ lại tên nhóm');
       const confirm = dlg.getByRole('button', { name: 'Giải tán nhóm' });
       await expect(dlg).toContainText('không lấy lại được');
+      await expect(dlg).not.toContainText('chuyển quyền');
       await expect(dlg.getByText('Chưa khớp tên nhóm.')).toHaveCount(0);
       await typed.fill(name.slice(0, -1));
       await expect(dlg.getByText('Chưa khớp tên nhóm.')).toBeVisible();
@@ -577,13 +582,14 @@ for (const width of [375, 1280]) {
       const statusOf = async (p: Page) => ((await (await p.request.get(`/api/groups/${id}`)).json()) as { myStatus: string }).myStatus;
       await asker.goto(`/groups/${id}`);
       await expect(asker.getByRole('button', { name: 'Hủy yêu cầu' })).toBeVisible();
+      await expect(asker.getByText('Yêu cầu của bạn đang chờ trưởng hoặc phó nhóm duyệt.')).toBeVisible();
       await leader.goto(`/groups/${id}?tab=manage`);
       const refuse = (name: string) => leader.getByRole('button', { name: `Từ chối ${name}`, exact: true });
       await expect(refuse(names[1])).toBeVisible();
 
       await call(leader, 'post', `/groups/${id}/members/${await idOf(asker)}/approve`);
       await refuse(names[0]).click();
-      await expect(leader.getByRole('alert').filter({ hasText: 'Trạng thái của người này vừa đổi' })).toBeVisible();
+      await expect(leader.getByRole('alert').filter({ hasText: 'Người này vừa rời đi hoặc đã được người khác xử lý.' })).toBeVisible();
       await expect(refuse(names[0])).toHaveCount(0);
       expect(await statusOf(asker)).toBe('ACTIVE');
 
@@ -639,6 +645,49 @@ for (const width of [375, 1280]) {
       const ask = leader.getByRole('dialog', { name: `Cấm ${long}?` });
       expect(await ask.evaluate(cut)).toBe(false);
       await noSideScroll(leader);
+    });
+
+    test('không còn trong nhóm công khai: hết mục Sửa bài viết, vẫn xóa được bài của mình', async ({ browser, baseURL }) => {
+      const [leader, member] = await Promise.all([
+        openAs(browser, baseURL, 'sv30@demo.test'),
+        openAs(browser, baseURL, 'sv31@demo.test'),
+      ]);
+      const { id } = await makeGroup(leader, { approvePosts: true }, [member]);
+      const body = unique('Bài cũ của tôi');
+      const { id: postId } = await call(member, 'post', `/groups/${id}/posts`, { topic: 'STUDY', body });
+      const menu = post(member, body).getByRole('button', { name: 'Tùy chọn cho bài viết' });
+      const edit = member.getByRole('menuitem', { name: 'Sửa bài viết' });
+      const remove = member.getByRole('menuitem', { name: 'Xóa', exact: true });
+
+      // Còn trong nhóm: bài đang chờ và bài đã lên đều sửa được.
+      await member.goto(`/groups/${id}`);
+      await menu.click();
+      await expect(edit).toBeVisible();
+      await call(leader, 'post', `/groups/${id}/posts/${postId}/approve`, { topic: 'STUDY', body });
+      await member.reload();
+      await menu.click();
+      await expect(edit).toBeVisible();
+      await member.keyboard.press('Escape');
+
+      // Tự rời ngay trên trang, rồi bị cấm.
+      await member.getByRole('button', { name: 'Tùy chọn cho hội nhóm' }).click();
+      await member.getByRole('menuitem', { name: 'Rời nhóm' }).click();
+      await member.getByRole('dialog', { name: 'Rời nhóm này?' }).getByRole('button', { name: 'Rời nhóm' }).click();
+      await expect(member.getByRole('button', { name: 'Vào nhóm' })).toBeVisible();
+      await expect(post(member, body).getByRole('button', { name: 'Bình luận', exact: true })).toHaveCount(0);
+      await menu.click();
+      await expect(remove).toBeVisible();
+      await expect(edit).toHaveCount(0);
+      await call(leader, 'post', `/groups/${id}/members/${await idOf(member)}/ban`);
+      for (const url of [`/groups/${id}`, `/search?q=${encodeURIComponent(body)}&tab=posts`]) {
+        await member.goto(url);
+        await menu.click();
+        await expect(remove).toBeVisible();
+        await expect(edit).toHaveCount(0);
+      }
+      await remove.click();
+      await member.getByRole('dialog', { name: /Xóa/ }).getByRole('button', { name: 'Xóa', exact: true }).click();
+      await expect(post(member, body)).toHaveCount(0);
     });
 
     test('chặn tác giả: thẻ bài thành lời báo đã chặn, bài không hiện lại', async ({ browser, baseURL }) => {

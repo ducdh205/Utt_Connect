@@ -74,7 +74,7 @@ export class GroupMembersService {
         throw conflict(
           membership.status === 'ACTIVE'
             ? 'Bạn vừa được vào nhóm này. Muốn rời thì chọn Rời nhóm.'
-            : 'Trạng thái của bạn trong nhóm vừa đổi, hãy xem lại.',
+            : 'Yêu cầu hoặc lời mời của bạn vừa thay đổi, hãy xem lại.',
         );
       if (membership.role === 'LEADER') throw conflict('Hãy chuyển quyền trưởng nhóm trước khi rời.');
       await tx.socialGroupMember.delete({ where: { id: membership.id } });
@@ -123,7 +123,7 @@ export class GroupMembersService {
     await this.locked(actorId, groupId, async (tx, view) => {
       this.access.assertManager(view);
       const current = await this.find(tx, groupId, userId);
-      if (current?.status !== seen) throw conflict('Trạng thái của người này vừa đổi, hãy xem lại.');
+      if (current?.status !== seen) throw conflict('Người này vừa rời đi hoặc đã được người khác xử lý.');
       this.assertOutranks(view, current);
       await tx.socialGroupMember.delete({ where: { id: current.id } });
     });

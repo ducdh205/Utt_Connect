@@ -23,9 +23,9 @@ export const GROUP_ROLE_LABELS: Record<GroupRole, string> = {
   MEMBER: 'Thành viên',
 };
 
-/** Bài mới và bài sửa lại của người này có phải chờ duyệt không. `role` null: đã rời nhóm. */
-export const needsApproval = (approvePosts: boolean, role: GroupRole | null): boolean =>
-  approvePosts && role !== 'LEADER' && role !== 'DEPUTY';
+/** Bài mới và bản sửa của thành viên này có phải chờ duyệt không. Người ngoài nhóm không đăng, không sửa được nên không xét. */
+export const needsApproval = (approvePosts: boolean, role: GroupRole | null | undefined): boolean =>
+  approvePosts && role === 'MEMBER';
 
 export const GROUP_MEMBER_STATUSES = ['ACTIVE', 'REQUESTED', 'INVITED', 'BANNED'] as const;
 export type GroupMemberStatus = (typeof GROUP_MEMBER_STATUSES)[number];

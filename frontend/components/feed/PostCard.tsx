@@ -69,6 +69,8 @@ export function PostCard({
   const isLong = body.length > LONG_CHARS || body.split('\n').length > LONG_LINES;
   const [expanded, setExpanded] = useState(!isLong);
   const mine = viewerId === post.author.id;
+  // Đã rời hoặc bị cấm khỏi nhóm thì không sửa được nữa; bài đang chờ thì chỉ thành viên mới mở được.
+  const canEdit = mine && (post.canInteract || post.pending);
   const big = post.images.length === 0 && body.length <= 85 && !body.includes('\n');
 
   /** Đổi bài đang hiện và ghi vào các danh sách đang nhớ. */
@@ -205,7 +207,7 @@ export function PostCard({
             )}
             {(waiting || (mine && post.pendingEdit)) && (
               <span className="rounded-full bg-brand-soft px-2 font-semibold text-brand">
-                {edit ? 'Bài sửa lại' : post.pending ? 'Đang chờ duyệt' : 'Bản sửa đang chờ duyệt'}
+                {edit ? 'Bản sửa' : post.pending ? 'Đang chờ duyệt' : 'Bản sửa đang chờ duyệt'}
               </span>
             )}
             {inGroup && post.pinnedAt && (
@@ -222,7 +224,7 @@ export function PostCard({
           targetId={post.id}
           noun="bài viết"
           actions={[
-            ...(mine
+            ...(canEdit
               ? [{ label: 'Sửa bài viết', icon: <Pencil size={18} aria-hidden />, onSelect: () => setEditing(true) }]
               : []),
             ...(inGroup && post.canModerate && !waiting ? [pinAction] : []),

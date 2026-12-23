@@ -41,6 +41,7 @@ Chỉ thành viên mới đăng bài, bình luận, thả cảm xúc, kể cả 
 - Người bị cấm không vào lại, không xin vào và không được mời. Bỏ cấm thì thành người ngoài.
 - Bật duyệt bài: bài của thành viên thường chờ duyệt; bài của trưởng, phó nhóm lên ngay. Người viết thấy bài của mình đang chờ.
 - Sửa bài đã lên cũng phải duyệt lại (chủ dự án quyết ngày 2026-12-23), trừ bài của trưởng, phó nhóm. Chỉ bản sửa phải chờ: mọi người vẫn thấy bài cũ cùng bình luận, cảm xúc và ghim; chỉ người viết và trưởng, phó nhóm biết có bản sửa. Duyệt thì nội dung mới thay nội dung cũ và bài giữ nguyên giờ đăng, không nhảy lên đầu. Từ chối thì chỉ bỏ bản sửa, bài cũ còn nguyên. Mỗi bài có nhiều nhất một bản sửa đang chờ. Trưởng, phó chỉ duyệt được đúng bản họ đang nhìn.
+- Chỉ thành viên mới sửa được bài của mình trong nhóm. Đã rời, bị mời ra hoặc bị cấm thì không sửa được nữa, chỉ xóa được; bản sửa gửi trước đó vẫn duyệt hoặc từ chối được.
 - Ghim tối đa 3 bài, nằm đầu thẻ Bài viết **(tự quyết)**.
 
 **Bài trong nhóm ở nơi khác**

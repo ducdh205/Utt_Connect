@@ -24,7 +24,7 @@ export class GroupPostsService {
   /** Nhóm bật duyệt bài thì bài của thành viên thường phải chờ. */
   async create(userId: string, groupId: string, input: Omit<CreatePostInput, 'pageId'>): Promise<PostDto> {
     const { group, membership } = await this.access.requireMember(userId, groupId);
-    const pending = needsApproval(group.approvePosts, membership?.role ?? null);
+    const pending = needsApproval(group.approvePosts, membership?.role);
     const post = await this.posts.createPost(userId, input, { groupId, pending });
     if (pending)
       await this.posts.notifyReviewers(userId, group, post.body, (name, g) => `${name} gửi bài chờ duyệt trong ${g}`);

@@ -144,7 +144,7 @@ export function GroupFormDialog({
         <span>
           <span className="block font-semibold text-ink">Duyệt bài trước khi đăng</span>
           <span className="block text-sm text-muted">
-            Bài mới và bài sửa lại của thành viên chờ trưởng hoặc phó nhóm duyệt.
+            Bài mới và bản sửa của thành viên chờ trưởng hoặc phó nhóm duyệt.
           </span>
         </span>
       </label>

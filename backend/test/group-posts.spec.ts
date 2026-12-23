@@ -272,14 +272,13 @@ describe('hội nhóm: bài viết và báo cáo', () => {
       expect((await edit('member', plain, 'Bài thường')).body.editedAt).toBeNull();
     });
 
-    it('tác giả đã rời: bản sửa vẫn duyệt được, không báo; rời rồi sửa cũng phải chờ', async () => {
+    it('tác giả đã rời: bản sửa gửi trước đó vẫn duyệt được, không báo', async () => {
       const { g, id } = await live();
       await edit('member', id, 'Bản mới');
       await as.member.delete(`/api/groups/${g}/join`).send({ status: 'ACTIVE' });
       expect((await act(g, 'leader', id, 'approve')).status).toBe(200);
       expect((await read('outsider', id)).body).toBe('Bản mới');
       expect(await notesOf('member')).toEqual([]);
-      expect((await edit('member', id, 'Sửa sau khi rời')).body).toMatchObject({ body: 'Bản mới', pendingEdit: { body: 'Sửa sau khi rời' } });
     });
 
     it('bài bị xóa thì việc chờ giảm', async () => {
@@ -289,6 +288,45 @@ describe('hội nhóm: bài viết và báo cáo', () => {
       await as.member.delete(`/api/posts/${id}`);
       expect(await waitingOf(g)).toBe(0);
       expect((await act(g, 'leader', id, 'approve')).status).toBe(409);
+    });
+  });
+
+  describe('sửa bài khi không còn trong nhóm', () => {
+    const REFUSED = 'Bạn không còn là thành viên của nhóm nên không sửa được bài này.';
+    const membership = (groupId: string) => ({ where: { groupId_userId: { groupId, userId: ids.member } } });
+
+    it.each([
+      ['đã rời', false, null],
+      ['đã rời', true, null],
+      ['bị cấm', false, 'BANNED'],
+      ['bị cấm', true, 'BANNED'],
+      ['đang xin vào lại', false, 'REQUESTED'],
+    ] as const)('%s (duyệt bài: %s): không sửa được, vẫn xóa được bài của mình', async (_label, approvePosts, status) => {
+      const g = await make();
+      const id = (await post(g, 'member', 'Bài cũ')).body.id as string;
+      await as.leader.patch(`/api/groups/${g}`).send({ approvePosts });
+      if (status) await ctx.prisma.socialGroupMember.update({ ...membership(g), data: { status } });
+      else await as.member.delete(`/api/groups/${g}/join`).send({ status: 'ACTIVE' });
+      const res = await edit('member', id, 'Quảng cáo');
+      expect(res.status).toBe(403);
+      expect(res.body.message).toBe(REFUSED);
+      expect(await read('member', id)).toMatchObject({ body: 'Bài cũ', pendingEdit: null, editNeedsApproval: false, canInteract: false });
+      expect(await waitingOf(g)).toBe(0);
+      expect((await as.member.delete(`/api/posts/${id}`)).status).toBe(200);
+    });
+
+    it('sửa đúng lúc đang bị cấm: chờ lệnh cấm xong rồi từ chối', async () => {
+      const g = await make();
+      const id = (await post(g, 'member', 'Bài cũ')).body.id as string;
+      const editing = await ctx.prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT 1 FROM "SocialGroup" WHERE "id" = ${g} FOR UPDATE`;
+        await tx.socialGroupMember.update({ ...membership(g), data: { status: 'BANNED' } });
+        const sent = edit('member', id, 'Quảng cáo').then((r) => r.status);
+        await new Promise((r) => setTimeout(r, 500));
+        return { sent };
+      });
+      expect(await editing.sent).toBe(403);
+      expect((await read('leader', id)).body).toBe('Bài cũ');
     });
   });
 

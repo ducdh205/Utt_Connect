@@ -254,7 +254,7 @@ describe('hội nhóm: thành viên', () => {
       await ctx.prisma.socialGroupMember.create({ data: { groupId: g, userId: ids.outsider, status: status as 'ACTIVE' } });
       const res = await remove(g, 'deputy', 'outsider', seen);
       expect(res.status).toBe(409);
-      expect(res.body.message).toBe('Trạng thái của người này vừa đổi, hãy xem lại.');
+      expect(res.body.message).toBe('Người này vừa rời đi hoặc đã được người khác xử lý.');
       expect(await row(g, 'outsider')).toMatchObject({ status });
     });
 
@@ -264,6 +264,15 @@ describe('hội nhóm: thành viên', () => {
       expect(res.status).toBe(409);
       expect(res.body.message).toBe('Bạn vừa được vào nhóm này. Muốn rời thì chọn Rời nhóm.');
       expect(await row(g, 'member')).toMatchObject({ status: 'ACTIVE' });
+    });
+
+    it('bấm Rời nhóm mà chỉ còn lời mời: 409, lời mời vẫn còn', async () => {
+      const g = await make('PRIVATE');
+      await ctx.prisma.socialGroupMember.create({ data: { groupId: g, userId: ids.outsider, status: 'INVITED' } });
+      const res = await leave(g, 'outsider', 'ACTIVE');
+      expect(res.status).toBe(409);
+      expect(res.body.message).toBe('Yêu cầu hoặc lời mời của bạn vừa thay đổi, hãy xem lại.');
+      expect(await row(g, 'outsider')).toMatchObject({ status: 'INVITED' });
     });
 
     it('hủy yêu cầu vừa bị từ chối: coi như xong', async () => {

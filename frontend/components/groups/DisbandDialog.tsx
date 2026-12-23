@@ -35,7 +35,9 @@ export function DisbandDialog({
           Nhóm, danh sách {group.memberCount} thành viên và toàn bộ bài viết, bình luận, ảnh trong nhóm sẽ bị xóa hẳn,{' '}
           <strong>không lấy lại được</strong> và không ai xem lại được.
         </p>
-        <p>Nếu chỉ muốn thôi quản lý, bạn có thể chuyển quyền trưởng nhóm cho người khác rồi rời nhóm.</p>
+        {group.memberCount > 1 && (
+          <p>Nếu chỉ muốn thôi quản lý, bạn có thể chuyển quyền trưởng nhóm cho người khác rồi rời nhóm.</p>
+        )}
         <label className="flex flex-col gap-1">
           <span className="font-semibold">Gõ lại tên nhóm</span>
           <span className="break-words text-muted select-all">{group.name}</span>

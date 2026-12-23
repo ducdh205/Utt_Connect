@@ -144,7 +144,7 @@ export function GroupManage({
           <h2 className="text-lg font-bold text-ink">Cài đặt nhóm</h2>
           <p className="text-muted">
             {group.approvePosts
-              ? 'Bài mới và bài sửa lại của thành viên phải chờ duyệt.'
+              ? 'Bài mới và bản sửa của thành viên phải chờ duyệt.'
               : 'Thành viên đăng bài là hiện ngay.'}
           </p>
           <div className="flex flex-wrap gap-2">

@@ -46,12 +46,14 @@ import { UsersService } from '../users/users.service';
 
 const NEW_POSTS_MAX = 100;
 
-const canInteract = (r: PostRow): boolean => !r.pendingAt && (!r.group || r.group.members.length > 0);
+/** Bài thường, hoặc bài của nhóm mà người này đang là thành viên. */
+const inGroup = (r: PostRow): boolean => !r.group || r.group.members.length > 0;
+const canInteract = (r: PostRow): boolean => !r.pendingAt && inGroup(r);
 const isGroupManager = (r: PostRow): boolean => !!r.group?.members.some((m) => m.role !== 'MEMBER');
 
 /** Tác giả sửa bài này thì bản sửa có phải chờ không; bài còn chờ lần đầu thì sửa thẳng. `r` đọc theo người xem là tác giả. */
 const editNeedsApproval = (r: PostRow): boolean =>
-  !r.pendingAt && !!r.group && needsApproval(r.group.approvePosts, r.group.members[0]?.role ?? null);
+  !r.pendingAt && !!r.group && needsApproval(r.group.approvePosts, r.group.members[0]?.role);
 
 /** Bài viết trên bảng tin. "Xóa" và "ẩn" đều là ẩn mềm: ghi hiddenAt, không xóa dòng. */
 @Injectable()
@@ -102,7 +104,8 @@ export class PostsService {
 
   /**
    * Tác giả sửa nội dung (và chủ đề nếu gửi kèm) bài của mình; ghi editedAt để người đọc biết bài đã sửa.
-   * Bài đã lên trong nhóm phải duyệt thì chỉ cất bản sửa chờ duyệt, bài đang đăng giữ nguyên.
+   * Bài trong nhóm chỉ sửa được khi còn là thành viên. Bài đã lên trong nhóm phải duyệt thì chỉ cất bản sửa chờ duyệt, bài
+   * đang đăng giữ nguyên.
    */
   async updatePost(authorId: string, postId: string, input: { body?: unknown; topic?: unknown }): Promise<PostDto> {
     const post = await this.requireVisible(authorId, postId);
@@ -114,10 +117,13 @@ export class PostsService {
     });
     assertClean(next.body);
     const newlyWaiting = await this.prisma.$transaction(async (tx) => {
+      // Lệnh cấm, mời ra khóa dòng của nhóm: chờ xong rồi mới đọc, để người vừa bị cấm không kịp sửa.
+      await tx.$executeRaw`SELECT 1 FROM "SocialGroup" WHERE "id" = ${post.groupId} FOR SHARE`;
       // Khóa dòng của bài rồi mới đọc: trưởng nhóm duyệt đúng lúc này thì bản chưa ai xem không được lên theo.
       await tx.$executeRaw`SELECT 1 FROM "Post" WHERE "id" = ${postId} FOR UPDATE`;
       const now = await tx.post.findFirst({ where: { id: postId, hiddenAt: null }, include: postInclude(authorId) });
       if (!now) throw notFound('Bài viết này không còn nữa.');
+      if (!inGroup(now)) throw forbidden('Bạn không còn là thành viên của nhóm nên không sửa được bài này.');
       const changed = next.topic !== now.topic || next.body !== now.body;
       const waits = changed && editNeedsApproval(now);
       await tx.post.update({
