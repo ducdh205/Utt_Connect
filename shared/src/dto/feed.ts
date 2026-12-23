@@ -17,6 +17,12 @@ export interface PostImageDto {
   height: number | null;
 }
 
+/** Phần sửa được của một bài. */
+export interface PostContent {
+  topic: Topic;
+  body: string;
+}
+
 export interface PostDto {
   id: string;
   author: PostAuthorDto;
@@ -42,6 +48,10 @@ export interface PostDto {
   pinnedAt: string | null;
   /** Đang chờ trưởng hoặc phó nhóm duyệt. */
   pending: boolean;
+  /** Bản sửa đang chờ duyệt của bài đã lên. Chỉ người viết và trưởng, phó nhóm nhận được; người khác luôn là null. */
+  pendingEdit: PostContent | null;
+  /** Người xem là tác giả, và nếu sửa bài lúc này thì bản sửa phải chờ duyệt. */
+  editNeedsApproval: boolean;
   /** Bình luận và thả cảm xúc được (bài trong nhóm: chỉ thành viên). */
   canInteract: boolean;
   /** Người xem là trưởng hoặc phó nhóm của bài này: ghim và xóa được. */

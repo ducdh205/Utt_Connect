@@ -2,12 +2,14 @@
 
 /* eslint-disable @next/next/no-img-element */
 import {
+  needsApproval,
   POST_BODY_MAX,
   POST_IMAGES_MAX,
   TOPICS,
   TOPIC_LABELS,
   type AttachmentDto,
   type PostDto,
+  type SocialGroupDto,
   type Topic,
 } from '@utt/shared';
 import { ChevronDown, ImagePlus, X } from 'lucide-react';
@@ -26,7 +28,7 @@ export function PostComposer({
   onClose,
   onPosted,
   pickOnOpen,
-  groupId,
+  group,
 }: {
   open: boolean;
   onClose: () => void;
@@ -34,7 +36,7 @@ export function PostComposer({
   /** Mở xong thì bật luôn hộp chọn ảnh (bấm "Ảnh" ở ô soạn bài). */
   pickOnOpen?: boolean;
   /** Đăng vào hội nhóm này thay vì bảng tin. */
-  groupId?: string;
+  group?: SocialGroupDto;
 }) {
   const { data: me } = useMe();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -82,7 +84,7 @@ export function PostComposer({
     setBusy(true);
     setError(null);
     try {
-      const post = await apiFetch<PostDto>(groupId ? `/groups/${groupId}/posts` : '/posts', {
+      const post = await apiFetch<PostDto>(group ? `/groups/${group.id}/posts` : '/posts', {
         method: 'POST',
         body: JSON.stringify({ topic, body, imageIds: images.map((i) => i.id) }),
       });
@@ -130,6 +132,12 @@ export function PostComposer({
           </label>
         </div>
       </div>
+      {group && (
+        <p className="text-sm break-words text-muted">
+          Đăng vào nhóm <strong className="text-ink">{group.name}</strong>
+          {needsApproval(group.approvePosts, group.myRole) && '. Bài sẽ chờ trưởng hoặc phó nhóm duyệt rồi mới hiện.'}
+        </p>
+      )}
       <div
         onDragOver={(e) => {
           e.preventDefault();

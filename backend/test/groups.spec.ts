@@ -52,6 +52,12 @@ describe('hội nhóm: lập, xem, sửa, giải tán', () => {
     });
   });
 
+  it('tên có nhiều khoảng trắng liền nhau thì gộp thành một, cả khi lập và khi sửa', async () => {
+    const g = await make(sv1, { name: 'Nhóm  Chạy \t Bộ' });
+    expect((await sv1.get(`/api/groups/${g.id}`)).body.name).toBe('Nhóm Chạy Bộ');
+    expect((await sv1.patch(`/api/groups/${g.id}`).send({ name: ' Nhóm   Đi  Bộ ' })).body.name).toBe('Nhóm Đi Bộ');
+  });
+
   it.each([
     ['tên trống', { name: '  ' }],
     ['tên quá dài', { name: 'a'.repeat(101) }],
@@ -198,6 +204,13 @@ describe('hội nhóm: lập, xem, sửa, giải tán', () => {
       expect((await sv1.delete(`/api/groups/${g.id}`)).status).toBe(422);
       expect((await sv2.delete(`/api/groups/${g.id}`).send({ name: 'Nhóm Sắp Tan' })).status).toBe(403);
       expect(await ctx.prisma.socialGroup.count()).toBe(1);
+    });
+
+    it.each(['Nhóm Sắp Tan', 'Nhóm  Sắp Tan', ' Nhóm Sắp   Tan '])('tên cũ lưu hai dấu cách: gõ "%s" vẫn giải tán được', async (typed) => {
+      const g = await filled();
+      await ctx.prisma.socialGroup.update({ where: { id: g.id }, data: { name: 'Nhóm  Sắp Tan' } });
+      expect((await sv1.delete(`/api/groups/${g.id}`).send({ name: 'NhómSắp Tan' })).status).toBe(422);
+      expect((await sv1.delete(`/api/groups/${g.id}`).send({ name: typed })).status).toBe(200);
     });
 
     it('mất hẳn nhóm, thành viên, bài, bình luận, ảnh; nhật ký giữ tên nhóm', async () => {

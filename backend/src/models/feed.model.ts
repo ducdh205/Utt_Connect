@@ -104,6 +104,7 @@ export const postInclude = (userId: string) =>
         id: true,
         name: true,
         visibility: true,
+        approvePosts: true,
         members: { where: { userId, status: 'ACTIVE' }, select: { role: true }, take: 1 },
       },
     },
@@ -112,6 +113,12 @@ export const postInclude = (userId: string) =>
     _count: { select: { reactions: true, comments: { where: { hiddenAt: null } } } },
   }) satisfies Prisma.PostInclude;
 export type PostRow = Prisma.PostGetPayload<{ include: ReturnType<typeof postInclude> }>;
+
+/** Bài có việc cho trưởng, phó nhóm: chờ duyệt lần đầu, hoặc đã lên và có bản sửa đang chờ. */
+export const WAITING_POST = {
+  hiddenAt: null,
+  OR: [{ pendingAt: { not: null } }, { editBody: { not: null } }],
+} satisfies Prisma.PostWhereInput;
 
 /** Tác giả bài viết hoặc bình luận; tài khoản không còn thì ghi "Người dùng đã xóa". */
 export function toAuthor(users: Map<string, User>, id: string): PostAuthorDto {

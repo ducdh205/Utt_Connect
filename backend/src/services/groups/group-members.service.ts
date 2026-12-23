@@ -61,11 +61,21 @@ export class GroupMembersService {
     return this.groups.get(userId, groupId);
   }
 
-  /** Rời nhóm, hủy yêu cầu hoặc từ chối lời mời. */
-  async leave(userId: string, groupId: string): Promise<void> {
+  /**
+   * Rời nhóm, hủy yêu cầu hoặc từ chối lời mời. `seenStatus` là trạng thái người bấm đang thấy: bấm Hủy yêu cầu đúng lúc
+   * vừa được duyệt thì không thành rời nhóm.
+   */
+  async leave(userId: string, groupId: string, seenStatus: unknown): Promise<void> {
+    const seen = parseInput(memberStatusSchema, seenStatus);
     await this.locked(userId, groupId, async (tx, { membership }) => {
       if (!membership) return;
       if (membership.status === 'BANNED') throw forbidden('Bạn đã bị cấm vào nhóm này.');
+      if (membership.status !== seen)
+        throw conflict(
+          membership.status === 'ACTIVE'
+            ? 'Bạn vừa được vào nhóm này. Muốn rời thì chọn Rời nhóm.'
+            : 'Trạng thái của bạn trong nhóm vừa đổi, hãy xem lại.',
+        );
       if (membership.role === 'LEADER') throw conflict('Hãy chuyển quyền trưởng nhóm trước khi rời.');
       await tx.socialGroupMember.delete({ where: { id: membership.id } });
     });
@@ -104,12 +114,16 @@ export class GroupMembersService {
     await this.notifyApproved(userId, groupId, name);
   }
 
-  /** Mời ra, từ chối yêu cầu, rút lời mời hoặc bỏ cấm: người đó trở lại thành người ngoài. */
-  async remove(actorId: string, groupId: string, userId: string): Promise<void> {
+  /**
+   * Mời ra, từ chối yêu cầu, rút lời mời hoặc bỏ cấm: người đó trở lại thành người ngoài. `seenStatus` là trạng thái người
+   * bấm đang thấy, cho biết họ định làm việc nào; trang đã cũ thì 409, không đoán.
+   */
+  async remove(actorId: string, groupId: string, userId: string, seenStatus: unknown): Promise<void> {
+    const seen = parseInput(memberStatusSchema, seenStatus);
     await this.locked(actorId, groupId, async (tx, view) => {
       this.access.assertManager(view);
       const current = await this.find(tx, groupId, userId);
-      if (!current) throw notFound(NOT_MEMBER);
+      if (current?.status !== seen) throw conflict('Trạng thái của người này vừa đổi, hãy xem lại.');
       this.assertOutranks(view, current);
       await tx.socialGroupMember.delete({ where: { id: current.id } });
     });

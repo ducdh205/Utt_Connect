@@ -1,16 +1,18 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { TOPIC_LABELS, type PostDto, type ReactionDto, type ReactionKind } from '@utt/shared';
+import { TOPIC_LABELS, type PostDto, type ReactionDto, type ReactionKind, type SocialGroupDto } from '@utt/shared';
 import { Check, ChevronRight, MessageCircle, Pencil, Pin, PinOff, X } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { Avatar } from '@/components/ui/Avatar';
 import { Card } from '@/components/ui/Card';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { ErrorNote } from '@/components/ui/ErrorNote';
 import { ImageGrid } from '@/components/ui/ImageGrid';
-import { apiFetch, errorMessage } from '@/lib/api';
-import { refreshGroup } from '@/lib/groups';
+import { ApiError, apiFetch, errorMessage } from '@/lib/api';
+import { groupKey, refreshGroup, refreshGroupInfo } from '@/lib/groups';
 import { patchPost, removePost } from '@/lib/post-cache';
 import { formatDateTime, formatRelative } from '@/lib/time';
 import { CommentSection } from './CommentSection';
@@ -19,6 +21,8 @@ import { ReactionButton, ReactionSummary } from './ReactionButton';
 
 const LONG_CHARS = 400;
 const LONG_LINES = 6;
+/** Bài dài hơn màn hình: lỗi vừa hiện phải nằm trong tầm mắt. */
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
 
 export function PostCard({
   post: initial,
@@ -26,19 +30,20 @@ export function PostCard({
   viewerId,
   initialComments,
   inGroup,
+  review,
   onDeleted,
-  onError,
 }: {
   /** Mở sẵn khung bình luận (bài mở từ thông báo). */
   initialComments?: boolean;
-  /** Đang ở trang của nhóm: ẩn tên nhóm, hiện nhãn "Đã ghim". */
+  /** Đang ở trang của nhóm: ẩn tên nhóm, hiện nhãn "Đã ghim" và mục ghim. */
   inGroup?: boolean;
+  /** Thẻ trong danh sách để duyệt: có bản sửa đang chờ thì hiện bản sửa, bài đang đăng nằm trong mục bấm để xem. */
+  review?: boolean;
   post: PostDto;
   canDelete: boolean;
   viewerId?: string;
   /** Nơi gọi tự giữ danh sách riêng thì bỏ bài ở đây; bảng tin và trang cá nhân đã được cập nhật sẵn. */
   onDeleted?: (id: string) => void;
-  onError: (message: string) => void;
 }) {
   const qc = useQueryClient();
   const [post, setPost] = useState(initial);
@@ -53,10 +58,18 @@ export function PostCard({
   const [showComments, setShowComments] = useState(!!initialComments);
   const [focusComment, setFocusComment] = useState(false);
   const [busy, setBusy] = useState(false);
-  const isLong = post.body.length > LONG_CHARS || post.body.split('\n').length > LONG_LINES;
+  const [error, setError] = useState<string | null>(null);
+  const [rejecting, setRejecting] = useState(false);
+  /** Bài không còn để xem (người khác vừa từ chối, vừa chặn tác giả): lời báo đứng vào chỗ thẻ bài. */
+  const [replacedBy, setReplacedBy] = useState<string | null>(null);
+  /** Bản sửa đang được duyệt ở thẻ này. Không ghi vào bài: bài đang đăng ở nơi khác vẫn phải là bản cũ. */
+  const edit = review ? post.pendingEdit : null;
+  const waiting = post.pending || !!edit;
+  const { topic, body } = edit ?? post;
+  const isLong = body.length > LONG_CHARS || body.split('\n').length > LONG_LINES;
   const [expanded, setExpanded] = useState(!isLong);
   const mine = viewerId === post.author.id;
-  const big = post.images.length === 0 && post.body.length <= 85 && !post.body.includes('\n');
+  const big = post.images.length === 0 && body.length <= 85 && !body.includes('\n');
 
   /** Đổi bài đang hiện và ghi vào các danh sách đang nhớ. */
   function update(change: (p: PostDto) => PostDto) {
@@ -64,53 +77,74 @@ export function PostCard({
     patchPost(qc, post.id, change);
   }
 
-  function drop() {
-    onDeleted?.(post.id);
-    removePost(qc, post.id);
-    if (post.group) void refreshGroup(qc, post.group.id);
-  }
-
-  /** Việc của trưởng và phó nhóm: duyệt, từ chối, ghim, bỏ ghim. */
-  async function moderate(action: 'approve' | 'reject' | 'pin', method: 'POST' | 'DELETE' = 'POST') {
-    if (busy || !post.group) return;
+  /** Làm một việc với bài; lỗi hiện ngay tại thẻ và mất đi khi thao tác lại. */
+  async function run(work: () => Promise<void>, fallback: string) {
     setBusy(true);
+    setError(null);
     try {
-      await apiFetch(`/groups/${post.group.id}/posts/${post.id}/${action}`, { method });
-      // Bài vừa duyệt phải hiện trên bảng tin của mình.
-      if (action === 'approve') void qc.resetQueries({ queryKey: ['feed'] });
-      await refreshGroup(qc, post.group.id);
+      await work();
     } catch (e) {
-      onError(errorMessage(e, 'Không thực hiện được. Hãy thử lại.'));
+      setError(errorMessage(e, fallback));
     } finally {
       setBusy(false);
     }
+  }
+
+  /** Việc của trưởng và phó nhóm: duyệt, từ chối, ghim, bỏ ghim. */
+  const moderate = (action: 'approve' | 'reject' | 'pin', method: 'POST' | 'DELETE' = 'POST') =>
+    run(async () => {
+      if (!post.group) return;
+      try {
+        // Gửi kèm bản đang nhìn: bài vừa đổi thì máy chủ không duyệt nhầm bản chưa ai xem.
+        const seen = action === 'pin' ? undefined : JSON.stringify({ topic, body });
+        await apiFetch(`/groups/${post.group.id}/posts/${post.id}/${action}`, { method, body: seen });
+      } catch (e) {
+        if (action === 'pin' || !(e instanceof ApiError) || e.status !== 409) throw e;
+        return showOutcome(post.group.id, e.message);
+      }
+      // Bài vừa duyệt phải hiện trên bảng tin của mình.
+      if (action === 'approve') void qc.resetQueries({ queryKey: ['feed'] });
+      await refreshGroup(qc, post.group.id);
+    }, 'Không thực hiện được. Hãy thử lại.');
+
+  /**
+   * Bài vừa được sửa, hoặc người khác vừa duyệt, từ chối, xóa: tải lại riêng bài để thẻ hiện đúng và nói chuyện gì đã xảy ra.
+   * Không tải lại cả danh sách bài chờ, vì thẻ sẽ biến mất cùng lời báo.
+   */
+  async function showOutcome(groupId: string, message: string) {
+    try {
+      const now = await apiFetch<PostDto>(`/posts/${post.id}`);
+      update(() => now);
+      if (now.pending || now.pendingEdit) setError(message);
+      else if (!edit) setError('Người khác vừa duyệt bài này, bài đã lên nhóm.');
+      else if (now.body === body && now.topic === topic) setError('Người khác vừa duyệt bản sửa này.');
+      else setError('Bản sửa này không còn chờ duyệt, bài đang đăng giữ nguyên.');
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status !== 404) throw e;
+      setReplacedBy(`Bài của ${authorName} không còn chờ duyệt: đã bị từ chối hoặc bị xóa.`);
+    }
+    await refreshGroupInfo(qc, groupId);
   }
 
   /** kind = null: bỏ cảm xúc. */
   async function react(kind: ReactionKind | null) {
     if (busy) return;
-    setBusy(true);
-    try {
+    await run(async () => {
       const r = await apiFetch<ReactionDto>(
         `/posts/${post.id}/react`,
         kind ? { method: 'POST', body: JSON.stringify({ kind }) } : { method: 'DELETE' },
       );
       update((p) => ({ ...p, ...r }));
-    } catch (e) {
-      onError(errorMessage(e, 'Không thả được cảm xúc.'));
-    } finally {
-      setBusy(false);
-    }
+    }, 'Không thả được cảm xúc.');
   }
 
-  async function remove() {
-    try {
+  const remove = () =>
+    run(async () => {
       await apiFetch(`/posts/${post.id}`, { method: 'DELETE' });
-      drop();
-    } catch (e) {
-      onError(errorMessage(e, 'Không xóa được bài viết.'));
-    }
-  }
+      onDeleted?.(post.id);
+      removePost(qc, post.id);
+      if (post.group) void refreshGroup(qc, post.group.id);
+    }, 'Không xóa được bài viết.');
 
   const authorHref = post.page ? `/pages/${post.page.id}` : `/u/${post.author.id}`;
   const authorName = post.page ? post.page.name : post.author.name;
@@ -118,6 +152,14 @@ export function PostCard({
     ? { label: 'Bỏ ghim', icon: <PinOff size={18} aria-hidden />, onSelect: () => void moderate('pin', 'DELETE') }
     : { label: 'Ghim bài', icon: <Pin size={18} aria-hidden />, onSelect: () => void moderate('pin') };
   const action = 'flex min-h-10 flex-1 items-center justify-center gap-2 rounded-md font-semibold hover:bg-hover';
+  const banned = !!post.group && qc.getQueryData<SocialGroupDto>(groupKey(post.group.id))?.myStatus === 'BANNED';
+
+  if (replacedBy)
+    return (
+      <Card className="p-4 break-words text-ink">
+        <p role="status">{replacedBy}</p>
+      </Card>
+    );
 
   return (
     <Card as="article" data-testid="post" className="flex flex-col">
@@ -131,7 +173,7 @@ export function PostCard({
           />
         </Link>
         <div className="min-w-0 flex-1">
-          <p className="leading-tight">
+          <p className="leading-tight break-words">
             <Link
               href={authorHref}
               data-testid={post.page ? 'post-page' : undefined}
@@ -154,15 +196,17 @@ export function PostCard({
               {formatRelative(post.createdAt)}
             </time>
             <span aria-hidden>·</span>
-            <span className="font-semibold text-info">{TOPIC_LABELS[post.topic]}</span>
+            <span className="font-semibold text-info">{TOPIC_LABELS[topic]}</span>
             {post.editedAt && (
               <>
                 <span aria-hidden>·</span>
                 <span title={`Sửa lúc ${formatDateTime(post.editedAt)}`}>Đã chỉnh sửa</span>
               </>
             )}
-            {post.pending && (
-              <span className="rounded-full bg-brand-soft px-2 font-semibold text-brand">Đang chờ duyệt</span>
+            {(waiting || (mine && post.pendingEdit)) && (
+              <span className="rounded-full bg-brand-soft px-2 font-semibold text-brand">
+                {edit ? 'Bài sửa lại' : post.pending ? 'Đang chờ duyệt' : 'Bản sửa đang chờ duyệt'}
+              </span>
             )}
             {inGroup && post.pinnedAt && (
               <span className="flex items-center gap-1 rounded-full bg-brand-soft px-2 font-semibold text-brand">
@@ -181,11 +225,11 @@ export function PostCard({
             ...(mine
               ? [{ label: 'Sửa bài viết', icon: <Pencil size={18} aria-hidden />, onSelect: () => setEditing(true) }]
               : []),
-            ...(post.canModerate && !post.pending ? [pinAction] : []),
+            ...(inGroup && post.canModerate && !waiting ? [pinAction] : []),
           ]}
           report={!mine}
           block={mine ? undefined : { userId: post.author.id, name: post.author.name }}
-          onBlocked={drop}
+          onBlocked={() => setReplacedBy(`Đã chặn ${post.author.name}. Bỏ chặn tại mục Cài đặt.`)}
           remove={
             canDelete || post.canModerate
               ? {
@@ -200,7 +244,7 @@ export function PostCard({
         <p
           className={`break-words whitespace-pre-wrap text-ink ${big ? 'text-2xl' : 'text-base'} ${expanded ? '' : 'line-clamp-5'}`}
         >
-          {post.body}
+          {body}
         </p>
         {!expanded && (
           <button type="button" onClick={() => setExpanded(true)} className="font-semibold text-ink hover:underline">
@@ -209,7 +253,19 @@ export function PostCard({
         )}
       </div>
       {post.images.length > 0 && <ImageGrid images={post.images} alt="Ảnh trong bài viết" />}
-      {post.pending ? (
+      {edit && (
+        <details className="mx-4 mb-2 rounded-lg border border-line px-3">
+          <summary className="cursor-pointer py-2.5 font-semibold text-ink">Xem bản đang đăng</summary>
+          <p className="text-sm font-semibold text-info">{TOPIC_LABELS[post.topic]}</p>
+          <p className="pb-3 break-words whitespace-pre-wrap text-ink">{post.body}</p>
+        </details>
+      )}
+      {error && (
+        <div ref={intoView} className="scroll-my-24 px-4 py-2">
+          <ErrorNote>{error}</ErrorNote>
+        </div>
+      )}
+      {waiting ? (
         post.canModerate && (
           <footer className="mx-4 flex gap-2 border-t border-line py-2">
             <button
@@ -219,17 +275,31 @@ export function PostCard({
               className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-accent font-bold text-on-accent disabled:opacity-50"
             >
               <Check size={20} aria-hidden />
-              Duyệt bài
+              {edit ? 'Duyệt bản sửa' : 'Duyệt bài'}
             </button>
             <button
               type="button"
               disabled={busy}
-              onClick={() => void moderate('reject')}
+              onClick={() => setRejecting(true)}
               className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-hover font-semibold text-ink disabled:opacity-50"
             >
               <X size={20} aria-hidden />
               Từ chối
             </button>
+            <ConfirmDialog
+              open={rejecting}
+              title={edit ? 'Từ chối bản sửa này?' : 'Từ chối bài này?'}
+              confirmLabel={edit ? 'Từ chối bản sửa' : 'Từ chối bài'}
+              errorFallback="Không từ chối được bài."
+              onClose={() => setRejecting(false)}
+              onConfirm={() => moderate('reject')}
+            >
+              <p>
+                {edit
+                  ? 'Bài đang đăng và bình luận vẫn giữ nguyên, chỉ bản sửa bị bỏ.'
+                  : 'Bài sẽ bị xóa và người viết được báo là bài bị từ chối.'}
+              </p>
+            </ConfirmDialog>
           </footer>
         )
       ) : (
@@ -280,16 +350,21 @@ export function PostCard({
           open
           post={post}
           onClose={() => setEditing(false)}
-          onSaved={(p) => update((old) => ({ ...old, body: p.body, topic: p.topic, editedAt: p.editedAt }))}
+          onSaved={({ body, topic, editedAt, pendingEdit, editNeedsApproval }) =>
+            update((old) => ({ ...old, body, topic, editedAt, pendingEdit, editNeedsApproval }))
+          }
         />
       )}
-      {showComments && (
+      {showComments && !waiting && (
         <CommentSection
           postId={post.id}
           readOnly={!post.canInteract}
           autoFocus={focusComment}
           onCommented={() => update((p) => ({ ...p, commentCount: p.commentCount + 1 }))}
         />
+      )}
+      {showComments && !waiting && !post.canInteract && !banned && (
+        <p className="px-4 pb-3 text-sm text-muted">Vào nhóm để bình luận.</p>
       )}
     </Card>
   );

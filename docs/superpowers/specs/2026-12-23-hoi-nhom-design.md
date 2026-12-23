@@ -40,6 +40,7 @@ Chỉ thành viên mới đăng bài, bình luận, thả cảm xúc, kể cả 
 - Trưởng nhóm phải chuyển quyền trước khi rời. Còn một mình thì giải tán.
 - Người bị cấm không vào lại, không xin vào và không được mời. Bỏ cấm thì thành người ngoài.
 - Bật duyệt bài: bài của thành viên thường chờ duyệt; bài của trưởng, phó nhóm lên ngay. Người viết thấy bài của mình đang chờ.
+- Sửa bài đã lên cũng phải duyệt lại (chủ dự án quyết ngày 2026-12-23), trừ bài của trưởng, phó nhóm. Chỉ bản sửa phải chờ: mọi người vẫn thấy bài cũ cùng bình luận, cảm xúc và ghim; chỉ người viết và trưởng, phó nhóm biết có bản sửa. Duyệt thì nội dung mới thay nội dung cũ và bài giữ nguyên giờ đăng, không nhảy lên đầu. Từ chối thì chỉ bỏ bản sửa, bài cũ còn nguyên. Mỗi bài có nhiều nhất một bản sửa đang chờ. Trưởng, phó chỉ duyệt được đúng bản họ đang nhìn.
 - Ghim tối đa 3 bài, nằm đầu thẻ Bài viết **(tự quyết)**.
 
 **Bài trong nhóm ở nơi khác**
@@ -59,7 +60,7 @@ Chỉ thành viên mới đăng bài, bình luận, thả cảm xúc, kể cả 
 ## Các quyết định nhỏ (tự quyết)
 
 - Không nới quyền xem: nhóm riêng tư hoặc ẩn không đổi thành công khai được, vì bài cũ sẽ lộ. Các hướng đổi khác đều được.
-- Bài được duyệt lấy giờ duyệt làm giờ đăng, để hiện đúng chỗ trên bảng tin.
+- Bài được duyệt lần đầu lấy giờ duyệt làm giờ đăng, để hiện đúng chỗ trên bảng tin.
 - Đổi từ riêng tư sang công khai không có, nên yêu cầu chờ chỉ mất khi được duyệt, bị từ chối hoặc người xin tự hủy.
 - Hai người chặn nhau thì không mời nhau vào nhóm được. Chặn không đẩy ai ra khỏi nhóm chung.
 - Người đang bị hạn chế đăng bài thì không lập nhóm được.

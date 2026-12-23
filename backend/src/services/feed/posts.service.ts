@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   attachmentUrl,
+  needsApproval,
   REACTION_KINDS,
   toSearch,
   type NewPostCountDto,
@@ -47,6 +48,10 @@ const NEW_POSTS_MAX = 100;
 
 const canInteract = (r: PostRow): boolean => !r.pendingAt && (!r.group || r.group.members.length > 0);
 const isGroupManager = (r: PostRow): boolean => !!r.group?.members.some((m) => m.role !== 'MEMBER');
+
+/** Tác giả sửa bài này thì bản sửa có phải chờ không; bài còn chờ lần đầu thì sửa thẳng. `r` đọc theo người xem là tác giả. */
+const editNeedsApproval = (r: PostRow): boolean =>
+  !r.pendingAt && !!r.group && needsApproval(r.group.approvePosts, r.group.members[0]?.role ?? null);
 
 /** Bài viết trên bảng tin. "Xóa" và "ẩn" đều là ẩn mềm: ghi hiddenAt, không xóa dòng. */
 @Injectable()
@@ -95,18 +100,61 @@ export class PostsService {
     return this.getPost(authorId, id);
   }
 
-  /** Tác giả sửa nội dung (và chủ đề nếu gửi kèm) bài của mình; ghi editedAt để người đọc biết bài đã sửa. */
+  /**
+   * Tác giả sửa nội dung (và chủ đề nếu gửi kèm) bài của mình; ghi editedAt để người đọc biết bài đã sửa.
+   * Bài đã lên trong nhóm phải duyệt thì chỉ cất bản sửa chờ duyệt, bài đang đăng giữ nguyên.
+   */
   async updatePost(authorId: string, postId: string, input: { body?: unknown; topic?: unknown }): Promise<PostDto> {
     const post = await this.requireVisible(authorId, postId);
     if (post.authorId !== authorId) throw forbidden('Bạn chỉ sửa được bài viết của mình.');
     await this.safety.assertNotRestricted(authorId, 'POST');
-    const data = parseInput(postSchema.pick({ topic: true, body: true }), {
+    const next = parseInput(postSchema.pick({ topic: true, body: true }), {
       topic: input.topic ?? post.topic,
       body: input.body,
     });
-    assertClean(data.body);
-    await this.prisma.post.update({ where: { id: postId }, data: { ...data, editedAt: this.clock.now() } });
+    assertClean(next.body);
+    const newlyWaiting = await this.prisma.$transaction(async (tx) => {
+      // Khóa dòng của bài rồi mới đọc: trưởng nhóm duyệt đúng lúc này thì bản chưa ai xem không được lên theo.
+      await tx.$executeRaw`SELECT 1 FROM "Post" WHERE "id" = ${postId} FOR UPDATE`;
+      const now = await tx.post.findFirst({ where: { id: postId, hiddenAt: null }, include: postInclude(authorId) });
+      if (!now) throw notFound('Bài viết này không còn nữa.');
+      const changed = next.topic !== now.topic || next.body !== now.body;
+      const waits = changed && editNeedsApproval(now);
+      await tx.post.update({
+        where: { id: postId },
+        data: waits
+          ? { editTopic: next.topic, editBody: next.body }
+          : { editTopic: null, editBody: null, ...(changed && { ...next, editedAt: this.clock.now() }) },
+      });
+      return waits && now.editBody === null;
+    });
+    if (newlyWaiting && post.group)
+      await this.notifyReviewers(
+        authorId,
+        post.group,
+        next.body,
+        (name, group) => `${name} sửa bài, chờ duyệt lại trong ${group}`,
+      );
     return this.getPost(authorId, postId);
+  }
+
+  /** Báo trưởng và phó nhóm có bài hoặc bản sửa cần duyệt. */
+  async notifyReviewers(
+    authorId: string,
+    group: { id: string; name: string },
+    body: string,
+    title: (author: string, group: string) => string,
+  ): Promise<void> {
+    const managers = await this.prisma.socialGroupMember.findMany({
+      where: { groupId: group.id, status: 'ACTIVE', role: { in: ['LEADER', 'DEPUTY'] } },
+      select: { userId: true },
+    });
+    const author = (await this.users.findById(authorId))?.name ?? 'Một người';
+    await this.notifications.notify(
+      managers.map((m) => m.userId),
+      'group.post_pending',
+      { title: title(author, group.name), body: excerpt(body), url: `/groups/${group.id}?tab=manage` },
+    );
   }
 
   /**
@@ -127,7 +175,7 @@ export class PostsService {
       include: postInclude(viewerId),
     });
     if (!row) throw notFound('Bài viết này không còn nữa.');
-    return (await this.toDtos([row]))[0];
+    return (await this.toDtos(viewerId, [row]))[0];
   }
 
   async listFeed(viewerId: string, { topic, departmentId, pageId, ...page }: ListFeedInput): Promise<Page<PostDto>> {
@@ -176,7 +224,7 @@ export class PostsService {
     const page = paginate(hits, limit, (r) => r.id);
     const ids = page.items.map((r) => r.id);
     const rows = await this.prisma.post.findMany({ where: { id: { in: ids } }, include: postInclude(viewerId) });
-    return { items: await this.toDtos(pickInOrder(ids, rows)), nextCursor: page.nextCursor };
+    return { items: await this.toDtos(viewerId, pickInOrder(ids, rows)), nextCursor: page.nextCursor };
   }
 
   /** Bài chưa ẩn mà người này xem được; không thì 404. */
@@ -272,10 +320,10 @@ export class PostsService {
       include: postInclude(viewerId),
     });
     const { items, nextCursor } = cursorPage(rows, limit);
-    return { items: await this.toDtos(items), nextCursor };
+    return { items: await this.toDtos(viewerId, items), nextCursor };
   }
 
-  private async toDtos(rows: PostRow[]): Promise<PostDto[]> {
+  private async toDtos(viewerId: string, rows: PostRow[]): Promise<PostDto[]> {
     const [authors, top] = await Promise.all([
       this.users.mapByIds(rows.map((r) => r.authorId)),
       this.topReactions(rows.map((r) => r.id)),
@@ -298,6 +346,11 @@ export class PostsService {
       editedAt: r.editedAt?.toISOString() ?? null,
       pinnedAt: r.pinnedAt?.toISOString() ?? null,
       pending: r.pendingAt !== null,
+      pendingEdit:
+        r.editBody !== null && this.access.canSeePendingEdit(viewerId, r)
+          ? { topic: r.editTopic as Topic, body: r.editBody }
+          : null,
+      editNeedsApproval: r.authorId === viewerId && editNeedsApproval(r),
       canInteract: canInteract(r),
       canModerate: isGroupManager(r),
     }));

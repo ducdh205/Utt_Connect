@@ -43,9 +43,12 @@ describe('hội nhóm: thành viên', () => {
   const setStatus = (groupId: string, who: Who, status: 'REQUESTED' | 'INVITED' | 'BANNED') =>
     ctx.prisma.socialGroupMember.create({ data: { groupId, userId: ids[who], status } });
   const join = (g: string, who: Who = 'outsider') => as[who].post(`/api/groups/${g}/join`);
-  const leave = (g: string, who: Who = 'outsider') => as[who].delete(`/api/groups/${g}/join`);
+  /** `seen`: trạng thái mà người bấm đang thấy trên trang; bỏ trống là trạng thái hiện tại. */
+  const leave = async (g: string, who: Who = 'outsider', seen?: string) =>
+    as[who].delete(`/api/groups/${g}/join`).send({ status: seen ?? (await row(g, who))?.status ?? 'ACTIVE' });
   const invite = (g: string, by: Who, who: Who = 'outsider') => as[by].post(`/api/groups/${g}/invites`).send({ userId: ids[who] });
-  const remove = (g: string, by: Who, who: Who) => as[by].delete(`/api/groups/${g}/members/${ids[who]}`);
+  const remove = async (g: string, by: Who, who: Who, seen?: string) =>
+    as[by].delete(`/api/groups/${g}/members/${ids[who]}`).send({ status: seen ?? (await row(g, who))?.status ?? 'ACTIVE' });
   const ban = (g: string, by: Who, who: Who) => as[by].post(`/api/groups/${g}/members/${ids[who]}/ban`);
   const setRole = (g: string, by: Who, who: Who, role: unknown) => as[by].patch(`/api/groups/${g}/members/${ids[who]}`).send({ role });
   const transfer = (g: string, by: Who, who: Who) => as[by].post(`/api/groups/${g}/transfer`).send({ userId: ids[who] });
@@ -206,7 +209,7 @@ describe('hội nhóm: thành viên', () => {
       await ctx.prisma.socialGroupMember.create({ data: { groupId: g, userId: other.id, role: 'DEPUTY' } });
       expect((await remove(g, 'deputy', 'leader')).status).toBe(403);
       expect((await ban(g, 'deputy', 'leader')).status).toBe(403);
-      expect((await as.deputy.delete(`/api/groups/${g}/members/${other.id}`)).status).toBe(403);
+      expect((await as.deputy.delete(`/api/groups/${g}/members/${other.id}`).send({ status: 'ACTIVE' })).status).toBe(403);
       expect((await remove(g, 'deputy', 'member')).status).toBe(200);
       expect(await row(g, 'member')).toBeNull();
     });
@@ -237,6 +240,51 @@ describe('hội nhóm: thành viên', () => {
       const g = await make();
       expect((await ban(g, 'leader', 'deputy')).status).toBe(200);
       expect(await row(g, 'deputy')).toMatchObject({ status: 'BANNED', role: 'MEMBER' });
+    });
+  });
+
+  describe('trang cũ: người bấm đang thấy trạng thái đã đổi', () => {
+    it.each([
+      ['Từ chối người vừa được duyệt', 'REQUESTED', 'ACTIVE'],
+      ['Rút lời mời người vừa vào', 'INVITED', 'ACTIVE'],
+      ['Từ chối người vừa bị cấm', 'REQUESTED', 'BANNED'],
+      ['Mời ra người vừa bị cấm', 'ACTIVE', 'BANNED'],
+    ])('%s: 409, không đổi gì', async (_label, seen, status) => {
+      const g = await make('PRIVATE');
+      await ctx.prisma.socialGroupMember.create({ data: { groupId: g, userId: ids.outsider, status: status as 'ACTIVE' } });
+      const res = await remove(g, 'deputy', 'outsider', seen);
+      expect(res.status).toBe(409);
+      expect(res.body.message).toBe('Trạng thái của người này vừa đổi, hãy xem lại.');
+      expect(await row(g, 'outsider')).toMatchObject({ status });
+    });
+
+    it.each(['REQUESTED', 'INVITED'])('tự hủy khi đang thấy %s mà vừa được vào nhóm: 409, vẫn ở trong nhóm', async (seen) => {
+      const g = await make('PRIVATE');
+      const res = await leave(g, 'member', seen);
+      expect(res.status).toBe(409);
+      expect(res.body.message).toBe('Bạn vừa được vào nhóm này. Muốn rời thì chọn Rời nhóm.');
+      expect(await row(g, 'member')).toMatchObject({ status: 'ACTIVE' });
+    });
+
+    it('hủy yêu cầu vừa bị từ chối: coi như xong', async () => {
+      expect((await leave(await make('PRIVATE'), 'outsider', 'REQUESTED')).status).toBe(200);
+    });
+
+    it('không gửi trạng thái đang thấy thì từ chối, không đoán', async () => {
+      const g = await make();
+      expect((await as.deputy.delete(`/api/groups/${g}/members/${ids.member}`)).status).toBe(422);
+      expect((await as.member.delete(`/api/groups/${g}/join`)).status).toBe(422);
+      expect(await row(g, 'member')).toMatchObject({ status: 'ACTIVE' });
+    });
+
+    it('duyệt và từ chối cùng lúc: chỉ một lệnh có hiệu lực', async () => {
+      const g = await make('PRIVATE');
+      for (let i = 0; i < 5; i++) {
+        await join(g);
+        const codes = (await Promise.all([approve(g, 'leader', 'outsider'), remove(g, 'deputy', 'outsider', 'REQUESTED')])).map((r) => r.status);
+        expect(codes.sort()).toEqual([200, 409]);
+        await ctx.prisma.socialGroupMember.deleteMany({ where: { groupId: g, userId: ids.outsider } });
+      }
     });
   });
 

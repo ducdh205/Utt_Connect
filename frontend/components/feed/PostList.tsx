@@ -2,7 +2,7 @@
 
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isStaff, type NewPostCountDto, type Page, type PostDto } from '@utt/shared';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Card } from '@/components/ui/Card';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { PostSkeleton } from '@/components/ui/Skeleton';
@@ -27,6 +27,7 @@ export function PostList({
   newCountPath,
   emptyText,
   inGroup,
+  review,
 }: {
   queryKey: unknown[];
   path: string;
@@ -35,10 +36,11 @@ export function PostList({
   emptyText?: string;
   /** Đang ở trang của hội nhóm: bài không cần nhắc lại tên nhóm. */
   inGroup?: boolean;
+  /** Danh sách để duyệt: bản sửa đang chờ hiện thay bài đang đăng. */
+  review?: boolean;
 }) {
   const qc = useQueryClient();
   const { data: me } = useMe();
-  const [note, setNote] = useState<string | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
 
   const loadPage = (cursor?: string) => {
@@ -88,7 +90,6 @@ export function PostList({
   return (
     <>
       {newCountPath && <NewPostsPill count={fresh.data?.count ?? 0} onShow={showNew} />}
-      {note && <ErrorNote>{note}</ErrorNote>}
       {q.isPending && emptyText && (
         <>
           <PostSkeleton />
@@ -110,10 +111,10 @@ export function PostList({
           viewerId={me?.id}
           canDelete={!!me && (me.id === p.author.id || isStaff(me.role))}
           inGroup={inGroup}
-          onError={setNote}
+          review={review}
         />
       ))}
-      <div ref={sentinel} aria-hidden className="h-1" />
+      {hasNextPage && <div ref={sentinel} aria-hidden className="h-1" />}
       {isFetchingNextPage && <PostSkeleton />}
       {isFetchNextPageError && !isFetchingNextPage && (
         <LoadError onRetry={() => void fetchNextPage()}>Không tải thêm được bài viết.</LoadError>

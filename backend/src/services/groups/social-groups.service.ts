@@ -1,10 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { toSearch, type Page, type SocialGroupDto } from '@utt/shared';
+import { cleanGroupName, toSearch, type Page, type SocialGroupDto } from '@utt/shared';
 import { CLOCK, type Clock } from '../../config/clock';
 import { PrismaService } from '../../config/prisma.service';
 import { StorageService } from '../../config/storage.service';
 import { Prisma } from '../../generated/prisma/client';
 import { PHOTO_MIMES, UNUSED_ATTACHMENT } from '../../models/chat.model';
+import { WAITING_POST } from '../../models/feed.model';
 import { coverUrlOf, groupInclude, groupSchema, groupUpdateSchema, type GroupRow } from '../../models/group.model';
 import { IMAGE_INVALID } from '../../models/user.model';
 import { pickInOrder } from '../../utils/collections';
@@ -99,7 +100,7 @@ export class SocialGroupsService {
   /** Mất hẳn: thành viên, bài, bình luận, ảnh đều bị xóa theo. Phải gõ lại đúng tên nhóm. */
   async disband(userId: string, groupId: string, confirmName: unknown): Promise<void> {
     const { group } = await this.access.requireLeader(userId, groupId);
-    if (typeof confirmName !== 'string' || confirmName.normalize('NFC').trim() !== group.name)
+    if (typeof confirmName !== 'string' || cleanGroupName(confirmName) !== cleanGroupName(group.name))
       throw invalid('Hãy gõ lại đúng tên nhóm để giải tán.');
     const files = await this.prisma.attachment.findMany({
       where: { OR: [{ coverGroupId: groupId }, { post: { groupId } }] },
@@ -139,7 +140,7 @@ export class SocialGroupsService {
           }),
           this.prisma.post.groupBy({
             by: ['groupId'],
-            where: { groupId: { in: managed }, pendingAt: { not: null }, hiddenAt: null },
+            where: { groupId: { in: managed }, ...WAITING_POST },
             _count: { _all: true },
           }),
         ])

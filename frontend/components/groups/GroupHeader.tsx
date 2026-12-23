@@ -12,7 +12,7 @@ import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
-import { canInvite, forgetGroup, refreshGroup } from '@/lib/groups';
+import { canInvite, forgetGroup, refreshGroup, refreshGroupInfo } from '@/lib/groups';
 import { InviteDialog } from './InviteDialog';
 
 const VISIBILITY_ICONS = { PUBLIC: Globe, PRIVATE: Lock, SECRET: EyeOff };
@@ -24,12 +24,15 @@ const plain = 'flex min-h-11 items-center gap-2 rounded-lg bg-hover px-4 font-se
 export function GroupHeader({
   group: g,
   onPickLeader,
+  onDisband,
   onManage,
   children,
 }: {
   group: SocialGroupDto;
   /** Trưởng nhóm muốn rời: mở danh sách thành viên để chọn người thay. */
   onPickLeader: () => void;
+  /** Trưởng nhóm muốn rời mà không còn ai để chuyển quyền: mở hộp giải tán. */
+  onDisband: () => void;
   onManage: () => void;
   children?: React.ReactNode;
 }) {
@@ -45,7 +48,7 @@ export function GroupHeader({
 
   /** Rời nhóm, hủy yêu cầu hoặc từ chối lời mời; nhóm ẩn thì từ đây không mở được nữa. */
   async function leave() {
-    await apiFetch(`/groups/${g.id}/join`, { method: 'DELETE' });
+    await apiFetch(`/groups/${g.id}/join`, { method: 'DELETE', body: JSON.stringify({ status: g.myStatus }) });
     if (g.visibility === 'SECRET') router.replace('/groups?tab=mine');
     await forgetGroup(qc, g.id);
   }
@@ -58,6 +61,8 @@ export function GroupHeader({
       await work();
     } catch (e) {
       setError(errorMessage(e, 'Không thực hiện được. Hãy thử lại.'));
+      // Lỗi thường là do trang đã cũ (vừa được duyệt, vừa bị cấm): tải lại để các nút đúng.
+      await refreshGroupInfo(qc, g.id);
     } finally {
       setBusy(false);
     }
@@ -154,7 +159,25 @@ export function GroupHeader({
           }}
         />
       )}
-      {leader ? (
+      {leader && g.memberCount === 1 ? (
+        <ConfirmDialog
+          open={leaving}
+          title="Bạn đang là trưởng nhóm"
+          confirmLabel="Giải tán nhóm"
+          errorFallback="Không mở được hộp giải tán."
+          onClose={() => setLeaving(false)}
+          onConfirm={async () => {
+            // Đóng hộp này trước, để hộp giải tán mở sau và giữ con trỏ.
+            setLeaving(false);
+            onDisband();
+          }}
+        >
+          <p>
+            Nhóm chỉ còn mình bạn nên muốn rời thì phải giải tán nhóm. Nếu muốn giữ nhóm, hãy mời thêm người rồi chuyển
+            quyền trưởng nhóm cho họ.
+          </p>
+        </ConfirmDialog>
+      ) : leader ? (
         <ConfirmDialog
           open={leaving}
           title="Bạn đang là trưởng nhóm"
@@ -163,10 +186,7 @@ export function GroupHeader({
           onClose={() => setLeaving(false)}
           onConfirm={async () => onPickLeader()}
         >
-          <p>
-            Hãy chuyển quyền trưởng nhóm cho một thành viên trước khi rời. Nếu nhóm không còn ai khác, bạn có thể giải
-            tán nhóm ở thẻ Quản lý.
-          </p>
+          <p>Hãy chuyển quyền trưởng nhóm cho một thành viên trước khi rời.</p>
         </ConfirmDialog>
       ) : (
         <ConfirmDialog

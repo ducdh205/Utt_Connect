@@ -188,7 +188,6 @@ function PostList({ items }: { items: PostDto[] }) {
             viewerId={me?.id}
             canDelete={!!me && (me.id === p.author.id || isStaff(me.role))}
             onDeleted={(id) => setGone((s) => new Set(s).add(id))}
-            onError={() => undefined}
           />
         ))}
     </div>

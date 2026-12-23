@@ -52,7 +52,7 @@ export function ConfirmDialog({
       className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface p-4 text-ink backdrop:bg-black/50"
     >
       <div className="flex flex-col gap-3">
-        <h2 className="text-lg font-bold text-brand">{title}</h2>
+        <h2 className="text-lg font-bold break-words text-brand">{title}</h2>
         <div className="flex flex-col gap-2">{children}</div>
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="flex gap-2">

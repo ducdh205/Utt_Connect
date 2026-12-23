@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../config/prisma.service';
-import { Prisma, type SocialGroupMember } from '../../generated/prisma/client';
+import { Prisma, type GroupRole, type SocialGroupMember } from '../../generated/prisma/client';
 import { groupInclude, type GroupRow } from '../../models/group.model';
 import { forbidden, notFound } from '../../utils/errors';
 
@@ -116,10 +116,7 @@ export class GroupAccessService {
     return {
       hiddenAt: null,
       pendingAt: null,
-      OR: [
-        { groupId: null },
-        { group: { hiddenAt: null, OR: [{ visibility: 'PUBLIC' }, this.joinedBy(viewerId)] } },
-      ],
+      OR: [{ groupId: null }, { group: { hiddenAt: null, OR: [{ visibility: 'PUBLIC' }, this.joinedBy(viewerId)] } }],
     };
   }
 
@@ -143,6 +140,14 @@ export class GroupAccessService {
         { group: { hiddenAt: null, members: { some: { ...active, role: { in: [...MANAGERS] } } } } },
       ],
     };
+  }
+
+  /** Bản sửa đang chờ duyệt: chỉ người viết và trưởng, phó nhóm được biết. */
+  canSeePendingEdit(
+    viewerId: string,
+    post: { authorId: string; group: { members: { role: GroupRole }[] } | null },
+  ): boolean {
+    return post.authorId === viewerId || !!post.group?.members.some((m) => m.role !== 'MEMBER');
   }
 
   async canSeePost(viewerId: string, postId: string): Promise<boolean> {

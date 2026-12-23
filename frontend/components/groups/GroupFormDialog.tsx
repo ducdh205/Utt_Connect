@@ -143,7 +143,9 @@ export function GroupFormDialog({
         />
         <span>
           <span className="block font-semibold text-ink">Duyệt bài trước khi đăng</span>
-          <span className="block text-sm text-muted">Bài của thành viên chờ trưởng hoặc phó nhóm duyệt.</span>
+          <span className="block text-sm text-muted">
+            Bài mới và bài sửa lại của thành viên chờ trưởng hoặc phó nhóm duyệt.
+          </span>
         </span>
       </label>
       {error && <ErrorNote>{error}</ErrorNote>}

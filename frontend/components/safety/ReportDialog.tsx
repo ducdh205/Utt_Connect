@@ -57,7 +57,7 @@ export function ReportDialog({
       className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface p-4 text-ink backdrop:bg-black/50"
     >
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
-        <h2 className="text-lg font-bold text-brand">Báo cáo {noun}</h2>
+        <h2 className="text-lg font-bold break-words text-brand">Báo cáo {noun}</h2>
         <label className="flex flex-col gap-1">
           <span>Lý do báo cáo</span>
           <textarea

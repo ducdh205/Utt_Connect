@@ -55,7 +55,6 @@ function FocusedPost() {
           canDelete={!!me && (me.id === q.data.author.id || isStaff(me.role))}
           initialComments
           onDeleted={() => setGone(true)}
-          onError={() => undefined}
         />
       )}
       <hr className="border-line" />

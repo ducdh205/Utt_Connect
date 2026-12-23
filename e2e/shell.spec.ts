@@ -53,6 +53,17 @@ test.describe('khung giao diện', () => {
     expect(width).toBeLessThanOrEqual(680);
   });
 
+  test('ô tìm kiếm trên thanh trên không đè lên nút Bảng tin', async ({ page }) => {
+    for (const [width, expected] of [[1024, 0], [1100, 0], [1280, 240]]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/');
+      const search = (await page.getByTestId('topbar').getByRole('search').boundingBox())!;
+      const nav = (await page.getByRole('navigation', { name: 'Điều hướng chính' }).boundingBox())!;
+      expect(search.x + search.width, `${width}px`).toBeLessThanOrEqual(nav.x);
+      expect(search.width).toBeGreaterThanOrEqual(expected || 180);
+    }
+  });
+
   test('1280px: menu tài khoản có trang cá nhân và Đăng xuất; tìm kiếm dẫn tới trang Tìm kiếm', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');

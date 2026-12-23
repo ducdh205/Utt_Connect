@@ -1,6 +1,6 @@
 'use client';
 
-import type { SocialGroupDto } from '@utt/shared';
+import { cleanGroupName, type SocialGroupDto } from '@utt/shared';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { apiFetch } from '@/lib/api';
@@ -16,12 +16,13 @@ export function DisbandDialog({
   onDone: () => void;
 }) {
   const [typed, setTyped] = useState('');
+  const matched = cleanGroupName(typed) === cleanGroupName(group.name);
   return (
     <ConfirmDialog
       open
       title="Giải tán nhóm?"
       confirmLabel="Giải tán nhóm"
-      confirmDisabled={typed.normalize('NFC').trim() !== group.name}
+      confirmDisabled={!matched}
       errorFallback="Không giải tán được nhóm."
       onClose={onClose}
       onConfirm={async () => {
@@ -46,6 +47,11 @@ export function DisbandDialog({
             className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base text-ink"
           />
         </label>
+        {typed.trim() && !matched && (
+          <p role="status" className="text-sm text-muted">
+            Chưa khớp tên nhóm.
+          </p>
+        )}
       </div>
     </ConfirmDialog>
   );

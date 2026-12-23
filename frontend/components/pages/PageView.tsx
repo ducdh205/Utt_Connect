@@ -154,7 +154,6 @@ export function PageView({ id }: { id: string }) {
           viewerId={me?.id}
           canDelete={!!me && (me.id === p.author.id || isStaff(me.role))}
           onDeleted={(pid) => setPosts((cur) => cur.filter((x) => x.id !== pid))}
-          onError={setNote}
         />
       ))}
       {postCursor && (

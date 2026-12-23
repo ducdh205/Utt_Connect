@@ -67,11 +67,15 @@ export class SocialGroupsController {
     return this.members.join(user.id, id);
   }
 
-  /** Rời nhóm, hủy yêu cầu hoặc từ chối lời mời. */
+  /** Rời nhóm, hủy yêu cầu hoặc từ chối lời mời; `status` là trạng thái đang thấy. */
   @Delete(':id/join')
   @HttpCode(200)
-  async leave(@CurrentUser() user: SessionUser, @Param('id', GROUP_ID) id: string) {
-    await this.members.leave(user.id, id);
+  async leave(
+    @CurrentUser() user: SessionUser,
+    @Param('id', GROUP_ID) id: string,
+    @Body() body: { status?: unknown } | undefined,
+  ) {
+    await this.members.leave(user.id, id, body?.status);
     return OK;
   }
 
@@ -132,15 +136,16 @@ export class SocialGroupsController {
     return OK;
   }
 
-  /** Mời ra, từ chối yêu cầu, rút lời mời hoặc bỏ cấm. */
+  /** Mời ra, từ chối yêu cầu, rút lời mời hoặc bỏ cấm, tùy `status` đang thấy. */
   @Delete(':id/members/:userId')
   @HttpCode(200)
   async removeMember(
     @CurrentUser() user: SessionUser,
     @Param('id', GROUP_ID) id: string,
     @Param('userId', USER_ID) userId: string,
+    @Body() body: { status?: unknown } | undefined,
   ) {
-    await this.members.remove(user.id, id, userId);
+    await this.members.remove(user.id, id, userId, body?.status);
     return OK;
   }
 
@@ -175,14 +180,16 @@ export class SocialGroupsController {
     return this.posts.listImages(user.id, id, page);
   }
 
+  /** Thân yêu cầu là chủ đề và nội dung đang nhìn, để không duyệt nhầm bản vừa đổi. */
   @Post(':id/posts/:postId/approve')
   @HttpCode(200)
   async approvePost(
     @CurrentUser() user: SessionUser,
     @Param('id', GROUP_ID) id: string,
     @Param('postId', POST_ID) postId: string,
+    @Body() seen: unknown,
   ) {
-    await this.posts.approve(user.id, id, postId);
+    await this.posts.settle(user.id, id, postId, 'approve', seen);
     return OK;
   }
 
@@ -192,8 +199,9 @@ export class SocialGroupsController {
     @CurrentUser() user: SessionUser,
     @Param('id', GROUP_ID) id: string,
     @Param('postId', POST_ID) postId: string,
+    @Body() seen: unknown,
   ) {
-    await this.posts.reject(user.id, id, postId);
+    await this.posts.settle(user.id, id, postId, 'reject', seen);
     return OK;
   }
 

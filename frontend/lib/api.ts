@@ -32,6 +32,14 @@ export function onSessionExpired(hook: () => void): () => void {
   return () => expiredHooks.delete(hook);
 }
 
+const deniedHooks = new Set<() => void>();
+
+/** Đăng ký việc cần làm khi API trả 403 hoặc 404: trang đang mở có thể đã cũ. Trả về hàm hủy đăng ký. */
+export function onAccessDenied(hook: () => void): () => void {
+  deniedHooks.add(hook);
+  return () => deniedHooks.delete(hook);
+}
+
 /** Đường dẫn nội bộ an toàn để quay lại sau khi đăng nhập (chặn chuyển sang trang ngoài, kể cả `//evil`, `/\evil`, `/<tab>/evil`). */
 export function safeNext(raw: string | null | undefined): string | null {
   const path = safeInternalPath(raw, typeof window === 'undefined' ? undefined : window.location.origin);
@@ -89,6 +97,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     }
     // /auth/* (đăng nhập sai mã, đăng xuất) tự xử lý 401 của mình.
     if (res.status === 401 && code === 'UNAUTHENTICATED' && !url.startsWith('/api/auth/')) handleSessionExpired();
+    if (res.status === 403 || res.status === 404) for (const hook of deniedHooks) hook();
     throw new ApiError(res.status, code, message);
   }
 

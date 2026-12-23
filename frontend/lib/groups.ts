@@ -44,13 +44,18 @@ export const useGroupMembers = (id: string, status: GroupMemberStatus) =>
 
 export const cursorParam = (cursor: string) => (cursor ? `&cursor=${encodeURIComponent(cursor)}` : '');
 
-/** Tải lại mọi thứ của một nhóm sau khi có thay đổi (thành viên, bài, cài đặt). */
-export async function refreshGroup(qc: QueryClient, id: string): Promise<void> {
-  // Thông tin nhóm trước: mất quyền xem thì các danh sách bên dưới tự gỡ khỏi trang, không gọi lại để rồi bị từ chối.
+/** Tải lại thông tin nhóm (số thành viên, số việc chờ duyệt), không đụng tới các danh sách đang mở. */
+export async function refreshGroupInfo(qc: QueryClient, id: string): Promise<void> {
   await Promise.all([
     qc.invalidateQueries({ queryKey: groupKey(id) }),
     qc.invalidateQueries({ queryKey: groupListsKey }),
   ]);
+}
+
+/** Tải lại mọi thứ của một nhóm sau khi có thay đổi (thành viên, bài, cài đặt). */
+export async function refreshGroup(qc: QueryClient, id: string): Promise<void> {
+  // Thông tin nhóm trước: mất quyền xem thì các danh sách bên dưới tự gỡ khỏi trang, không gọi lại để rồi bị từ chối.
+  await refreshGroupInfo(qc, id);
   await Promise.all(contentKeys(id).map((queryKey) => qc.invalidateQueries({ queryKey })));
 }
 

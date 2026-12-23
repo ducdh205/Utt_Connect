@@ -544,6 +544,9 @@ model Post {
   pendingAt    DateTime?
   /// Được ghim ở đầu nhóm.
   pinnedAt     DateTime?
+  /// Bản sửa đang chờ duyệt của bài đã lên; hai cột cùng có hoặc cùng null.
+  editTopic    String?
+  editBody     String?
 
   author     User        @relation(fields: [authorId], references: [id])
   page       Page?       @relation(fields: [pageId], references: [id])

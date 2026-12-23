@@ -43,8 +43,16 @@ describe('hội nhóm: bài viết và báo cáo', () => {
     as[who].post(`/api/groups/${g}/posts`).send({ topic: 'LIFE', body, ...extra });
   const bodies = async (g: string, who: Who, path = '') =>
     ((await as[who].get(`/api/groups/${g}/posts${path}`)).body.items as { body: string }[]).map((p) => p.body);
-  const act = (g: string, who: Who, postId: string, what: 'approve' | 'reject' | 'pin') =>
-    as[who].post(`/api/groups/${g}/posts/${postId}/${what}`);
+  /** `seen`: bản mà người duyệt đang nhìn; bỏ trống là bản mới nhất. */
+  const act = async (g: string, who: Who, postId: string, what: 'approve' | 'reject' | 'pin', seen?: { topic: string; body: string }) => {
+    const p = await ctx.prisma.post.findUniqueOrThrow({ where: { id: postId } });
+    return as[who].post(`/api/groups/${g}/posts/${postId}/${what}`).send(seen ?? { topic: p.editTopic ?? p.topic, body: p.editBody ?? p.body });
+  };
+  const edit = (who: Who, postId: string, body: string, topic = 'LIFE') => as[who].patch(`/api/posts/${postId}`).send({ topic, body });
+  const read = async (who: Who, postId: string) => (await as[who].get(`/api/posts/${postId}`)).body;
+  const waitingOf = async (g: string) => (await as.leader.get(`/api/groups/${g}`)).body.pendingPosts as number;
+  const notesOf = async (who: Who) =>
+    (await ctx.prisma.notification.findMany({ where: { userId: ids[who] }, orderBy: { createdAt: 'asc' } })).map((n) => n.payload as { title: string; url: string });
   const typesOf = async (who: Who) => (await ctx.prisma.notification.findMany({ where: { userId: ids[who] } })).map((n) => n.type);
 
   it('thành viên đăng bài kèm ảnh; người ngoài không đăng được', async () => {
@@ -129,6 +137,158 @@ describe('hội nhóm: bài viết và báo cáo', () => {
       const waiting = (await post(g, 'member')).body.id;
       expect((await act(other, 'outsider', waiting, 'approve')).status).toBe(409);
       expect((await act(other, 'outsider', waiting, 'pin')).status).toBe(404);
+    });
+  });
+
+  describe('sửa bài phải duyệt lại', () => {
+    /** Bài của thành viên đã lên trong nhóm bật duyệt, chưa có thông báo nào. */
+    async function live(extra: Record<string, unknown> = {}) {
+      const g = await make({ approvePosts: true, ...extra });
+      const id = (await post(g, 'member', 'Bản cũ')).body.id as string;
+      expect((await act(g, 'leader', id, 'approve')).status).toBe(200);
+      await ctx.prisma.notification.deleteMany();
+      return { g, id };
+    }
+
+    it('chỉ bản sửa phải chờ: người viết và trưởng, phó thấy bản sửa, người khác không biết là có', async () => {
+      const { g, id } = await live();
+      expect(await read('member', id)).toMatchObject({ editNeedsApproval: true, pendingEdit: null });
+      const res = await edit('member', id, 'Bản mới tinh', 'QA');
+      expect(res.status).toBe(200);
+      const pendingEdit = { topic: 'QA', body: 'Bản mới tinh' };
+      expect(res.body).toMatchObject({ body: 'Bản cũ', topic: 'LIFE', editedAt: null, pending: false, canInteract: true, pendingEdit });
+      expect(await read('deputy', id)).toMatchObject({ body: 'Bản cũ', pendingEdit, editNeedsApproval: false });
+
+      await ctx.prisma.socialGroupMember.create({ data: { groupId: g, userId: ids.outsider } });
+      const paths = [`/api/posts/${id}`, `/api/groups/${g}/posts`, `/api/groups/${g}/posts/pending`, '/api/feed', '/api/search/posts?q=ban'];
+      for (const path of paths) {
+        const seen = await as.outsider.get(path);
+        expect(seen.status).toBe(200);
+        expect(seen.text).not.toContain('Bản mới tinh');
+        expect(seen.text).not.toContain('"pendingEdit":{');
+      }
+      for (const who of ['outsider', 'member', 'leader'] as const)
+        expect((await as[who].get('/api/search/posts?q=tinh')).body.items).toEqual([]);
+      expect((await as.outsider.post(`/api/posts/${id}/comments`).send({ body: 'Hay' })).status).toBe(201);
+      expect(await bodies(g, 'member', '/pending')).toEqual([]);
+    });
+
+    it('trưởng, phó được báo một lần và có thêm một việc; sửa tiếp thì thay bản chờ', async () => {
+      const { g, id } = await live();
+      await edit('member', id, 'Sửa lần một');
+      await edit('member', id, 'Sửa lần hai');
+      expect(await waitingOf(g)).toBe(1);
+      const note = { title: 'Bạn member sửa bài, chờ duyệt lại trong Nhóm Thử', url: `/groups/${g}?tab=manage` };
+      for (const who of ['leader', 'deputy'] as const) expect(await notesOf(who)).toEqual([expect.objectContaining(note)]);
+      const { items } = (await as.leader.get(`/api/groups/${g}/posts/pending`)).body;
+      expect(items).toEqual([expect.objectContaining({ id, body: 'Bản cũ', pendingEdit: { topic: 'LIFE', body: 'Sửa lần hai' } })]);
+    });
+
+    it('duyệt: nội dung mới thay nội dung cũ, giữ bình luận, cảm xúc, ghim và giờ đăng', async () => {
+      const { g, id } = await live();
+      await as.deputy.post(`/api/posts/${id}/comments`).send({ body: 'Hay' });
+      await as.deputy.post(`/api/posts/${id}/react`).send({ kind: 'LIKE' });
+      await act(g, 'leader', id, 'pin');
+      const before = await read('leader', id);
+      const newer = (await post(g, 'deputy', 'Đăng sau')).body.id;
+      await ctx.prisma.notification.deleteMany();
+      await edit('member', id, 'Bản mới', 'QA');
+      expect((await act(g, 'member', id, 'approve')).status).toBe(403);
+      expect((await act(g, 'deputy', id, 'approve')).status).toBe(200);
+      expect(await read('leader', id)).toEqual({ ...before, body: 'Bản mới', topic: 'QA', editedAt: expect.any(String) });
+      expect((await as.leader.get(`/api/feed/new-count?after=${newer}`)).body.count).toBe(0);
+      expect(await waitingOf(g)).toBe(0);
+      expect(await notesOf('member')).toEqual([expect.objectContaining({ title: 'Bản sửa bài của bạn trong Nhóm Thử đã được duyệt', url: `/?post=${id}` })]);
+      expect((await act(g, 'leader', id, 'approve')).status).toBe(409);
+    });
+
+    it('từ chối: chỉ bỏ bản sửa, bài cũ còn nguyên', async () => {
+      const { g, id } = await live();
+      const before = await read('member', id);
+      await edit('member', id, 'Bản mới');
+      expect((await act(g, 'leader', id, 'reject')).status).toBe(200);
+      expect(await read('member', id)).toEqual(before);
+      expect(await waitingOf(g)).toBe(0);
+      expect(await notesOf('member')).toEqual([
+        expect.objectContaining({ title: 'Bản sửa bài của bạn trong Nhóm Thử không được duyệt, bài cũ vẫn giữ nguyên', url: `/?post=${id}` }),
+      ]);
+    });
+
+    it.each(['approve', 'reject'] as const)('%s đúng bản đang nhìn: nội dung đã đổi thì 409 và bản mới vẫn chờ', async (what) => {
+      const { g, id } = await live();
+      await edit('member', id, 'Bản một');
+      const seen = { topic: 'LIFE', body: 'Bản một' };
+      await edit('member', id, 'Bản hai');
+      const first = (await post(g, 'member', 'Chờ lần đầu')).body.id;
+      await edit('member', first, 'Chờ lần đầu, đã sửa');
+      for (const [postId, old] of [[id, seen], [first, { topic: 'LIFE', body: 'Chờ lần đầu' }]] as const) {
+        const res = await act(g, 'leader', postId, what, old);
+        expect(res.status).toBe(409);
+        expect(res.body.message).toBe('Bài vừa được sửa, hãy xem lại bản mới.');
+      }
+      expect(await waitingOf(g)).toBe(2);
+      expect((await as.leader.post(`/api/groups/${g}/posts/${id}/${what}`)).status).toBe(422);
+      expect(await bodies(g, 'outsider')).toEqual(['Bản cũ']);
+    });
+
+    it('sửa đúng lúc trưởng nhóm duyệt bài lần đầu: nội dung chưa ai xem không tự lên', async () => {
+      const g = await make({ approvePosts: true });
+      for (let i = 0; i < 8; i++) {
+        const id = (await post(g, 'member', 'Bản đã xem')).body.id;
+        await Promise.all([act(g, 'leader', id, 'approve', { topic: 'LIFE', body: 'Bản đã xem' }), edit('member', id, 'Bản lén')]);
+        const p = await ctx.prisma.post.findUniqueOrThrow({ where: { id } });
+        expect(p.pendingAt !== null || p.body === 'Bản đã xem').toBe(true);
+      }
+    });
+
+    it('trưởng, phó sửa hoặc nhóm tắt duyệt thì lên ngay và thay luôn bản đang chờ', async () => {
+      const { g, id } = await live();
+      const own = (await post(g, 'deputy', 'Của phó')).body.id;
+      expect((await edit('deputy', own, 'Của phó, đã sửa')).body).toMatchObject({ body: 'Của phó, đã sửa', editedAt: expect.any(String), pendingEdit: null, editNeedsApproval: false });
+      await edit('member', id, 'Bản chờ');
+      await as.leader.patch(`/api/groups/${g}`).send({ approvePosts: false });
+      expect(await read('member', id)).toMatchObject({ body: 'Bản cũ', pendingEdit: { body: 'Bản chờ' }, editNeedsApproval: false });
+      expect(await waitingOf(g)).toBe(1);
+      expect((await edit('member', id, 'Bản chờ')).body).toMatchObject({ body: 'Bản chờ', editedAt: expect.any(String), pendingEdit: null });
+      expect(await waitingOf(g)).toBe(0);
+    });
+
+    it('bài đang chờ lần đầu thì sửa thẳng vào bài, không báo thêm', async () => {
+      const g = await make({ approvePosts: true });
+      const id = (await post(g, 'member', 'Chờ nhé')).body.id;
+      expect((await edit('member', id, 'Chờ nhé, đã sửa')).body).toMatchObject({ body: 'Chờ nhé, đã sửa', pending: true, pendingEdit: null, editNeedsApproval: false });
+      expect(await waitingOf(g)).toBe(1);
+      expect(await notesOf('leader')).toHaveLength(1);
+    });
+
+    it('không đổi gì thì không chờ, không báo, không ghi đã sửa; sửa về như bài đang đăng thì bỏ bản chờ', async () => {
+      const { g, id } = await live();
+      expect((await edit('member', id, ' Bản cũ ')).body).toMatchObject({ editedAt: null, pendingEdit: null });
+      expect(await notesOf('leader')).toEqual([]);
+      await edit('member', id, 'Bản mới');
+      expect((await edit('member', id, 'Bản cũ')).body).toMatchObject({ body: 'Bản cũ', editedAt: null, pendingEdit: null });
+      expect(await waitingOf(g)).toBe(0);
+      const plain = (await as.member.post('/api/posts').send({ topic: 'LIFE', body: 'Bài thường' })).body.id;
+      expect((await edit('member', plain, 'Bài thường')).body.editedAt).toBeNull();
+    });
+
+    it('tác giả đã rời: bản sửa vẫn duyệt được, không báo; rời rồi sửa cũng phải chờ', async () => {
+      const { g, id } = await live();
+      await edit('member', id, 'Bản mới');
+      await as.member.delete(`/api/groups/${g}/join`).send({ status: 'ACTIVE' });
+      expect((await act(g, 'leader', id, 'approve')).status).toBe(200);
+      expect((await read('outsider', id)).body).toBe('Bản mới');
+      expect(await notesOf('member')).toEqual([]);
+      expect((await edit('member', id, 'Sửa sau khi rời')).body).toMatchObject({ body: 'Bản mới', pendingEdit: { body: 'Sửa sau khi rời' } });
+    });
+
+    it('bài bị xóa thì việc chờ giảm', async () => {
+      const { g, id } = await live();
+      await edit('member', id, 'Bản mới');
+      expect(await waitingOf(g)).toBe(1);
+      await as.member.delete(`/api/posts/${id}`);
+      expect(await waitingOf(g)).toBe(0);
+      expect((await act(g, 'leader', id, 'approve')).status).toBe(409);
     });
   });
 

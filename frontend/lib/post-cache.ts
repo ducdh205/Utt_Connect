@@ -19,7 +19,7 @@ export function patchPost(qc: QueryClient, id: string, change: (post: PostDto) =
   mapItems(qc, (items) => items.map((p) => (p.id === id ? change(p) : p)));
 }
 
-/** Bỏ một bài khỏi mọi danh sách (vừa xóa, hoặc vừa chặn tác giả). */
+/** Bỏ một bài vừa xóa khỏi mọi danh sách. */
 export function removePost(qc: QueryClient, id: string): void {
   mapItems(qc, (items) => items.filter((p) => p.id !== id));
 }

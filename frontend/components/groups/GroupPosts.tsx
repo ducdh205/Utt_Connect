@@ -18,15 +18,18 @@ export function GroupPosts({ group }: { group: SocialGroupDto }) {
   return (
     <div className="flex flex-col gap-4">
       {member && <ComposerBox onOpen={(img) => setComposing(img ? 'image' : 'text')} />}
-      {!member && <p className="text-muted">Vào nhóm để đăng bài, bình luận và thả cảm xúc.</p>}
+      {!member && group.myStatus !== 'BANNED' && (
+        <p className="text-muted">Vào nhóm để đăng bài, bình luận và thả cảm xúc.</p>
+      )}
       {member && !isManager(group) && <PostList queryKey={[...key, 'pending']} path={`${path}/pending`} inGroup />}
       <PostList queryKey={[...key, 'pinned']} path={`${path}/pinned`} inGroup />
-      <PostList queryKey={[...key, 'all']} path={path} emptyText="Chưa có bài viết nào khác." inGroup />
+      {/* Câu này đúng cả khi phía trên đã có bài ghim hoặc bài chờ duyệt. */}
+      <PostList queryKey={[...key, 'all']} path={path} emptyText="Chưa có bài viết mới nào." inGroup />
       {member && (
         <PostComposer
           open={composing !== false}
           pickOnOpen={composing === 'image'}
-          groupId={group.id}
+          group={group}
           onClose={() => setComposing(false)}
           onPosted={() => {
             void refreshGroup(qc, group.id);

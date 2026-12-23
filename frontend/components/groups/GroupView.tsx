@@ -3,13 +3,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { PostSkeleton } from '@/components/ui/Skeleton';
 import { Tabs } from '@/components/ui/Tabs';
-import { ApiError, errorMessage } from '@/lib/api';
-import { forgetGroup, isManager, refreshGroup, useGroup } from '@/lib/groups';
+import { ApiError, errorMessage, onAccessDenied } from '@/lib/api';
+import { forgetGroup, groupKey, isManager, refreshGroup, refreshGroupInfo, useGroup } from '@/lib/groups';
 import { DisbandDialog } from './DisbandDialog';
 import { GroupAbout } from './GroupAbout';
 import { GroupFormDialog } from './GroupFormDialog';
@@ -28,6 +28,16 @@ export function GroupView({ id }: { id: string }) {
   const wanted = useSearchParams().get('tab');
   const [dialog, setDialog] = useState<'edit' | 'disband' | null>(null);
   const { data: group, error } = useGroup(id);
+
+  // Vừa bị mời ra, hoặc nhóm vừa bị giải tán hay ẩn: việc đầu tiên bị từ chối thì xem lại nhóm để trang chuyển sang màn
+  // đúng. Đang tải nhóm thì thôi, vì chính lần tải đó có thể là việc bị từ chối (gọi lại sẽ lặp mãi).
+  useEffect(
+    () =>
+      onAccessDenied(() => {
+        if (!qc.isFetching({ queryKey: groupKey(id) })) void refreshGroupInfo(qc, id);
+      }),
+    [qc, id],
+  );
 
   // Lỗi mạng khi tải lại thì giữ trang đang xem; nhóm không còn (hoặc không còn quyền) thì báo ngay.
   if (error && (!group || (error instanceof ApiError && error.status === 404)))
@@ -54,12 +64,17 @@ export function GroupView({ id }: { id: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <GroupHeader group={group} onPickLeader={() => go('members')} onManage={() => go('manage')}>
+      <GroupHeader
+        group={group}
+        onPickLeader={() => go('members')}
+        onDisband={() => setDialog('disband')}
+        onManage={() => go('manage')}
+      >
         {group.canViewContent && <Tabs<Tab> label="Mục trong nhóm" value={tab} onChange={go} items={items} />}
       </GroupHeader>
       {!group.canViewContent ? (
         <>
-          <p className="text-muted">Vào nhóm để xem bài viết, ảnh và thành viên.</p>
+          {group.myStatus !== 'BANNED' && <p className="text-muted">Vào nhóm để xem bài viết, ảnh và thành viên.</p>}
           <GroupAbout group={group} />
         </>
       ) : tab === 'about' ? (

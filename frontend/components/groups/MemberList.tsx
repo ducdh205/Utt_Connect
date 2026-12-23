@@ -25,7 +25,7 @@ export function PersonRow({
         <Avatar name={user.name} id={user.id} src={user.avatarUrl} size="md" />
         <span className="min-w-0">
           <span className="block truncate font-semibold text-ink">{user.name}</span>
-          {detail && <span className="block truncate text-sm text-muted">{detail}</span>}
+          {detail && <span className="block text-sm break-words text-muted">{detail}</span>}
         </span>
       </Link>
       {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}

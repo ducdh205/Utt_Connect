@@ -23,8 +23,15 @@ export const GROUP_ROLE_LABELS: Record<GroupRole, string> = {
   MEMBER: 'Thành viên',
 };
 
+/** Bài mới và bài sửa lại của người này có phải chờ duyệt không. `role` null: đã rời nhóm. */
+export const needsApproval = (approvePosts: boolean, role: GroupRole | null): boolean =>
+  approvePosts && role !== 'LEADER' && role !== 'DEPUTY';
+
 export const GROUP_MEMBER_STATUSES = ['ACTIVE', 'REQUESTED', 'INVITED', 'BANNED'] as const;
 export type GroupMemberStatus = (typeof GROUP_MEMBER_STATUSES)[number];
+
+/** Tên nhóm đúng như khi hiện trên màn hình: khoảng trắng liền nhau tính là một. Dùng khi lưu và khi so tên để giải tán. */
+export const cleanGroupName = (s: string): string => s.normalize('NFC').replace(/\s+/g, ' ').trim();
 
 export const GROUP_NAME_MAX = 100;
 export const GROUP_DESCRIPTION_MAX = 1000;

@@ -1,5 +1,6 @@
 import {
   attachmentUrl,
+  cleanGroupName,
   GROUP_DESCRIPTION_MAX,
   GROUP_MEMBER_STATUSES,
   GROUP_NAME_MAX,
@@ -26,7 +27,7 @@ export const groupSchema = z.object({
       tooLong: `Tên nhóm tối đa ${GROUP_NAME_MAX} ký tự.`,
     },
     GROUP_NAME_MAX,
-  ),
+  ).transform(cleanGroupName),
   description: optionalText('Giới thiệu nhóm', GROUP_DESCRIPTION_MAX).optional(),
   rules: optionalText('Nội quy nhóm', GROUP_RULES_MAX).optional(),
   visibility: z.enum(GROUP_VISIBILITIES, { error: 'Kiểu nhóm không hợp lệ.' }),
@@ -37,6 +38,13 @@ export const groupUpdateSchema = groupSchema.partial().extend({
   /** id ảnh PNG/JPEG vừa tải lên; null để bỏ ảnh bìa. */
   coverId: z.string({ error: IMAGE_INVALID }).min(1, IMAGE_INVALID).nullable().optional(),
 });
+
+const SEEN_INVALID = 'Hãy tải lại trang rồi xem lại bài trước khi duyệt.';
+/** Nội dung bài mà người duyệt đang nhìn. */
+export const seenPostSchema = z.object(
+  { topic: z.string({ error: SEEN_INVALID }), body: z.string({ error: SEEN_INVALID }) },
+  { error: SEEN_INVALID },
+);
 
 export const memberStatusSchema = z.enum(GROUP_MEMBER_STATUSES, { error: 'Trạng thái thành viên không hợp lệ.' });
 export const memberRoleSchema = z.enum(['DEPUTY', 'MEMBER'], { error: 'Vai trò trong nhóm không hợp lệ.' });

@@ -71,6 +71,9 @@ export function CommentSection({
             <ErrorNote>Không tải được bình luận.</ErrorNote>
           </li>
         )}
+        {readOnly && q.isSuccess && comments.length === 0 && (
+          <li className="text-sm text-muted">Chưa có bình luận nào.</li>
+        )}
         {comments.map((c) => (
           <li key={c.id} data-testid="comment" className="flex items-start gap-2">
             <Link href={`/u/${c.author.id}`} aria-label={c.author.name}>

@@ -1,12 +1,12 @@
 'use client';
 
 import { POST_BODY_MAX, TOPICS, TOPIC_LABELS, type PostDto, type Topic } from '@utt/shared';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ComposerDialog } from '@/components/ui/ComposerDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 
-/** "Sửa bài viết": đổi nội dung và chủ đề của bài mình đã đăng (ảnh giữ nguyên). */
+/** "Sửa bài viết": đổi nội dung và chủ đề của bài mình đã đăng (ảnh giữ nguyên). Chỉ gắn vào trang khi đang mở. */
 export function PostEditDialog({
   open,
   post,
@@ -18,24 +18,21 @@ export function PostEditDialog({
   onClose: () => void;
   onSaved: (p: PostDto) => void;
 }) {
-  const [topic, setTopic] = useState<Topic>(post.topic);
-  const [body, setBody] = useState(post.body);
+  // Có bản sửa đang chờ thì sửa tiếp bản đó. Giữ nguyên lúc mở, để danh sách tải lại không xóa chữ đang gõ.
+  const [initial] = useState(post.pendingEdit ?? post);
+  const [topic, setTopic] = useState<Topic>(initial.topic);
+  const [body, setBody] = useState(initial.body);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    setTopic(post.topic);
-    setBody(post.body);
-    setError(null);
-  }, [open, post.topic, post.body]);
-
-  const changed = body.trim() !== post.body.trim() || topic !== post.topic;
+  const changed = body.trim() !== initial.body.trim() || topic !== initial.topic;
+  // Còn bản sửa đang chờ mà nay không phải duyệt nữa: bấm Lưu là đăng luôn bản đó, dù không gõ thêm gì.
+  const nothingToSend = !changed && (!post.pendingEdit || post.editNeedsApproval);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy || !body.trim()) return;
-    if (!changed) return onClose();
+    if (nothingToSend) return onClose();
     setBusy(true);
     setError(null);
     try {
@@ -85,13 +82,18 @@ export function PostEditDialog({
         autoFocus
         className="w-full resize-y rounded-lg border border-line bg-surface p-3 text-base text-ink focus:outline-none"
       />
+      {post.editNeedsApproval && (
+        <p className="text-sm text-muted">
+          Bản sửa sẽ chờ trưởng hoặc phó nhóm duyệt. Trong lúc chờ, mọi người vẫn thấy bài cũ.
+        </p>
+      )}
       {error && <ErrorNote>{error}</ErrorNote>}
       <button
         type="submit"
         disabled={busy || !body.trim()}
         className="min-h-10 w-full rounded-md bg-accent font-bold text-on-accent disabled:bg-hover disabled:text-muted"
       >
-        {busy ? 'Đang lưu…' : 'Lưu'}
+        {post.editNeedsApproval ? (busy ? 'Đang gửi…' : 'Gửi duyệt') : busy ? 'Đang lưu…' : 'Lưu'}
       </button>
     </ComposerDialog>
   );

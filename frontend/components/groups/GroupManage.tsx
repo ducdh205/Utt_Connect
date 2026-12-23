@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/Card';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { groupPostsKey, refreshGroup } from '@/lib/groups';
+import { MemberConfirmDialog } from './MemberConfirmDialog';
 import { MemberList } from './MemberList';
 
 const primary = 'min-h-11 rounded-lg bg-accent px-4 font-bold text-on-accent disabled:opacity-50';
@@ -26,13 +27,16 @@ export function GroupManage({
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [banning, setBanning] = useState<SocialGroupMemberDto | null>(null);
 
   async function act(m: SocialGroupMemberDto, approve: boolean) {
     setBusy(true);
     setError(null);
     try {
       const path = `/groups/${group.id}/members/${m.user.id}`;
-      await (approve ? apiFetch(`${path}/approve`, { method: 'POST' }) : apiFetch(path, { method: 'DELETE' }));
+      await (approve
+        ? apiFetch(`${path}/approve`, { method: 'POST' })
+        : apiFetch(path, { method: 'DELETE', body: JSON.stringify({ status: m.status }) }));
     } catch (e) {
       setError(errorMessage(e, 'Không thực hiện được. Hãy thử lại.'));
     } finally {
@@ -72,6 +76,15 @@ export function GroupManage({
               >
                 Từ chối
               </button>
+              <button
+                type="button"
+                disabled={busy}
+                aria-label={`Cấm ${m.user.name}`}
+                onClick={() => setBanning(m)}
+                className={plain}
+              >
+                Cấm
+              </button>
             </>
           )}
         />
@@ -82,6 +95,7 @@ export function GroupManage({
           queryKey={[...groupPostsKey(group.id), 'pending']}
           path={`/groups/${group.id}/posts/pending`}
           inGroup
+          review
         />
         {group.pendingPosts === 0 && <p className="text-muted">Không có bài nào đang chờ.</p>}
       </section>
@@ -129,7 +143,9 @@ export function GroupManage({
         <Card as="section" className="flex flex-col gap-3 p-4">
           <h2 className="text-lg font-bold text-ink">Cài đặt nhóm</h2>
           <p className="text-muted">
-            {group.approvePosts ? 'Bài của thành viên phải chờ duyệt.' : 'Thành viên đăng bài là hiện ngay.'}
+            {group.approvePosts
+              ? 'Bài mới và bài sửa lại của thành viên phải chờ duyệt.'
+              : 'Thành viên đăng bài là hiện ngay.'}
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={onEdit} className={plain}>
@@ -145,6 +161,11 @@ export function GroupManage({
           </div>
         </Card>
       )}
+      <MemberConfirmDialog
+        group={group}
+        asking={banning && { kind: 'ban', member: banning }}
+        onClose={() => setBanning(null)}
+      />
     </div>
   );
 }
