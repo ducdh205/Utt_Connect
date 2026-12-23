@@ -11,6 +11,7 @@ import {
   HelpCircle,
   MessageCircle,
   ShieldAlert,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -29,6 +30,7 @@ function iconFor(type: string): LucideIcon {
   if (type === 'answer.accepted') return CheckCircle2;
   if (type === 'deadline.due') return CalendarClock;
   if (type.startsWith('user.')) return ShieldAlert;
+  if (type.startsWith('group.')) return Users;
   if (type.startsWith('section.') || type.startsWith('course.')) return GraduationCap;
   return Bell;
 }

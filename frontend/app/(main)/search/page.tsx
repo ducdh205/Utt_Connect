@@ -4,15 +4,7 @@ import { Search } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { TABS, type Tab, enc, SearchResults } from '@/components/search/SearchResults';
-
-function useDebounced(value: string, ms = 250) {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return v;
-}
+import { useDebounced } from '@/lib/debounce';
 
 function SearchView() {
   const router = useRouter();
@@ -46,8 +38,8 @@ function SearchView() {
           <Search size={18} aria-hidden className="text-muted" />
           <input
             type="search"
-            aria-label="Tìm người, bài viết, tin bán, tin nhắn"
-            placeholder="Tìm người, bài viết, tin bán, tin nhắn…"
+            aria-label="Tìm người, bài viết, hội nhóm, tin bán, tin nhắn"
+            placeholder="Tìm người, bài viết, hội nhóm, tin bán…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             autoFocus
@@ -71,7 +63,8 @@ function SearchView() {
       </div>
       {!term ? (
         <p className="text-muted">
-          Gõ tên bạn bè, mã sinh viên, nội dung bài viết, món đồ cần mua hoặc câu trong tin nhắn. Không cần gõ dấu.
+          Gõ tên bạn bè, mã sinh viên, nội dung bài viết, tên nhóm, món đồ cần mua hoặc câu trong tin nhắn. Không cần gõ
+          dấu.
         </p>
       ) : (
         <SearchResults term={term} tab={tab} onMore={(t) => go({ tab: t })} />

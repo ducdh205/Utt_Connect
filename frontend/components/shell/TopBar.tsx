@@ -42,7 +42,7 @@ export function TopBar() {
                 aria-label={label}
                 title={label}
                 aria-current={active ? 'page' : undefined}
-                className={`flex w-24 items-center justify-center border-b-[3px] xl:w-28 ${active ? 'border-accent text-accent' : 'border-transparent text-on-bar hover:bg-on-bar/10'}`}
+                className={`flex w-20 items-center justify-center border-b-[3px] xl:w-24 ${active ? 'border-accent text-accent' : 'border-transparent text-on-bar hover:bg-on-bar/10'}`}
               >
                 <Icon size={26} aria-hidden />
               </Link>

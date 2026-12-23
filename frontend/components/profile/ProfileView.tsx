@@ -60,6 +60,11 @@ export function ProfileView({ id }: { id: string }) {
     }
   }
 
+  const saveImage = (field: 'avatarId' | 'coverId') => async (attachmentId: string) =>
+    saved(
+      await apiFetch<ProfileDto>('/me/profile', { method: 'PATCH', body: JSON.stringify({ [field]: attachmentId }) }),
+    );
+
   function saved(p: ProfileDto) {
     qc.setQueryData(profileKey(id), p);
     void qc.invalidateQueries({ queryKey: meKey });
@@ -89,7 +94,7 @@ export function ProfileView({ id }: { id: string }) {
               <ImageButton
                 kind="cover"
                 label="Đổi ảnh bìa"
-                onSaved={saved}
+                save={saveImage('coverId')}
                 onError={setNote}
                 className="absolute right-4 bottom-4"
               />
@@ -106,7 +111,7 @@ export function ProfileView({ id }: { id: string }) {
                 <ImageButton
                   kind="avatar"
                   label="Đổi ảnh đại diện"
-                  onSaved={saved}
+                  save={saveImage('avatarId')}
                   onError={setNote}
                   className="absolute right-1 bottom-1"
                 />

@@ -13,6 +13,7 @@ export function ComposerDialog({
   onClose,
   dirty,
   busy,
+  discardText = 'Bỏ bài viết này? Nội dung bạn đã nhập sẽ mất.',
   onSubmit,
   children,
 }: {
@@ -22,6 +23,8 @@ export function ComposerDialog({
   /** Có nội dung chưa đăng: hỏi trước khi đóng. */
   dirty?: boolean;
   busy?: boolean;
+  /** Câu hỏi khi đóng lúc đang có nội dung chưa lưu. */
+  discardText?: string;
   onSubmit: (e: React.FormEvent) => void;
   children: React.ReactNode;
 }) {
@@ -29,7 +32,7 @@ export function ComposerDialog({
 
   function requestClose() {
     if (busy) return;
-    if (dirty && !window.confirm('Bỏ bài viết này? Nội dung bạn đã nhập sẽ mất.')) return;
+    if (dirty && !window.confirm(discardText)) return;
     ref.current?.close();
   }
 

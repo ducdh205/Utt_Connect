@@ -11,6 +11,7 @@ export function ConfirmDialog({
   title,
   children,
   confirmLabel,
+  confirmDisabled = false,
   errorFallback,
   onClose,
   onConfirm,
@@ -19,6 +20,8 @@ export function ConfirmDialog({
   title: string;
   children: React.ReactNode;
   confirmLabel: string;
+  /** Khóa nút xác nhận khi chưa đủ điều kiện (vd. chưa gõ đúng tên). */
+  confirmDisabled?: boolean;
   errorFallback: string;
   onClose: () => void;
   onConfirm: () => Promise<void>;
@@ -62,7 +65,7 @@ export function ConfirmDialog({
           </button>
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || confirmDisabled}
             onClick={() => void run()}
             className="min-h-11 flex-1 rounded-lg bg-accent px-4 font-bold text-on-accent disabled:opacity-50"
           >

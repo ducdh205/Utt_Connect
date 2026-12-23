@@ -1,21 +1,21 @@
 'use client';
 
-import { type AttachmentDto, type ProfileDto } from '@utt/shared';
+import { type AttachmentDto } from '@utt/shared';
 import { Camera } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { apiFetch, errorMessage } from '@/lib/api';
 
-/** Nút máy ảnh tròn: chọn ảnh, tải lên, đặt làm ảnh đại diện hoặc ảnh bìa. */
+/** Nút máy ảnh tròn: chọn ảnh, tải lên rồi gọi `save` để đặt làm ảnh đại diện hoặc ảnh bìa. */
 export function ImageButton({
   kind,
   label,
-  onSaved,
+  save,
   onError,
   className = '',
 }: {
   kind: 'avatar' | 'cover';
   label: string;
-  onSaved: (p: ProfileDto) => void;
+  save: (attachmentId: string) => Promise<void>;
   onError: (m: string | null) => void;
   className?: string;
 }) {
@@ -32,12 +32,7 @@ export function ImageButton({
       const form = new FormData();
       form.append('file', file);
       const att = await apiFetch<AttachmentDto>('/uploads', { method: 'POST', body: form });
-      onSaved(
-        await apiFetch<ProfileDto>('/me/profile', {
-          method: 'PATCH',
-          body: JSON.stringify(kind === 'avatar' ? { avatarId: att.id } : { coverId: att.id }),
-        }),
-      );
+      await save(att.id);
     } catch (err) {
       onError(errorMessage(err, 'Không đổi được ảnh.'));
     } finally {

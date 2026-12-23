@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { TOPIC_LABELS, type PostDto, type ReactionDto, type ReactionKind } from '@utt/shared';
-import { MessageCircle, Pencil } from 'lucide-react';
+import { Check, ChevronRight, MessageCircle, Pencil, Pin, PinOff, X } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
@@ -10,6 +10,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Card } from '@/components/ui/Card';
 import { ImageGrid } from '@/components/ui/ImageGrid';
 import { apiFetch, errorMessage } from '@/lib/api';
+import { refreshGroup } from '@/lib/groups';
 import { patchPost, removePost } from '@/lib/post-cache';
 import { formatDateTime, formatRelative } from '@/lib/time';
 import { CommentSection } from './CommentSection';
@@ -24,11 +25,14 @@ export function PostCard({
   canDelete,
   viewerId,
   initialComments,
+  inGroup,
   onDeleted,
   onError,
 }: {
   /** Mở sẵn khung bình luận (bài mở từ thông báo). */
   initialComments?: boolean;
+  /** Đang ở trang của nhóm: ẩn tên nhóm, hiện nhãn "Đã ghim". */
+  inGroup?: boolean;
   post: PostDto;
   canDelete: boolean;
   viewerId?: string;
@@ -63,6 +67,23 @@ export function PostCard({
   function drop() {
     onDeleted?.(post.id);
     removePost(qc, post.id);
+    if (post.group) void refreshGroup(qc, post.group.id);
+  }
+
+  /** Việc của trưởng và phó nhóm: duyệt, từ chối, ghim, bỏ ghim. */
+  async function moderate(action: 'approve' | 'reject' | 'pin', method: 'POST' | 'DELETE' = 'POST') {
+    if (busy || !post.group) return;
+    setBusy(true);
+    try {
+      await apiFetch(`/groups/${post.group.id}/posts/${post.id}/${action}`, { method });
+      // Bài vừa duyệt phải hiện trên bảng tin của mình.
+      if (action === 'approve') void qc.resetQueries({ queryKey: ['feed'] });
+      await refreshGroup(qc, post.group.id);
+    } catch (e) {
+      onError(errorMessage(e, 'Không thực hiện được. Hãy thử lại.'));
+    } finally {
+      setBusy(false);
+    }
   }
 
   /** kind = null: bỏ cảm xúc. */
@@ -93,6 +114,9 @@ export function PostCard({
 
   const authorHref = post.page ? `/pages/${post.page.id}` : `/u/${post.author.id}`;
   const authorName = post.page ? post.page.name : post.author.name;
+  const pinAction = post.pinnedAt
+    ? { label: 'Bỏ ghim', icon: <PinOff size={18} aria-hidden />, onSelect: () => void moderate('pin', 'DELETE') }
+    : { label: 'Ghim bài', icon: <Pin size={18} aria-hidden />, onSelect: () => void moderate('pin') };
   const action = 'flex min-h-10 flex-1 items-center justify-center gap-2 rounded-md font-semibold hover:bg-hover';
 
   return (
@@ -116,6 +140,14 @@ export function PostCard({
               {authorName}
             </Link>
             {post.page && <span className="text-sm text-muted"> · đăng bởi {post.author.name}</span>}
+            {post.group && !inGroup && (
+              <>
+                <ChevronRight size={16} aria-label="trong nhóm" className="mx-0.5 inline text-muted" />
+                <Link href={`/groups/${post.group.id}`} className="font-semibold text-ink hover:underline">
+                  {post.group.name}
+                </Link>
+              </>
+            )}
           </p>
           <p className="flex flex-wrap items-center gap-x-1 text-sm text-muted">
             <time dateTime={post.createdAt} title={formatDateTime(post.createdAt)}>
@@ -129,6 +161,15 @@ export function PostCard({
                 <span title={`Sửa lúc ${formatDateTime(post.editedAt)}`}>Đã chỉnh sửa</span>
               </>
             )}
+            {post.pending && (
+              <span className="rounded-full bg-brand-soft px-2 font-semibold text-brand">Đang chờ duyệt</span>
+            )}
+            {inGroup && post.pinnedAt && (
+              <span className="flex items-center gap-1 rounded-full bg-brand-soft px-2 font-semibold text-brand">
+                <Pin size={14} aria-hidden />
+                Đã ghim
+              </span>
+            )}
           </p>
         </div>
         <SafetyMenu
@@ -136,16 +177,22 @@ export function PostCard({
           targetType="POST"
           targetId={post.id}
           noun="bài viết"
-          actions={
-            mine
+          actions={[
+            ...(mine
               ? [{ label: 'Sửa bài viết', icon: <Pencil size={18} aria-hidden />, onSelect: () => setEditing(true) }]
-              : []
-          }
+              : []),
+            ...(post.canModerate && !post.pending ? [pinAction] : []),
+          ]}
           report={!mine}
           block={mine ? undefined : { userId: post.author.id, name: post.author.name }}
           onBlocked={drop}
           remove={
-            canDelete ? { confirm: 'Xóa bài viết này? Bài sẽ biến mất khỏi bảng tin.', onConfirm: remove } : undefined
+            canDelete || post.canModerate
+              ? {
+                  confirm: `Xóa bài viết này? Bài sẽ biến mất khỏi ${post.group ? 'nhóm' : 'bảng tin'}.`,
+                  onConfirm: remove,
+                }
+              : undefined
           }
         />
       </header>
@@ -162,43 +209,72 @@ export function PostCard({
         )}
       </div>
       {post.images.length > 0 && <ImageGrid images={post.images} alt="Ảnh trong bài viết" />}
-      <div className="mx-4 flex items-center justify-between py-2 text-sm text-muted">
-        <span className="flex items-center gap-1">
-          {likes > 0 && <ReactionSummary top={post.topReactions} />}
-          <span
-            data-testid="like-count"
-            aria-label={`${likes} lượt bày tỏ cảm xúc`}
-            className={likes === 0 ? 'sr-only' : undefined}
-          >
-            {likes}
-          </span>
-        </span>
-        <button type="button" onClick={() => setShowComments((v) => !v)} className="hover:underline">
-          <span data-testid="comment-count">{post.commentCount}</span> bình luận
-        </button>
-      </div>
-      <footer className="mx-4 flex gap-1 border-t border-line py-1">
-        <ReactionButton
-          mine={post.myReaction}
-          disabled={busy}
-          className={action}
-          onPick={(k) => void react(k)}
-          onClear={() => void react(null)}
-        />
-        <button
-          type="button"
-          aria-label="Bình luận"
-          aria-expanded={showComments}
-          onClick={() => {
-            setShowComments(true);
-            setFocusComment(true);
-          }}
-          className={`${action} text-muted`}
-        >
-          <MessageCircle size={20} aria-hidden />
-          <span aria-hidden>Bình luận</span>
-        </button>
-      </footer>
+      {post.pending ? (
+        post.canModerate && (
+          <footer className="mx-4 flex gap-2 border-t border-line py-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void moderate('approve')}
+              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-accent font-bold text-on-accent disabled:opacity-50"
+            >
+              <Check size={20} aria-hidden />
+              Duyệt bài
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void moderate('reject')}
+              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-hover font-semibold text-ink disabled:opacity-50"
+            >
+              <X size={20} aria-hidden />
+              Từ chối
+            </button>
+          </footer>
+        )
+      ) : (
+        <>
+          <div className="mx-4 flex items-center justify-between py-2 text-sm text-muted">
+            <span className="flex items-center gap-1">
+              {likes > 0 && <ReactionSummary top={post.topReactions} />}
+              <span
+                data-testid="like-count"
+                aria-label={`${likes} lượt bày tỏ cảm xúc`}
+                className={likes === 0 ? 'sr-only' : undefined}
+              >
+                {likes}
+              </span>
+            </span>
+            <button type="button" onClick={() => setShowComments((v) => !v)} className="hover:underline">
+              <span data-testid="comment-count">{post.commentCount}</span> bình luận
+            </button>
+          </div>
+          {post.canInteract && (
+            <footer className="mx-4 flex gap-1 border-t border-line py-1">
+              <ReactionButton
+                mine={post.myReaction}
+                disabled={busy}
+                className={action}
+                onPick={(k) => void react(k)}
+                onClear={() => void react(null)}
+              />
+              <button
+                type="button"
+                aria-label="Bình luận"
+                aria-expanded={showComments}
+                onClick={() => {
+                  setShowComments(true);
+                  setFocusComment(true);
+                }}
+                className={`${action} text-muted`}
+              >
+                <MessageCircle size={20} aria-hidden />
+                <span aria-hidden>Bình luận</span>
+              </button>
+            </footer>
+          )}
+        </>
+      )}
       {editing && (
         <PostEditDialog
           open
@@ -210,6 +286,7 @@ export function PostCard({
       {showComments && (
         <CommentSection
           postId={post.id}
+          readOnly={!post.canInteract}
           autoFocus={focusComment}
           onCommented={() => update((p) => ({ ...p, commentCount: p.commentCount + 1 }))}
         />

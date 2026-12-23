@@ -43,7 +43,7 @@ test.describe('khung giao diện', () => {
     await page.goto('/');
     const top = page.getByTestId('topbar');
     const tabs = top.getByRole('navigation', { name: 'Điều hướng chính' });
-    await expect(tabs.getByRole('link')).toHaveCount(5);
+    await expect(tabs.getByRole('link')).toHaveCount(6);
     await expect(tabs.getByRole('link', { name: 'Bảng tin' })).toHaveAttribute('aria-current', 'page');
     await expect(top.getByRole('searchbox', { name: 'Tìm trên UTT Connect' })).toBeVisible();
     await expect(page.getByTestId('side-nav')).toBeVisible();

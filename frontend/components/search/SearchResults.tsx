@@ -1,10 +1,19 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { isStaff, type ListingDto, type MessageDto, type Page, type PersonDto, type PostDto } from '@utt/shared';
+import {
+  isStaff,
+  type ListingDto,
+  type MessageDto,
+  type Page,
+  type PersonDto,
+  type PostDto,
+  type SocialGroupDto,
+} from '@utt/shared';
 import Link from 'next/link';
 import { useState } from 'react';
 import { PostCard } from '@/components/feed/PostCard';
+import { GroupList } from '@/components/groups/GroupCard';
 import { ListingCard } from '@/components/market/ListingCard';
 import { Avatar } from '@/components/ui/Avatar';
 import { Card } from '@/components/ui/Card';
@@ -18,6 +27,7 @@ export const TABS = [
   { id: 'all', label: 'Tất cả' },
   { id: 'people', label: 'Mọi người' },
   { id: 'posts', label: 'Bài viết' },
+  { id: 'groups', label: 'Hội nhóm' },
   { id: 'market', label: 'Chợ' },
   { id: 'messages', label: 'Tin nhắn' },
 ] as const;
@@ -48,6 +58,11 @@ export function SearchResults({ term, tab, onMore }: { term: string; tab: Tab; o
     queryFn: () => apiFetch<Page<PostDto>>(`/search/posts?q=${enc(term)}&limit=20`),
     enabled: all || tab === 'posts',
   });
+  const groups = useQuery({
+    queryKey: ['search', 'groups', term],
+    queryFn: () => apiFetch<Page<SocialGroupDto>>(`/groups?q=${enc(term)}&limit=20`),
+    enabled: all || tab === 'groups',
+  });
   const listings = useQuery({
     queryKey: ['search', 'listings', term],
     queryFn: () => apiFetch<Page<ListingDto>>(`/market/listings?q=${enc(term)}&limit=20`),
@@ -74,6 +89,13 @@ export function SearchResults({ term, tab, onMore }: { term: string; tab: Tab; o
       q: posts,
       body: <PostList items={cut(posts.data?.items)} />,
       count: posts.data?.items.length,
+    },
+    {
+      id: 'groups' as const,
+      title: 'Hội nhóm',
+      q: groups,
+      body: <GroupList items={cut(groups.data?.items)} />,
+      count: groups.data?.items.length,
     },
     {
       id: 'market' as const,

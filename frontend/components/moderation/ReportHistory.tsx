@@ -21,6 +21,7 @@ const UNHIDABLE = new Set<ReportTargetType>([
   'QUESTION',
   'ANSWER',
   'COURSE_REVIEW',
+  'GROUP',
 ]);
 
 const STATUS_LABEL: Record<string, string> = { RESOLVED: 'Đã xử lý', DISMISSED: 'Đã bỏ qua' };

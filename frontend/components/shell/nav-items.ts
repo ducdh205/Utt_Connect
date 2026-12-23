@@ -2,6 +2,7 @@ import {
   Bell,
   CalendarDays,
   GraduationCap,
+  Handshake,
   Home,
   Menu,
   MessageCircle,
@@ -36,7 +37,8 @@ export const TOP_TABS: NavItem[] = [
   { href: '/', label: 'Bảng tin', icon: Home },
   { href: '/classes', label: 'Lớp học', icon: GraduationCap },
   { href: '/market', label: 'Chợ', icon: ShoppingBag },
-  { href: '/community', label: 'Cộng đồng', icon: Users },
+  { href: '/groups', label: 'Hội nhóm', icon: Users },
+  { href: '/community', label: 'Cộng đồng', icon: Handshake },
   { href: '/calendar', label: 'Lịch', icon: CalendarDays },
 ];
 
@@ -44,7 +46,8 @@ export const TOP_TABS: NavItem[] = [
 export const SHORTCUTS: NavItem[] = [
   { href: '/chat', label: 'Tin nhắn', icon: MessageCircle },
   { href: '/classes', label: 'Lớp học', icon: GraduationCap },
-  { href: '/community', label: 'Cộng đồng', icon: Users },
+  { href: '/groups', label: 'Hội nhóm', icon: Users },
+  { href: '/community', label: 'Cộng đồng', icon: Handshake },
   { href: '/calendar', label: 'Lịch', icon: CalendarDays },
   { href: '/market', label: 'Chợ', icon: ShoppingBag },
   { href: '/notifications', label: 'Thông báo', icon: Bell },

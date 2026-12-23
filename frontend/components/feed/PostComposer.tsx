@@ -26,12 +26,15 @@ export function PostComposer({
   onClose,
   onPosted,
   pickOnOpen,
+  groupId,
 }: {
   open: boolean;
   onClose: () => void;
   onPosted: (p: PostDto) => void;
   /** Mở xong thì bật luôn hộp chọn ảnh (bấm "Ảnh" ở ô soạn bài). */
   pickOnOpen?: boolean;
+  /** Đăng vào hội nhóm này thay vì bảng tin. */
+  groupId?: string;
 }) {
   const { data: me } = useMe();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -79,7 +82,7 @@ export function PostComposer({
     setBusy(true);
     setError(null);
     try {
-      const post = await apiFetch<PostDto>('/posts', {
+      const post = await apiFetch<PostDto>(groupId ? `/groups/${groupId}/posts` : '/posts', {
         method: 'POST',
         body: JSON.stringify({ topic, body, imageIds: images.map((i) => i.id) }),
       });

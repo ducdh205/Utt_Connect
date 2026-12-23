@@ -12,6 +12,7 @@ export const TARGET_LABELS: Record<ReportTargetType, string> = {
   QUESTION: 'Câu hỏi môn học',
   ANSWER: 'Câu trả lời',
   COURSE_REVIEW: 'Kinh nghiệm môn học',
+  GROUP: 'Hội nhóm',
 };
 
 export const reportsKey = ['mod-reports'] as const;

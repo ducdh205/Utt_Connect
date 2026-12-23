@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
+
 interface TabItem<T extends string> {
   value: T;
   label: string;
@@ -17,8 +19,17 @@ export function Tabs<T extends string>({
   onChange: (v: T) => void;
   label: string;
 }) {
+  const list = useRef<HTMLDivElement>(null);
+  // Màn hẹp: hàng tab cuộn ngang, nên kéo tab đang chọn vào giữa (mở từ thông báo, hoặc tab nằm khuất bên phải).
+  useEffect(() => {
+    const box = list.current;
+    const active = box?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!box || !active) return;
+    const offset = active.getBoundingClientRect().left - box.getBoundingClientRect().left;
+    box.scrollLeft += offset - (box.clientWidth - active.clientWidth) / 2;
+  }, [value]);
   return (
-    <div role="tablist" aria-label={label} className="no-scrollbar flex overflow-x-auto">
+    <div ref={list} role="tablist" aria-label={label} className="no-scrollbar flex overflow-x-auto">
       {items.map((t) => {
         const active = t.value === value;
         return (

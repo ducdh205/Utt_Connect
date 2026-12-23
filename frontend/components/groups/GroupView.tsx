@@ -1,0 +1,91 @@
+'use client';
+
+import { useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useState } from 'react';
+import { Card } from '@/components/ui/Card';
+import { ErrorNote } from '@/components/ui/ErrorNote';
+import { PostSkeleton } from '@/components/ui/Skeleton';
+import { Tabs } from '@/components/ui/Tabs';
+import { ApiError, errorMessage } from '@/lib/api';
+import { forgetGroup, isManager, refreshGroup, useGroup } from '@/lib/groups';
+import { DisbandDialog } from './DisbandDialog';
+import { GroupAbout } from './GroupAbout';
+import { GroupFormDialog } from './GroupFormDialog';
+import { GroupHeader } from './GroupHeader';
+import { GroupImages } from './GroupImages';
+import { GroupManage } from './GroupManage';
+import { GroupMembers } from './GroupMembers';
+import { GroupPosts } from './GroupPosts';
+
+type Tab = 'posts' | 'about' | 'members' | 'images' | 'manage';
+
+/** Trang của một hội nhóm; thẻ đang mở nằm trên địa chỉ (?tab=) để thông báo dẫn thẳng tới. */
+export function GroupView({ id }: { id: string }) {
+  const qc = useQueryClient();
+  const router = useRouter();
+  const wanted = useSearchParams().get('tab');
+  const [dialog, setDialog] = useState<'edit' | 'disband' | null>(null);
+  const { data: group, error } = useGroup(id);
+
+  // Lỗi mạng khi tải lại thì giữ trang đang xem; nhóm không còn (hoặc không còn quyền) thì báo ngay.
+  if (error && (!group || (error instanceof ApiError && error.status === 404)))
+    return (
+      <Card className="flex flex-col items-start gap-3 p-4">
+        <ErrorNote>{errorMessage(error, 'Không tải được nhóm.')}</ErrorNote>
+        <Link href="/groups" className="flex min-h-11 items-center font-semibold text-info hover:underline">
+          Về trang Hội nhóm
+        </Link>
+      </Card>
+    );
+  if (!group) return <PostSkeleton />;
+
+  const waiting = group.pendingMembers + group.pendingPosts;
+  const items: { value: Tab; label: string }[] = [
+    { value: 'posts', label: 'Bài viết' },
+    { value: 'about', label: 'Giới thiệu' },
+    { value: 'members', label: 'Thành viên' },
+    { value: 'images', label: 'Ảnh' },
+    ...(isManager(group) ? [{ value: 'manage' as const, label: waiting ? `Quản lý (${waiting})` : 'Quản lý' }] : []),
+  ];
+  const tab = items.find((t) => t.value === wanted)?.value ?? 'posts';
+  const go = (t: Tab) => router.replace(`/groups/${id}${t === 'posts' ? '' : `?tab=${t}`}`, { scroll: false });
+
+  return (
+    <div className="flex flex-col gap-4">
+      <GroupHeader group={group} onPickLeader={() => go('members')} onManage={() => go('manage')}>
+        {group.canViewContent && <Tabs<Tab> label="Mục trong nhóm" value={tab} onChange={go} items={items} />}
+      </GroupHeader>
+      {!group.canViewContent ? (
+        <>
+          <p className="text-muted">Vào nhóm để xem bài viết, ảnh và thành viên.</p>
+          <GroupAbout group={group} />
+        </>
+      ) : tab === 'about' ? (
+        <GroupAbout group={group} />
+      ) : tab === 'members' ? (
+        <GroupMembers group={group} />
+      ) : tab === 'images' ? (
+        <GroupImages groupId={id} />
+      ) : tab === 'manage' ? (
+        <GroupManage group={group} onEdit={() => setDialog('edit')} onDisband={() => setDialog('disband')} />
+      ) : (
+        <GroupPosts group={group} />
+      )}
+      {dialog === 'edit' && (
+        <GroupFormDialog group={group} onClose={() => setDialog(null)} onSaved={() => void refreshGroup(qc, id)} />
+      )}
+      {dialog === 'disband' && (
+        <DisbandDialog
+          group={group}
+          onClose={() => setDialog(null)}
+          onDone={() => {
+            router.replace('/groups');
+            void forgetGroup(qc, id);
+          }}
+        />
+      )}
+    </div>
+  );
+}

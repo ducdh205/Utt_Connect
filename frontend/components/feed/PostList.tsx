@@ -18,7 +18,7 @@ const withParam = (path: string, name: string, value: string) =>
   `${path}${path.includes('?') ? '&' : '?'}${name}=${encodeURIComponent(value)}`;
 
 /**
- * Danh sách bài có cuộn vô hạn; dùng cho bảng tin (/feed) và trang cá nhân (/users/:id/posts).
+ * Danh sách bài có cuộn vô hạn; dùng cho bảng tin (/feed) và trang cá nhân (/users/:id/posts), hội nhóm.
  * Có `newCountPath` thì danh sách không tự tải lại (bài mới không chen vào lúc đang đọc) mà báo bằng nút nổi.
  */
 export function PostList({
@@ -26,11 +26,15 @@ export function PostList({
   path,
   newCountPath,
   emptyText,
+  inGroup,
 }: {
   queryKey: unknown[];
   path: string;
   newCountPath?: string;
-  emptyText: string;
+  /** Bỏ trống: danh sách phụ (bài ghim, bài chờ duyệt), không có bài nào thì không hiện gì. */
+  emptyText?: string;
+  /** Đang ở trang của hội nhóm: bài không cần nhắc lại tên nhóm. */
+  inGroup?: boolean;
 }) {
   const qc = useQueryClient();
   const { data: me } = useMe();
@@ -85,7 +89,7 @@ export function PostList({
     <>
       {newCountPath && <NewPostsPill count={fresh.data?.count ?? 0} onShow={showNew} />}
       {note && <ErrorNote>{note}</ErrorNote>}
-      {q.isPending && (
+      {q.isPending && emptyText && (
         <>
           <PostSkeleton />
           <PostSkeleton />
@@ -94,7 +98,7 @@ export function PostList({
       {q.isError && !isFetchNextPageError && (
         <LoadError onRetry={() => void q.refetch()}>Không tải được bài viết.</LoadError>
       )}
-      {q.isSuccess && !hasNextPage && posts.length === 0 && (
+      {q.isSuccess && !hasNextPage && posts.length === 0 && emptyText && (
         <Card className="p-6 text-center text-muted">
           <p>{emptyText}</p>
         </Card>
@@ -105,6 +109,7 @@ export function PostList({
           post={p}
           viewerId={me?.id}
           canDelete={!!me && (me.id === p.author.id || isStaff(me.role))}
+          inGroup={inGroup}
           onError={setNote}
         />
       ))}
@@ -113,7 +118,7 @@ export function PostList({
       {isFetchNextPageError && !isFetchingNextPage && (
         <LoadError onRetry={() => void fetchNextPage()}>Không tải thêm được bài viết.</LoadError>
       )}
-      {q.isSuccess && !hasNextPage && posts.length > 0 && (
+      {q.isSuccess && !hasNextPage && posts.length > 0 && emptyText && (
         <p className="py-2 text-center text-muted">Bạn đã xem hết bài viết.</p>
       )}
     </>
