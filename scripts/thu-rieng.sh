@@ -7,8 +7,11 @@
 #   scripts/thu-rieng.sh tat | xoa        dừng (giữ bản sao) | dừng rồi xóa hết những gì tệp này tạo ra
 set -uo pipefail
 SRC=$(cd "$(dirname "$0")/.." && pwd)
-F=$HOME/uttc-thu; L=$F/.log
-PG=5551; RD=6491; S3=9190; API=4100; WEB=3100; PROXY=8180
+# Nhiều bản sao mã (git worktree) chạy cùng lúc: đặt TEN và LECH trong tệp .thu-rieng ở gốc bản sao để có thư mục, cổng, container riêng.
+TEN=uttc-thu; LECH=0
+[ -f "$SRC/.thu-rieng" ] && . "$SRC/.thu-rieng"
+F=$HOME/$TEN; L=$F/.log
+PG=$((5551 + LECH)); RD=$((6491 + LECH)); S3=$((9190 + LECH)); API=$((4100 + LECH)); WEB=$((3100 + LECH)); PROXY=$((8180 + LECH))
 [ -d "$HOME/pwlibs/root/usr/lib/x86_64-linux-gnu" ] && export LD_LIBRARY_PATH=$HOME/pwlibs/root/usr/lib/x86_64-linux-gnu
 mkdir -p "$L"
 
@@ -31,18 +34,18 @@ copy() {
 }
 
 services() {
-  docker rm -f uttc-thu-pg uttc-thu-redis uttc-thu-minio uttc-thu-proxy >/dev/null 2>&1
+  docker rm -f $TEN-pg $TEN-redis $TEN-minio $TEN-proxy >/dev/null 2>&1
   sed -e "s#host.docker.internal:{\$API_PORT}#127.0.0.1:$API#; s#host.docker.internal:{\$WEB_PORT}#127.0.0.1:$WEB#" \
     -e "s#^:8080#:$PROXY#; s#{\$PROXY_SUBNET}#127.0.0.1/32#" "$SRC/infra/Caddyfile" > "$L/Caddyfile"
-  docker run -d --name uttc-thu-pg --tmpfs /var/lib/postgresql/data -p 127.0.0.1:$PG:5432 -e POSTGRES_USER=uttconnect \
+  docker run -d --name $TEN-pg --tmpfs /var/lib/postgresql/data -p 127.0.0.1:$PG:5432 -e POSTGRES_USER=uttconnect \
     -e POSTGRES_PASSWORD=uttconnect_dev -e POSTGRES_DB=uttc_thu pgvector/pgvector:pg17 -c fsync=off -c full_page_writes=off >/dev/null &&
-  docker run -d --name uttc-thu-redis -p 127.0.0.1:$RD:6379 redis:7 >/dev/null &&
-  docker run -d --name uttc-thu-minio -p 127.0.0.1:$S3:9000 -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
+  docker run -d --name $TEN-redis -p 127.0.0.1:$RD:6379 redis:7 >/dev/null &&
+  docker run -d --name $TEN-minio -p 127.0.0.1:$S3:9000 -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
     chainguard/minio:latest server /data >/dev/null &&
-  docker run -d --name uttc-thu-proxy --network host -v "$L/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.8 >/dev/null || exit 1
+  docker run -d --name $TEN-proxy --network host -v "$L/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.8 >/dev/null || exit 1
   # Postgres khởi động hai lần lúc tạo mới: chỉ cổng TCP mới cho biết lần thật đã xong.
-  for _ in $(seq 60); do docker exec uttc-thu-pg pg_isready -q -h 127.0.0.1 -U uttconnect && break; sleep 0.5; done
-  docker exec uttc-thu-pg psql -qU uttconnect -d uttc_thu -c 'CREATE EXTENSION IF NOT EXISTS vector' -c 'CREATE EXTENSION IF NOT EXISTS unaccent'
+  for _ in $(seq 60); do docker exec $TEN-pg pg_isready -q -h 127.0.0.1 -U uttconnect && break; sleep 0.5; done
+  docker exec $TEN-pg psql -qU uttconnect -d uttc_thu -c 'CREATE EXTENSION IF NOT EXISTS vector' -c 'CREATE EXTENSION IF NOT EXISTS unaccent'
 }
 
 # Chỉ dừng tiến trình chạy từ bản sao này.
@@ -87,7 +90,7 @@ case ${1:-} in
   cap-nhat) stop; copy; load_env; build; (cd "$F/backend" && step migrate npx prisma migrate deploy) || exit 1; open ;;
   e2e) shift; rsync -a --exclude screenshots --exclude test-results "$SRC/e2e/" "$F/e2e/"; pw "$@" ;;
   kich-ban) f=$2; shift 2; cp "$f" "$F/e2e/nhap-$(basename "$f")"; pw "nhap-$(basename "$f")" --project=mobile-375 "$@" ;;
-  tat) stop; docker stop uttc-thu-proxy uttc-thu-redis uttc-thu-minio uttc-thu-pg >/dev/null 2>&1; echo "Đã dừng." ;;
-  xoa) stop; docker rm -f uttc-thu-pg uttc-thu-redis uttc-thu-minio uttc-thu-proxy >/dev/null 2>&1; cd / && rm -rf "$F"; echo "Đã xóa bộ chạy thử." ;;
+  tat) stop; docker stop $TEN-proxy $TEN-redis $TEN-minio $TEN-pg >/dev/null 2>&1; echo "Đã dừng." ;;
+  xoa) stop; docker rm -f $TEN-pg $TEN-redis $TEN-minio $TEN-proxy >/dev/null 2>&1; cd / && rm -rf "$F"; echo "Đã xóa bộ chạy thử." ;;
   *) sed -n '2,8p' "$0"; exit 1 ;;
 esac
