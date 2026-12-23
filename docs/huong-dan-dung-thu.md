@@ -61,6 +61,7 @@ Sinh viên (`sv3`...):
 
 - **Bảng tin**: xem bài, bấm thích, bình luận, bấm **Đăng bài** để viết bài mới.
 - **Tin nhắn**: mở nhóm lớp của bạn và nhắn thử; hai người dùng hai máy sẽ thấy tin của nhau ngay.
+- **Hội nhóm** (trong **Menu**, hoặc biểu tượng nhiều người ở thanh trên trên máy tính): vào thử một nhóm công khai, xin vào nhóm riêng tư, hoặc tự lập một nhóm rồi mời người khác. Tài khoản `sv12` là trưởng một nhóm có sẵn.
 - **Lớp học**: vào một lớp, xem thông báo, nhóm bài tập, hạn nộp; vào trang môn xem **Tài liệu** và tab **Trợ lý** (hỏi một câu về nội dung tài liệu, trợ lý trả lời kèm nguồn).
 - **Chợ**: xem các tin bán, mục **Gợi ý cho bạn** ưu tiên giáo trình của môn bạn đang học; bấm **Nhắn người bán**.
 - Thấy bài, tin, câu hỏi, câu trả lời hay bài kinh nghiệm không phù hợp thì dùng menu **⋯** chọn **Báo cáo**. Câu hỏi, câu trả lời, kinh nghiệm của chính bạn thì menu này có mục **Xóa**.

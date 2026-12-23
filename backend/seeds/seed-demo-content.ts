@@ -12,6 +12,9 @@ import { DocumentsService } from '../src/services/documents/documents.service';
 import { EventsService } from '../src/services/feed/events.service';
 import { PagesService } from '../src/services/feed/pages.service';
 import { PostsService } from '../src/services/feed/posts.service';
+import { GroupMembersService } from '../src/services/groups/group-members.service';
+import { GroupPostsService } from '../src/services/groups/group-posts.service';
+import { SocialGroupsService } from '../src/services/groups/social-groups.service';
 import { ListingsService } from '../src/services/market/listings.service';
 import { SECTIONS } from './seed-data';
 import {
@@ -20,6 +23,7 @@ import {
   CHAT_BY_COURSE,
   CHAT_GENERIC,
   DOCS,
+  GROUPS,
   LISTINGS,
   PAGE,
   PAGE_EVENTS,
@@ -77,19 +81,49 @@ interface ContentSummary {
   documents: number;
   listings: number;
   events: number;
+  groups: number;
   skipped: boolean;
+}
+
+/** Hội nhóm cùng thành viên, yêu cầu, lời mời và bài; ngày giờ lùi lại để trông như nhóm đã hoạt động ít lâu. */
+async function seedGroups(app: INestApplicationContext, sv: (n: number) => Promise<string>, now: number): Promise<void> {
+  const prisma = app.get(PrismaService, { strict: false });
+  const groups = app.get(SocialGroupsService, { strict: false });
+  const members = app.get(GroupMembersService, { strict: false });
+  const posts = app.get(GroupPostsService, { strict: false });
+  const founded = new Date(now - 14 * DAY);
+  for (const g of GROUPS) {
+    const leader = await sv(g.leaderNo);
+    const { id } = await groups.create(leader, { name: g.name, visibility: g.visibility, description: g.description, rules: g.rules });
+    for (const n of [...(g.deputyNo ? [g.deputyNo] : []), ...g.memberNos]) {
+      await members.invite(leader, id, await sv(n));
+      await members.join(await sv(n), id);
+    }
+    if (g.deputyNo) await members.setRole(leader, id, await sv(g.deputyNo), 'DEPUTY');
+    for (const n of g.requestNos ?? []) await members.join(await sv(n), id);
+    for (const n of g.inviteNos ?? []) await members.invite(leader, id, await sv(n));
+    for (const [i, p] of g.posts.entries()) {
+      const post = await posts.create(await sv(p.authorNo), id, { topic: p.topic, body: p.body });
+      if (i === 0) await posts.pin(leader, id, post.id);
+      await prisma.post.update({ where: { id: post.id }, data: { createdAt: new Date(now - p.daysAgo * DAY) } });
+    }
+    if (g.pending) await groups.update(leader, id, { approvePosts: true });
+    for (const p of g.pending ?? []) await posts.create(await sv(p.authorNo), id, { topic: p.topic, body: p.body });
+    await prisma.socialGroup.update({ where: { id }, data: { createdAt: founded } });
+    await prisma.socialGroupMember.updateMany({ where: { groupId: id, status: 'ACTIVE' }, data: { joinedAt: founded } });
+  }
 }
 
 /**
  * Seed nội dung cho bản demo (sau `runSeed`): 40 bài, 200 tin nhắn, 15 tài liệu PDF đã nạp cho trợ lý AI,
- * 12 tin bán, 1 trang CLB với 2 sự kiện, 1 bài "xấu" cho bước báo cáo. Mọi thứ đi qua service của từng module.
+ * 12 tin bán, 4 hội nhóm, 1 trang CLB với 2 sự kiện, 1 bài "xấu" cho bước báo cáo. Mọi thứ đi qua service của từng module.
  * Chạy lại khi đã có dữ liệu thì bỏ qua (nhận biết qua sự kiện của trang CLB, tạo sau cùng); lỗi giữa chừng thì chạy `npm run demo:reset`.
  * Tiến trình gọi nên tắt worker nền (NODE_ENV=test) để việc nạp tài liệu chỉ do hàm này làm.
  */
 export async function runContentSeed(app: INestApplicationContext): Promise<ContentSummary> {
   const prisma = app.get(PrismaService, { strict: false });
   if ((await prisma.event.count()) > 0) {
-    return { posts: 0, messages: 0, documents: 0, listings: 0, events: 0, skipped: true };
+    return { posts: 0, messages: 0, documents: 0, listings: 0, events: 0, groups: 0, skipped: true };
   }
   const posts = app.get(PostsService, { strict: false });
   const pages = app.get(PagesService, { strict: false });
@@ -182,10 +216,13 @@ export async function runContentSeed(app: INestApplicationContext): Promise<Cont
     listings++;
   }
 
-  // 6. Hai sự kiện của trang CLB, tạo sau cùng nên là dấu hiệu "đã seed xong" của hàm này.
+  // 6. 4 hội nhóm. Bài trong nhóm cũ ít nhất hai ngày nên không chen lên đầu bảng tin.
+  await seedGroups(app, sv, now);
+
+  // 7. Hai sự kiện của trang CLB, tạo sau cùng nên là dấu hiệu "đã seed xong" của hàm này.
   for (const e of PAGE_EVENTS) {
     await events.createEvent(clubLead, page.id, { title: e.title, place: e.place, startsAt: new Date(now + e.daysFromNow * DAY).toISOString() });
   }
 
-  return { posts: posted.length, messages, documents, listings, events: PAGE_EVENTS.length, skipped: false };
+  return { posts: posted.length, messages, documents, listings, events: PAGE_EVENTS.length, groups: GROUPS.length, skipped: false };
 }

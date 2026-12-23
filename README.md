@@ -1,6 +1,6 @@
 # UTT Connect
 
-Mạng xã hội nội bộ cho sinh viên và giảng viên UTT: bảng tin, nhắn tin, lớp học phần, tài liệu, hỏi đáp, trợ lý AI theo môn, chợ sinh viên, kiểm duyệt. Đây là **bản demo** chạy trên dữ liệu giả.
+Mạng xã hội nội bộ cho sinh viên và giảng viên UTT: bảng tin, hội nhóm, nhắn tin, lớp học phần, tài liệu, hỏi đáp, trợ lý AI theo môn, chợ sinh viên, kiểm duyệt. Đây là **bản demo** chạy trên dữ liệu giả.
 
 ## Dự án gồm những gì
 
@@ -51,9 +51,10 @@ backend/test/      kiểm thử
 | --- | --- |
 | `auth` | Đăng nhập, phiên |
 | `users` | Hồ sơ, tìm người, quản trị tài khoản |
-| `classes` | Lớp học phần, nhập danh sách Excel, nhóm, hạn nộp, kết thúc lớp |
+| `classes` | Lớp học phần, nhập danh sách Excel, nhóm bài tập, hạn nộp, kết thúc lớp |
 | `chat` | Hội thoại, tin nhắn, bình chọn, tệp đính kèm, kết nối thời gian thực |
 | `feed` | Bài viết, bình luận, cảm xúc, trang chính thức, sự kiện |
+| `groups` | Hội nhóm người dùng tự lập: thành viên, duyệt và ghim bài. `group-access.service.ts` là nơi duy nhất quyết định ai xem được bài trong nhóm |
 | `documents` | Kho tài liệu của môn |
 | `learning` | Hỏi đáp, kinh nghiệm môn học |
 | `ai` | Trợ lý AI trả lời dựa trên tài liệu |

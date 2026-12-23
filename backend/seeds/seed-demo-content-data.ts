@@ -1,3 +1,5 @@
+import type { GroupVisibility, Topic } from '@utt/shared';
+
 /** Nội dung tiếng Việt cho seed demo: bài viết, tin nhắn, tài liệu, tin bán. Dữ liệu hoàn toàn giả. */
 
 export const BAD_POST_MARKER = 'Kiếm tiền online, nhận 500k mỗi ngày';
@@ -276,4 +278,78 @@ export const LISTINGS: DemoListing[] = [
   { title: 'Sách Quản trị logistics, bản in mới', price: 60000, category: 'Giáo trình', course: 'KTE1205', sellerNo: 20, daysAgo: 2 },
   { title: 'Áo khoác mùa đông size M, ít mặc', price: 150000, category: 'Quần áo', sellerNo: 21, daysAgo: 1 },
   { title: 'Giáo trình Nhập môn công nghệ phần mềm, bản cũ kèm sơ đồ UML', price: 45000, category: 'Giáo trình', course: 'INT1340', sellerNo: 3, daysAgo: 0 },
+];
+
+interface DemoGroup {
+  name: string;
+  visibility: GroupVisibility;
+  description: string;
+  rules?: string;
+  /** Số của sinh viên (svN): trưởng nhóm, phó nhóm, thành viên. */
+  leaderNo: number;
+  deputyNo?: number;
+  memberNos: number[];
+  /** Đang xin vào, và được mời mà chưa trả lời. */
+  requestNos?: number[];
+  inviteNos?: number[];
+  /** Bài đã lên, cũ trước; bài đầu được ghim. */
+  posts: { authorNo: number; topic: Topic; body: string; daysAgo: number }[];
+  /** Có thì nhóm bật duyệt bài và các bài này đang chờ. */
+  pending?: { authorNo: number; topic: Topic; body: string }[];
+}
+
+/** 4 hội nhóm. sv1 là trưởng nhóm riêng tư, có yêu cầu và bài chờ duyệt; được mời vào nhóm ẩn của sv9. */
+export const GROUPS: DemoGroup[] = [
+  {
+    name: 'Ôn thi Nhập môn công nghệ phần mềm',
+    visibility: 'PRIVATE',
+    description: 'Nhóm tự học của lớp INT1340: chia nhau tóm tắt chương, giải đề cũ và hẹn học chung ở thư viện.',
+    rules: 'Đăng đề thì ghi rõ năm và nguồn.\nKhông đăng bài làm đang trong thời gian thi hay nộp.\nKhông quảng cáo.',
+    leaderNo: 1,
+    deputyNo: 2,
+    memberNos: [3, 4, 5, 6, 8],
+    requestNos: [10, 11],
+    posts: [
+      { authorNo: 1, topic: 'STUDY', body: 'Mọi người đọc nội quy ở thẻ Giới thiệu trước nhé. Lịch học chung: tối thứ ba và thứ năm, 19h, thư viện tầng 2.', daysAgo: 9 },
+      { authorNo: 2, topic: 'STUDY', body: 'Mình tóm tắt xong chương mô hình thác nước và mô hình xoắn ốc, tối nay sẽ mang bản in tới.', daysAgo: 6 },
+      { authorNo: 4, topic: 'QA', body: 'Phần kiểm thử hộp đen có bạn nào có ví dụ dễ hiểu về phân vùng tương đương không?', daysAgo: 3 },
+    ],
+    pending: [{ authorNo: 6, topic: 'STUDY', body: 'Mình có bộ câu hỏi trắc nghiệm tự soạn cho chương 3 và 4, xin phép chia sẻ với nhóm.' }],
+  },
+  {
+    name: 'Hội mê bóng đá UTT',
+    visibility: 'PUBLIC',
+    description: 'Rủ nhau đá bóng cuối tuần, xem bóng và tổ chức giải giao hữu giữa các khoa.',
+    leaderNo: 12,
+    deputyNo: 13,
+    memberNos: [2, 14, 15, 16, 17, 18],
+    posts: [
+      { authorNo: 12, topic: 'EVENT', body: 'Sân cỏ nhân tạo gần trường đã đặt cố định chiều thứ bảy 16h. Ai đá được thì để lại bình luận trước tối thứ sáu.', daysAgo: 10 },
+      { authorNo: 15, topic: 'LIFE', body: 'Đội mình đang thiếu một thủ môn cho trận giao hữu tuần này, ai bắt gôn được không?', daysAgo: 4 },
+    ],
+  },
+  {
+    name: 'Góc nhiếp ảnh sinh viên',
+    visibility: 'PUBLIC',
+    description: 'Khoe ảnh, góp ý cho nhau và rủ đi chụp. Điện thoại hay máy ảnh đều được.',
+    rules: 'Ảnh chụp người khác thì phải được người đó đồng ý.',
+    leaderNo: 19,
+    memberNos: [1, 20, 21, 22],
+    posts: [
+      { authorNo: 19, topic: 'LIFE', body: 'Chủ đề ảnh tháng này: "Một góc sân trường". Mỗi người một tấm, cuối tháng cả nhóm cùng bình chọn.', daysAgo: 8 },
+      { authorNo: 21, topic: 'QA', body: 'Chụp thiếu sáng bằng điện thoại thì mọi người hay chỉnh thế nào cho đỡ nhiễu hạt?', daysAgo: 5 },
+    ],
+  },
+  {
+    name: 'Ban tổ chức đêm nhạc khoa',
+    visibility: 'SECRET',
+    description: 'Nhóm làm việc của ban tổ chức. Chưa công bố chương trình nên đừng chia sẻ ra ngoài.',
+    leaderNo: 9,
+    memberNos: [5, 7, 13],
+    inviteNos: [1],
+    posts: [
+      { authorNo: 9, topic: 'EVENT', body: 'Phân công: tuần này chốt danh sách tiết mục, tuần sau duyệt chương trình lần một.', daysAgo: 7 },
+      { authorNo: 13, topic: 'EVENT', body: 'Phần âm thanh mình đã hỏi được chỗ cho mượn loa và hai micro không dây.', daysAgo: 2 },
+    ],
+  },
 ];

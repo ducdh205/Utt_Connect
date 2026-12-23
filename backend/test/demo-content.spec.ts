@@ -2,6 +2,7 @@ import { runSeed } from '../seeds/seed';
 import { BAD_POST_MARKER, runContentSeed } from '../seeds/seed-demo-content';
 import { AiService } from '../src/services/ai/ai.service';
 import { ClassesService } from '../src/services/classes/classes.service';
+import { SocialGroupsService } from '../src/services/groups/social-groups.service';
 import { ListingsService } from '../src/services/market/listings.service';
 import { bootApp, resetDb, type Ctx } from './helpers';
 
@@ -23,8 +24,8 @@ describe('seed nội dung demo', () => {
     await ctx.close();
   });
 
-  it('đủ số lượng: 40 bài, 200 tin, 15 tài liệu có đoạn, 12 tin bán, 1 trang 2 sự kiện', async () => {
-    expect(await ctx.prisma.post.count()).toBe(40);
+  it('đủ số lượng: 40 bài thường, 200 tin, 15 tài liệu có đoạn, 12 tin bán, 1 trang 2 sự kiện', async () => {
+    expect(await ctx.prisma.post.count({ where: { groupId: null } })).toBe(40);
     expect(await ctx.prisma.message.count()).toBe(200);
     expect(await ctx.prisma.document.count()).toBe(15);
     const withChunks = await ctx.prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(DISTINCT "documentId") AS n FROM "DocumentChunk"`;
@@ -60,9 +61,34 @@ describe('seed nội dung demo', () => {
     expect(r.sources[0].title).toContain('Quy trình phát triển phần mềm');
   });
 
+  it('4 hội nhóm: 2 công khai, 1 riêng tư, 1 ẩn, đều có thành viên và bài', async () => {
+    const groups = await ctx.prisma.socialGroup.findMany({
+      include: { members: { where: { status: 'ACTIVE' } }, posts: { where: { pendingAt: null, hiddenAt: null } } },
+    });
+    expect(groups.map((g) => g.visibility).sort()).toEqual(['PRIVATE', 'PUBLIC', 'PUBLIC', 'SECRET']);
+    for (const g of groups) {
+      expect(g.members.length).toBeGreaterThanOrEqual(4);
+      expect(g.members.filter((m) => m.role === 'LEADER')).toHaveLength(1);
+      expect(g.posts.length).toBeGreaterThanOrEqual(2);
+      expect(g.posts.filter((p) => p.pinnedAt)).toHaveLength(1);
+      expect(g.posts.every((p) => p.createdAt >= g.createdAt)).toBe(true);
+    }
+  });
+
+  it('sv1 là trưởng một nhóm có yêu cầu và bài đang chờ duyệt, và được mời vào nhóm ẩn', async () => {
+    const sv1 = await ctx.prisma.user.findUniqueOrThrow({ where: { email: 'sv1@demo.test' } });
+    const { items } = await ctx.app.get(SocialGroupsService, { strict: false }).mine(sv1.id);
+    const led = items.filter((g) => g.myRole === 'LEADER');
+    expect(led).toHaveLength(1);
+    expect(led[0].pendingMembers).toBeGreaterThanOrEqual(1);
+    expect(led[0].pendingPosts).toBeGreaterThanOrEqual(1);
+    expect(items.filter((g) => g.myStatus === 'INVITED').map((g) => g.visibility)).toEqual(['SECRET']);
+  });
+
   it('chạy lại không nhân đôi dữ liệu', async () => {
     await runContentSeed(ctx.app);
-    expect(await ctx.prisma.post.count()).toBe(40);
+    expect(await ctx.prisma.socialGroup.count()).toBe(4);
+    expect(await ctx.prisma.post.count({ where: { groupId: null } })).toBe(40);
     expect(await ctx.prisma.message.count()).toBe(200);
     expect(await ctx.prisma.document.count()).toBe(15);
     expect(await ctx.prisma.listing.count()).toBe(12);

@@ -4,7 +4,7 @@ Chi tiết cho người chạy demo, mở link cho người khác dùng thử v�
 
 ## Demo chạy như thế nào
 
-`npm run demo` làm lần lượt: dựng Docker (Postgres, Redis, MinIO, Caddy), `prisma migrate reset`, seed người dùng/môn/lớp, seed nội dung (40 bài viết, 200 tin nhắn, 15 tài liệu PDF đã nạp cho trợ lý AI, 12 tin bán, 1 trang CLB kèm 2 sự kiện, 1 bài "xấu" để thử báo cáo), rồi **build** API (`nest build`) và web (`next build`) và chạy bản build (`node dist/main.js`, `next start`) sau Caddy. Người dùng thử luôn được phục vụ bằng bản build: không có socket HMR (link cloudflared không tự tải lại trang), không biên dịch từng trang lúc mở lần đầu, không có màn lỗi của chế độ dev. Khi xong sẽ in địa chỉ và danh sách tài khoản. Mở <http://localhost:8080>.
+`npm run demo` làm lần lượt: dựng Docker (Postgres, Redis, MinIO, Caddy), `prisma migrate reset`, seed người dùng/môn/lớp, seed nội dung (40 bài viết, 200 tin nhắn, 15 tài liệu PDF đã nạp cho trợ lý AI, 12 tin bán, 4 hội nhóm, 1 trang CLB kèm 2 sự kiện, 1 bài "xấu" để thử báo cáo), rồi **build** API (`nest build`) và web (`next build`) và chạy bản build (`node dist/main.js`, `next start`) sau Caddy. Người dùng thử luôn được phục vụ bằng bản build: không có socket HMR (link cloudflared không tự tải lại trang), không biên dịch từng trang lúc mở lần đầu, không có màn lỗi của chế độ dev. Khi xong sẽ in địa chỉ và danh sách tài khoản. Mở <http://localhost:8080>.
 
 Sửa mã (web hoặc API) trong lúc đang cho dùng thử: Ctrl+C rồi chạy `npm run demo:serve` (build lại và chạy, **giữ nguyên dữ liệu**). Bản build không tự cập nhật theo mã.
 
@@ -21,6 +21,7 @@ npm run demo:reset
 - **Giữ một cửa sổ terminal WSL mở** suốt lúc demo hoặc tunnel chạy. Máy ảo WSL tự ngủ khi không còn phiên `wsl.exe` nào, kéo theo Docker, API, web và tunnel cùng dừng.
 - Đang chạy bản dùng thử (`npm run demo`): sửa mã xong thì Ctrl+C rồi `npm run demo:serve` để build lại.
 - Đang phát triển (`npm run dev`): sửa mã web (`frontend`) xong thì **khởi động lại sạch `next dev`** (Ctrl+C rồi chạy lại), đừng chỉ chờ hot reload: client đang chạy bằng mã cũ sẽ gây lỗi khó hiểu.
+- Kéo mã mới về mà có thư mục mới trong `backend/src/migrations`: chạy `npm exec -w backend -- prisma migrate deploy` một lần để thêm bảng, dữ liệu cũ giữ nguyên. `npm run demo` tự làm việc này (nhưng xóa dữ liệu), `npm run demo:serve` thì không.
 - Sửa `shared` thì chạy `npm run build:shared` rồi khởi động lại API (API đọc shared qua `dist`).
 - Đừng để hai tiến trình `nest start --watch` chạy chồng nhau (làm hỏng `dist`). Nếu `dist` hỏng, xóa `backend/dist` rồi chạy lại.
 - API lên lần đầu trên `/mnt/e` mất khoảng 2,5 phút.
