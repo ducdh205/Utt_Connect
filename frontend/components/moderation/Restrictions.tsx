@@ -25,7 +25,7 @@ export function Restrictions() {
           <li
             key={r.id}
             data-testid="restriction"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface p-3 shadow-[0_1px_2px_rgb(0_0_0/0.12)]"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface p-3"
           >
             <span>
               <span className="font-bold">{r.userName}</span>: không được {RESTRICTION_LABELS[r.feature]} đến{' '}

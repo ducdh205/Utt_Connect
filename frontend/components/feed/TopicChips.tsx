@@ -5,7 +5,7 @@ import { TOPICS, TOPIC_LABELS, type Topic } from '@utt/shared';
 /** Thanh lọc chủ đề cuộn ngang; chip đang chọn nền brand nhạt, chữ brand. */
 export function TopicChips({ value, onChange }: { value: Topic | null; onChange: (t: Topic | null) => void }) {
   const chip = (selected: boolean) =>
-    `flex min-h-10 shrink-0 items-center rounded-full px-4 font-semibold ${selected ? 'bg-brand-soft text-brand' : 'bg-surface text-ink shadow-[0_1px_2px_rgb(0_0_0/0.12)] hover:bg-hover'}`;
+    `flex min-h-10 shrink-0 items-center rounded-full px-4 font-semibold ${selected ? 'bg-brand-soft text-brand' : 'bg-surface text-ink hover:bg-hover'}`;
   return (
     <div
       role="group"

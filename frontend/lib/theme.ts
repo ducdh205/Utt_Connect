@@ -7,7 +7,12 @@ export type ThemeChoice = 'system' | 'light' | 'dark';
 
 function apply(choice: ThemeChoice) {
   const dark = choice === 'dark' || (choice === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const root = document.documentElement;
+  root.dataset.theme = dark ? 'dark' : 'light';
+  // Thẻ do THEME_BOOT_SCRIPT tạo.
+  document
+    .querySelector('meta[name=theme-color]')
+    ?.setAttribute('content', getComputedStyle(root).getPropertyValue('--surface'));
 }
 
 function read(): ThemeChoice {

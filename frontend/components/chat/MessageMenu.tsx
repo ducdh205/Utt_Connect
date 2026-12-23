@@ -121,7 +121,7 @@ export function MessageMenu({
       {open && (
         <ul
           role="menu"
-          className="absolute right-0 bottom-full z-30 w-56 rounded-lg border border-line bg-surface py-1 shadow-lg"
+          className="absolute right-0 bottom-full z-30 w-56 rounded-lg bg-raised py-1 shadow-float"
         >
           {canEdit && (
             <li role="none">
@@ -193,7 +193,7 @@ export function MessageMenu({
         <p
           role="status"
           data-testid="message-menu-notice"
-          className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md flex-col gap-1 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3 text-ink shadow-lg"
+          className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md flex-col gap-1 rounded-2xl bg-raised p-3 text-ink shadow-float"
         >
           <span>{notice.text}</span>
           {notice.href && (

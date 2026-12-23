@@ -141,7 +141,7 @@ export function DesktopActions() {
               <Link
                 href={`/u/${me.id}`}
                 onClick={close}
-                className="flex items-center gap-3 rounded-lg p-2 shadow-[0_1px_3px_rgb(0_0_0/0.15)] hover:bg-hover"
+                className="flex items-center gap-3 rounded-lg p-2 hover:bg-hover"
               >
                 <Avatar name={me.name} id={me.id} src={me.avatarUrl} size="md" />
                 <span className="min-w-0">

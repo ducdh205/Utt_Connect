@@ -9,7 +9,7 @@ import { apiFetch, errorMessage } from '@/lib/api';
 import { ROLE_LABELS } from '@/lib/labels';
 import { AdminCard } from './AdminCard';
 
-const field = 'min-h-11 rounded-lg border border-line bg-surface px-3 text-base text-ink';
+const field = 'min-h-11 rounded-lg border border-field bg-surface px-3 text-base text-ink';
 
 const STATUS_LABELS: Record<string, string> = { ACTIVE: 'Đang hoạt động', PENDING: 'Chờ duyệt', LOCKED: 'Đã khóa' };
 

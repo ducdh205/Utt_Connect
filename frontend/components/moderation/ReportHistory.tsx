@@ -51,7 +51,7 @@ export function ReportHistory() {
           <li
             key={r.id}
             data-testid="report-done"
-            className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4"
+            className="flex flex-col gap-2 rounded-2xl bg-surface p-4"
           >
             <p className="flex flex-wrap items-center gap-x-2">
               <span className="rounded-full border border-info px-2 text-sm text-ink">

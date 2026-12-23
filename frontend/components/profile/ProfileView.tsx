@@ -75,7 +75,7 @@ export function ProfileView({ id }: { id: string }) {
   if (q.error) {
     return (
       <div className="mx-auto max-w-[680px] px-4 pt-4">
-        <p role="alert" className="rounded-lg bg-surface p-4 shadow-[0_1px_2px_rgb(0_0_0/0.12)]">
+        <p role="alert" className="rounded-2xl bg-surface p-4">
           {errorMessage(q.error, 'Không tải được hồ sơ.')}
         </p>
       </div>
@@ -84,7 +84,7 @@ export function ProfileView({ id }: { id: string }) {
 
   return (
     <div className="pb-24 lg:pb-8">
-      <div className="bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)]">
+      <div className="bg-surface">
         <div className="mx-auto max-w-[1000px]">
           <div className="relative">
             <div className="aspect-[3/1] max-h-[360px] w-full overflow-hidden bg-linear-to-br from-brand to-av6 lg:rounded-b-lg">
@@ -136,7 +136,7 @@ export function ProfileView({ id }: { id: string }) {
                 <button
                   type="button"
                   onClick={() => setEditing(true)}
-                  className="flex min-h-10 items-center gap-2 rounded-md bg-hover px-4 font-semibold text-ink"
+                  className="flex min-h-10 items-center gap-2 rounded-lg bg-hover px-4 font-semibold text-ink"
                 >
                   <Pencil size={18} aria-hidden />
                   Chỉnh sửa trang cá nhân
@@ -149,7 +149,7 @@ export function ProfileView({ id }: { id: string }) {
                       type="button"
                       disabled={busy}
                       onClick={() => void message()}
-                      className="flex min-h-10 items-center gap-2 rounded-md bg-accent px-4 font-bold text-on-accent disabled:opacity-50"
+                      className="flex min-h-10 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-on-accent disabled:opacity-50"
                     >
                       <MessageCircle size={18} aria-hidden />
                       Nhắn tin
@@ -202,7 +202,7 @@ export function ProfileView({ id }: { id: string }) {
               <button
                 type="button"
                 onClick={() => setEditing(true)}
-                className="min-h-10 rounded-md bg-hover font-semibold text-ink"
+                className="min-h-10 rounded-lg bg-hover font-semibold text-ink"
               >
                 {profile.bio ? 'Chỉnh sửa tiểu sử' : 'Thêm tiểu sử'}
               </button>

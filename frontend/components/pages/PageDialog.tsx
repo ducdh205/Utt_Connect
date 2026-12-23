@@ -74,7 +74,7 @@ export function PageDialog({
               <select
                 value={topic}
                 onChange={(e) => setTopic(e.target.value as Topic)}
-                className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+                className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
               >
                 {TOPICS.map((t) => (
                   <option key={t} value={t}>
@@ -90,7 +90,7 @@ export function PageDialog({
                 onChange={(e) => setBody(e.target.value)}
                 rows={5}
                 required
-                className="rounded-lg border border-line bg-surface px-3 py-2 text-base"
+                className="rounded-lg border border-field bg-surface px-3 py-2 text-base"
               />
             </label>
           </>
@@ -102,7 +102,7 @@ export function PageDialog({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 required
-                className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+                className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
               />
             </label>
             <label className="flex flex-col gap-1">
@@ -111,7 +111,7 @@ export function PageDialog({
                 value={place}
                 onChange={(e) => setPlace(e.target.value)}
                 required
-                className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+                className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
               />
             </label>
             <label className="flex flex-col gap-1">
@@ -121,7 +121,7 @@ export function PageDialog({
                 value={startsAt}
                 onChange={(e) => setStartsAt(e.target.value)}
                 required
-                className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+                className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
               />
             </label>
           </>

@@ -65,7 +65,7 @@ export function GroupsTab({
     <div className="flex flex-col gap-4">
       <h2 className="text-lg font-bold text-brand">Nhóm bài tập</h2>
       {canManage && (
-        <div className="flex flex-col gap-3 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3">
+        <div className="flex flex-col gap-3 rounded-2xl bg-surface p-3">
           <label className="flex flex-col gap-1">
             <span>Số người mỗi nhóm</span>
             <input
@@ -75,7 +75,7 @@ export function GroupsTab({
               inputMode="numeric"
               value={size}
               onChange={(e) => setSize(e.target.value)}
-              className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base text-ink"
+              className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base text-ink"
             />
           </label>
           <button
@@ -118,7 +118,7 @@ export function GroupsTab({
           <li
             key={g.id}
             data-testid="group-card"
-            className="flex flex-col gap-1 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3"
+            className="flex flex-col gap-1 rounded-2xl bg-surface p-3"
           >
             <p className="text-lg font-bold text-brand">{g.name}</p>
             <p className="text-ink">{g.members.map((m) => m.name).join(', ')}</p>

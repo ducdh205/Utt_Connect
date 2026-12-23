@@ -5,17 +5,61 @@
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 :root {
-  --brand: #262262;
-  --accent: #f79421;
-  --info: #477cbf;
-  --ink: #3e3e3e;
-  --line: #ccc;
+  /* Nền: trang, thẻ, lớp nổi (menu, hộp thoại). */
+  --canvas: #f2f2f8;
   --surface: #fff;
-  --canvas: #f5f5f5;
-  --muted: #666;
+  --raised: #fff;
   /* Nền nút xám, hàng đang rê chuột; nền nhạt của brand cho mục đang chọn. */
-  --hover: #e9eaf0;
-  --brand-soft: #e6e6f2;
+  --hover: #ecebf4;
+  --brand-soft: #e7e6f6;
+  /* Đường kẻ, viền ô nhập, khung chờ. */
+  --line: #dcdbe8;
+  --field: #8a89a3;
+  --sk: #e4e3ee;
+
+  /* Chữ, nhận diện, liên kết. */
+  --ink: #1d1c30;
+  --muted: #5b5a72;
+  --brand: #262262;
+  --on-brand: #fff;
+  --info: #4a43b5;
+
+  /* Cam: chỉ dùng cho việc cần người dùng để ý (hạn gần, chưa đọc, nút chính). */
+  --accent: #f79421;
+  --on-accent: #262262;
+  --accent-soft: #ffeed8;
+  --accent-ink: #8a4700;
+
+  --bad: #b3261e;
+  --bad-soft: #fdebe9;
+  --ok: #1d6f42;
+  --online: var(--ok);
+
+  /* Thanh trên cùng; mảng màu lớn ở landing và đăng nhập. */
+  --bar: var(--surface);
+  --on-bar: var(--ink);
+  --hero: #262262;
+
+  /* Ô màu theo chủ đề bài viết; -2 là hình vẽ trong ô. */
+  --t-study: #dcebfd;
+  --t-study-2: #c6defa;
+  --t-life: #fde3eb;
+  --t-life-2: #fad0de;
+  --t-qa: #d8f3e6;
+  --t-qa-2: #c0e9d5;
+  --t-event: #e8e3ff;
+  --t-event-2: #d8d0fd;
+  --t-other: #e8e7f0;
+  --t-other-2: #dad8e6;
+
+  /* Bìa lớp học, -2 là hình trên bìa. Chữ trên bìa luôn trắng nên hai giao diện dùng chung. */
+  --cov1: #262262;
+  --cov1-2: #3b36a0;
+  --cov2: #1f5c99;
+  --cov2-2: #2f6fae;
+  --cov3: #7b2d6b;
+  --cov3-2: #944380;
+
   /* Nền ảnh đại diện chữ cái: chữ trắng trên các màu này đều đạt ≥ 4,5:1. */
   --av1: #262262;
   --av2: #1f5c99;
@@ -23,13 +67,26 @@
   --av4: #2e6b3a;
   --av5: #8a3b12;
   --av6: #4a4a8f;
-  --online: #2e7d32;
-  --on-brand: #fff;
-  --on-accent: #262262;
-  --bar: #262262;
-  --on-bar: #fff;
+
   --white: #fff;
   --black: #000;
+
+  /* Bóng, chỉ dành cho lớp nổi. */
+  --float: 0 1px 2px rgb(29 28 48 / 0.08), 0 12px 32px -8px rgb(29 28 48 / 0.28);
+
+  /* Chuyển động: --spring có nảy, chỉ dùng cho vật nhỏ. */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --spring: linear(
+    0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163,
+    1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%,
+    1.003 76.9%, 1
+  );
+  --t-press: 120ms;
+  --t-pop: 200ms;
+  --t-page: 320ms;
+  --t-morph: 420ms;
+  --t-spring: 460ms;
 }
 
 html {
@@ -37,40 +94,65 @@ html {
 }
 
 /*
- * Giao diện tối (kiểu Facebook/Messenger): đặt data-theme="dark" trên <html>, hoặc theo hệ điều hành khi chọn "Theo thiết bị".
+ * Giao diện tối: đặt data-theme="dark" trên <html>, hoặc theo hệ điều hành khi chọn "Theo thiết bị".
  * Brand sáng lên thành tím nhạt để đọc được trên nền tối; chữ trên nền brand/accent chuyển sang tối.
  */
 html[data-theme='dark'] {
   color-scheme: dark;
-  --brand: #b9b5ff;
-  --accent: #f79421;
-  --info: #7fb0ff;
-  --ink: #e4e6eb;
-  --line: #3e4042;
-  --surface: #242526;
-  --canvas: #18191a;
-  --muted: #b0b3b8;
-  --hover: #3a3b3c;
-  --brand-soft: #34335a;
-  --online: #4caf50;
-  /* Nền chữ cái ảnh đại diện: av1 gốc quá tối trên nền tối. */
+  --canvas: #11101a;
+  --surface: #1b1a28;
+  --raised: #262538;
+  --hover: #33324a;
+  --brand-soft: #302e55;
+  --line: #343349;
+  --field: #7f7d9c;
+  --sk: #2b2a3e;
+
+  --ink: #edecf6;
+  --muted: #aeacc4;
+  --brand: #bdb9ff;
+  --on-brand: #17162a;
+  --info: #a9a4ff;
+
+  --on-accent: #1d1a45;
+  --accent-soft: #3f2c14;
+  --accent-ink: #ffba70;
+
+  --bad: #ffb0a8;
+  --bad-soft: #42201e;
+  --ok: #74cf9b;
+
+  --hero: #1c1949;
+
+  --t-study: #1c3350;
+  --t-study-2: #24426a;
+  --t-life: #472336;
+  --t-life-2: #5b2d46;
+  --t-qa: #173b2d;
+  --t-qa-2: #1f4f3c;
+  --t-event: #322b62;
+  --t-event-2: #40387c;
+  --t-other: #2f2e42;
+  --t-other-2: #3b3a53;
+
+  /* av1 gốc quá tối trên nền tối. */
   --av1: #4a47a3;
-  --on-brand: #18191a;
-  --on-accent: #18191a;
-  --bar: #242526;
-  --on-bar: #e4e6eb;
+
+  /* Trên nền tối bóng khó thấy nên thêm một viền mảnh. */
+  --float: 0 0 0 1px #3a3953, 0 16px 40px -8px rgb(0 0 0 / 0.7);
 }
 
 body {
   background: var(--canvas);
   color: var(--ink);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* Hai biến phông do app/layout.tsx khai báo. Phông Việt chỉ có chữ mang dấu, chữ còn lại rơi xuống phông Latin. */
+  font-family: var(--font-vi), var(--font-latin), system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.5;
 }
 
 :focus-visible {
-  outline: 2px solid var(--info);
+  outline: 3px solid var(--info);
   outline-offset: 2px;
 }
 
@@ -80,4 +162,24 @@ body {
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* Lớp phủ lúc chuyển trang không được chặn thao tác bấm. */
+::view-transition {
+  pointer-events: none;
+}
+
+/* Máy đặt giảm chuyển động: mọi thứ đứng sẵn ở vị trí cuối. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::view-transition-group(*),
+  ::view-transition-image-pair(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0s !important;
+  }
 }

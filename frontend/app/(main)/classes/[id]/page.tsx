@@ -98,7 +98,7 @@ function SectionView() {
       </Link>
       {error && <ErrorNote>{error}</ErrorNote>}
       {section && (
-        <header className="overflow-hidden rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)]">
+        <header className="overflow-hidden rounded-2xl bg-surface">
           <div aria-hidden className="h-24 bg-linear-to-br from-brand to-av2 lg:h-36" />
           <div className="p-4">
             <Link
@@ -152,7 +152,7 @@ function SectionView() {
       <div
         role="tablist"
         aria-label="Nội dung lớp"
-        className="no-scrollbar flex gap-1 overflow-x-auto rounded-lg bg-surface px-2 shadow-[0_1px_2px_rgb(0_0_0/0.12)]"
+        className="no-scrollbar flex gap-1 overflow-x-auto rounded-2xl bg-surface px-2"
       >
         {TABS.map((t) => (
           <button

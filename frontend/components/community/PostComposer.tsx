@@ -83,7 +83,7 @@ export function PostComposer({
       onCancel={(e) => {
         if (busy) e.preventDefault();
       }}
-      className="m-0 w-full max-w-none overflow-y-auto bg-surface p-0 text-ink backdrop:bg-surface/70 max-lg:h-dvh max-lg:max-h-none lg:m-auto lg:max-h-[90dvh] lg:max-w-[500px] lg:rounded-lg lg:shadow-[0_12px_28px_rgb(0_0_0/0.2)]"
+      className="m-0 w-full max-w-none overflow-y-auto bg-raised p-0 text-ink backdrop:bg-surface/70 max-lg:h-dvh max-lg:max-h-none lg:m-auto lg:max-h-[90dvh] lg:max-w-[500px] lg:rounded-lg lg:shadow-float"
     >
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 p-4">
         <div className="flex items-center justify-between">
@@ -105,7 +105,7 @@ export function PostComposer({
               onChange={(e) => setTitle(e.target.value)}
               maxLength={CLASSIFIED_TITLE_MAX}
               required
-              className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+              className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
             />
           </label>
         )}
@@ -117,7 +117,7 @@ export function PostComposer({
             maxLength={COMMUNITY_BODY_MAX}
             required
             rows={5}
-            className="rounded-lg border border-line bg-surface p-3 text-base"
+            className="rounded-lg border border-field bg-surface p-3 text-base"
           />
         </label>
         {target.type === 'study' && (
@@ -126,7 +126,7 @@ export function PostComposer({
             <select
               value={courseId}
               onChange={(e) => setCourseId(e.target.value)}
-              className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+              className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
             >
               <option value="">Không thuộc môn nào</option>
               {courses.map((c) => (

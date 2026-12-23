@@ -79,7 +79,7 @@ export function CommunityView() {
         type="button"
         aria-label={`Đăng bài: ${tab.label}`}
         onClick={() => setComposing(true)}
-        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg lg:bottom-8"
+        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-on-accent shadow-float lg:bottom-8"
       >
         <Plus size={28} aria-hidden />
       </button>

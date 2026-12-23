@@ -69,7 +69,7 @@ export function SellDialog({
           <select
             value={buyerId}
             onChange={(e) => setBuyerId(e.target.value)}
-            className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+            className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
           >
             <option value="">Không ghi người mua</option>
             {peers.map((p) => (

@@ -62,7 +62,7 @@ export function Popover({
         <div
           role="dialog"
           aria-label={label}
-          className={`absolute top-full right-0 z-40 mt-2 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-lg bg-surface text-ink shadow-[0_4px_16px_rgb(0_0_0/0.2)] ${panelClassName}`}
+          className={`absolute top-full right-0 z-40 mt-2 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-lg bg-raised text-ink shadow-float ${panelClassName}`}
         >
           {children(() => setOpen(false))}
         </div>

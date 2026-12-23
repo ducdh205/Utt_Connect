@@ -53,7 +53,7 @@ export function EditProfileDialog({
           maxLength={BIO_MAX}
           rows={4}
           placeholder="Mô tả về bạn"
-          className="resize-none rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink"
+          className="resize-none rounded-lg border border-field bg-surface px-3 py-2 text-base text-ink"
         />
         <span className="self-end text-sm text-muted">
           {bio.length}/{BIO_MAX}
@@ -63,7 +63,7 @@ export function EditProfileDialog({
       <button
         type="submit"
         disabled={busy}
-        className="min-h-10 w-full rounded-md bg-accent font-bold text-on-accent disabled:opacity-50"
+        className="min-h-10 w-full rounded-lg bg-accent font-bold text-on-accent disabled:opacity-50"
       >
         Lưu
       </button>

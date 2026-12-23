@@ -11,7 +11,7 @@ export function ThreadInfo({ conv }: { conv: ConversationDto }) {
     <aside
       data-testid="thread-info"
       aria-label="Thông tin hội thoại"
-      className="absolute inset-x-0 top-16 z-10 flex flex-col items-center gap-3 border-b border-line bg-surface p-4 text-ink shadow-md lg:static lg:w-[320px] lg:shrink-0 lg:border-b-0 lg:border-l lg:pt-8 lg:shadow-none"
+      className="absolute inset-x-0 top-16 z-10 flex flex-col items-center gap-3 border-b border-line bg-raised p-4 text-ink shadow-float lg:static lg:w-[320px] lg:shrink-0 lg:border-b-0 lg:border-l lg:bg-surface lg:pt-8 lg:shadow-none"
     >
       <ConversationAvatar c={conv} size="lg" />
       <p className="text-center text-lg font-bold text-ink">{conv.title}</p>

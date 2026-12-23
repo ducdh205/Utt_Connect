@@ -56,7 +56,7 @@ export function AssistantPanel({ courseId }: { courseId: string }) {
 
       <form
         onSubmit={submit}
-        className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4"
+        className="flex flex-col gap-2 rounded-2xl bg-surface p-4"
       >
         <label htmlFor="ai-question" className="font-semibold text-ink">
           Câu hỏi của bạn
@@ -68,7 +68,7 @@ export function AssistantPanel({ courseId }: { courseId: string }) {
           maxLength={QUESTION_MAX}
           rows={3}
           placeholder="Ví dụ: Độ phức tạp của sắp xếp nổi bọt là gì?"
-          className="min-h-11 rounded-lg border border-line bg-surface p-3 text-base text-ink"
+          className="min-h-11 rounded-lg border border-field bg-surface p-3 text-base text-ink"
         />
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm text-muted">
@@ -88,7 +88,7 @@ export function AssistantPanel({ courseId }: { courseId: string }) {
 
       {items.length === 0 && !busy && (
         <p
-          className="rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4 text-muted"
+          className="rounded-2xl bg-surface p-4 text-muted"
           data-testid="assistant-empty"
         >
           Chưa có câu hỏi nào. Hãy hỏi về nội dung tài liệu của môn.
@@ -99,7 +99,7 @@ export function AssistantPanel({ courseId }: { courseId: string }) {
         {items.map((x) => (
           <article
             key={x.id}
-            className="flex flex-col gap-3 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4"
+            className="flex flex-col gap-3 rounded-2xl bg-surface p-4"
             data-testid="assistant-answer"
           >
             <p className="font-semibold text-brand">{x.question}</p>
@@ -132,7 +132,7 @@ export function AssistantPanel({ courseId }: { courseId: string }) {
         ))}
         {busy && (
           <p
-            className="rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4 text-muted"
+            className="rounded-2xl bg-surface p-4 text-muted"
             data-testid="assistant-loading"
           >
             Đang tìm trong tài liệu môn học...

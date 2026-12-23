@@ -28,7 +28,7 @@ const POLICY_LABELS: Record<Policy, string> = {
   NOBODY: 'Không ai',
 };
 
-const fieldClass = 'min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink';
+const fieldClass = 'min-h-11 w-full rounded-lg border border-field bg-surface px-3 text-base text-ink';
 
 function PolicySelect({ label, value, onChange }: { label: string; value: Policy; onChange: (v: Policy) => void }) {
   return (
@@ -87,7 +87,7 @@ export default function SettingsPage() {
       {message && (
         <p
           role={message.ok ? 'status' : 'alert'}
-          className="rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3"
+          className="rounded-2xl bg-surface p-3"
         >
           {message.text}
         </p>
@@ -95,7 +95,7 @@ export default function SettingsPage() {
       {me && (
         <form
           onSubmit={save}
-          className="flex flex-col gap-4 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4"
+          className="flex flex-col gap-4 rounded-2xl bg-surface p-4"
         >
           <p>
             <span className="font-bold">{me.name}</span>
@@ -145,7 +145,7 @@ export default function SettingsPage() {
       )}
       <nav
         aria-label="Cộng đồng"
-        className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4"
+        className="flex flex-col gap-2 rounded-2xl bg-surface p-4"
       >
         <Link href="/community" className="flex min-h-11 items-center text-lg font-bold text-brand underline">
           Cộng đồng: bạn học, gia sư, rao vặt
@@ -156,7 +156,7 @@ export default function SettingsPage() {
       {me && isStaff(me.role) && (
         <nav
           aria-label="Công cụ quản trị"
-          className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4"
+          className="flex flex-col gap-2 rounded-2xl bg-surface p-4"
         >
           <Link href="/moderation" className="flex min-h-11 items-center text-lg font-bold text-brand underline">
             Kiểm duyệt báo cáo

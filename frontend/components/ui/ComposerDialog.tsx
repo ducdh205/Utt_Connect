@@ -45,7 +45,7 @@ export function ComposerDialog({
         e.preventDefault();
         requestClose();
       }}
-      className="m-0 w-full max-w-none bg-surface p-0 text-ink backdrop:bg-surface/70 max-lg:h-dvh max-lg:max-h-none lg:m-auto lg:max-h-[90dvh] lg:max-w-[500px] lg:rounded-lg lg:shadow-[0_12px_28px_rgb(0_0_0/0.2)]"
+      className="m-0 w-full max-w-none bg-raised p-0 text-ink backdrop:bg-surface/70 max-lg:h-dvh max-lg:max-h-none lg:m-auto lg:max-h-[90dvh] lg:max-w-[500px] lg:rounded-lg lg:shadow-float"
     >
       <form onSubmit={onSubmit} className="flex h-full max-h-[inherit] flex-col">
         <div className="relative flex min-h-[60px] shrink-0 items-center justify-center border-b border-line px-14">

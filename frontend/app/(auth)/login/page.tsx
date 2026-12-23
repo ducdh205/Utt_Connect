@@ -17,7 +17,7 @@ const OAUTH_ERRORS: Record<string, string> = {
   failed: 'Đăng nhập không thành công, hãy thử lại.',
 };
 
-const inputClass = 'min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink';
+const inputClass = 'min-h-11 w-full rounded-lg border border-field bg-surface px-3 text-base text-ink';
 const buttonClass =
   'flex min-h-11 w-full items-center justify-center rounded-lg bg-accent px-4 text-base font-bold text-on-accent disabled:opacity-60';
 
@@ -65,7 +65,7 @@ export default function LoginPage() {
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4">
+    <section className="flex flex-col gap-4 rounded-2xl bg-surface p-4">
       <h2 className="text-xl font-bold text-brand">Đăng nhập</h2>
       {error && (
         <p role="alert" className="rounded-lg border border-line bg-canvas p-3 text-ink">

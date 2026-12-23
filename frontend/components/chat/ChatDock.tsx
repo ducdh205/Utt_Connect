@@ -43,7 +43,7 @@ export function ChatDockProvider({ children }: { children: React.ReactNode }) {
           {windows.map((w) => (
             <div
               key={w.id}
-              className={`w-[340px] overflow-hidden rounded-t-lg bg-surface shadow-[0_4px_16px_rgb(0_0_0/0.25)] ${w.minimized ? 'h-12' : 'h-[460px]'}`}
+              className={`w-[340px] overflow-hidden rounded-t-lg bg-raised shadow-float ${w.minimized ? 'h-12' : 'h-[460px]'}`}
             >
               <Thread
                 id={w.id}

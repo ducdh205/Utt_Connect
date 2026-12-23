@@ -19,7 +19,7 @@ export function StatTiles() {
         <div
           key={t.key}
           data-testid={`stat-${t.key}`}
-          className="flex flex-col items-center justify-between gap-1 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3 text-center"
+          className="flex flex-col items-center justify-between gap-1 rounded-2xl bg-surface p-3 text-center"
         >
           <span className="text-3xl font-bold text-brand">{q.data ? q.data[t.key] : '–'}</span>
           <span className="text-sm text-muted">{t.label}</span>

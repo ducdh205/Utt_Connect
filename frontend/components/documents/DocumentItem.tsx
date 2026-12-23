@@ -31,7 +31,7 @@ export function DocumentItem({
   return (
     <li
       data-testid="document-item"
-      className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3"
+      className="flex flex-col gap-2 rounded-2xl bg-surface p-3"
     >
       <div className="flex items-start gap-3">
         <FileText size={24} aria-hidden className="mt-1 shrink-0 text-brand" />

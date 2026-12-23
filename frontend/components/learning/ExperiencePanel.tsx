@@ -87,7 +87,7 @@ export function ExperiencePanel({ courseId }: { courseId: string }) {
         <form
           onSubmit={(e) => void submit(e)}
           data-testid="review-form"
-          className="flex flex-col gap-3 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3"
+          className="flex flex-col gap-3 rounded-2xl bg-surface p-3"
         >
           <p className="font-semibold text-brand">
             {status.mine ? 'Sửa kinh nghiệm của bạn' : 'Chia sẻ kinh nghiệm của bạn'}
@@ -122,7 +122,7 @@ export function ExperiencePanel({ courseId }: { courseId: string }) {
               maxLength={REVIEW_BODY_MAX}
               rows={5}
               required
-              className="rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink"
+              className="rounded-lg border border-field bg-surface px-3 py-2 text-base text-ink"
             />
           </label>
           <button
@@ -146,7 +146,7 @@ export function ExperiencePanel({ courseId }: { courseId: string }) {
           <li
             key={r.id}
             data-testid="review-item"
-            className="flex flex-col gap-1 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3"
+            className="flex flex-col gap-1 rounded-2xl bg-surface p-3"
           >
             <div className="flex items-start justify-between gap-1">
               <p className="font-semibold text-brand">

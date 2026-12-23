@@ -66,19 +66,19 @@ export function MarketView() {
         <button
           type="button"
           onClick={() => setComposing(true)}
-          className="hidden min-h-10 items-center gap-2 rounded-md bg-accent px-4 font-bold text-on-accent lg:flex"
+          className="hidden min-h-10 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-on-accent lg:flex"
         >
           <Plus size={20} aria-hidden />
           Tạo tin bán
         </button>
       </div>
-      <div className="flex flex-wrap items-end gap-2 rounded-lg bg-surface p-3 shadow-[0_1px_2px_rgb(0_0_0/0.12)]">
+      <div className="flex flex-wrap items-end gap-2 rounded-2xl bg-surface p-3">
         <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
           <span className="text-sm font-bold">Loại hàng</span>
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="min-h-11 w-full min-w-0 rounded-lg border border-line bg-surface px-3 text-base"
+            className="min-h-11 w-full min-w-0 rounded-lg border border-field bg-surface px-3 text-base"
           >
             <option value="">Tất cả</option>
             {LISTING_CATEGORIES.map((c) => (
@@ -93,7 +93,7 @@ export function MarketView() {
           <select
             value={courseId}
             onChange={(e) => setCourseId(e.target.value)}
-            className="min-h-11 w-full min-w-0 rounded-lg border border-line bg-surface px-3 text-base"
+            className="min-h-11 w-full min-w-0 rounded-lg border border-field bg-surface px-3 text-base"
           >
             <option value="">Tất cả</option>
             {courses.map((c) => (
@@ -141,7 +141,7 @@ export function MarketView() {
         type="button"
         aria-label="Đăng tin bán"
         onClick={() => setComposing(true)}
-        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg lg:hidden"
+        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-on-accent shadow-float lg:hidden"
       >
         <Plus size={28} aria-hidden />
       </button>

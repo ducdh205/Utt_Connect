@@ -114,7 +114,7 @@ export function PostComposer({
         {me && <Avatar name={me.name} id={me.id} src={me.avatarUrl} size="md" />}
         <div className="flex flex-col">
           <span className="font-semibold text-ink">{me?.name}</span>
-          <label className="relative inline-flex w-fit items-center rounded-md bg-hover pr-6 text-sm font-semibold text-ink">
+          <label className="relative inline-flex w-fit items-center rounded-lg bg-hover pr-6 text-sm font-semibold text-ink">
             <span className="sr-only">Chủ đề</span>
             <select
               aria-label="Chủ đề"
@@ -176,13 +176,13 @@ export function PostComposer({
                 <img
                   src={`/api/attachments/${img.id}/content`}
                   alt={img.name}
-                  className={`w-full rounded-md object-cover ${images.length === 1 ? 'max-h-72' : 'aspect-square'}`}
+                  className={`w-full rounded-lg object-cover ${images.length === 1 ? 'max-h-72' : 'aspect-square'}`}
                 />
                 <button
                   type="button"
                   aria-label={`Bỏ ảnh ${img.name}`}
                   onClick={() => setImages((l) => l.filter((x) => x.id !== img.id))}
-                  className="absolute top-1 right-1 flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink shadow"
+                  className="absolute top-1 right-1 flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink"
                 >
                   <X size={18} aria-hidden />
                 </button>
@@ -221,7 +221,7 @@ export function PostComposer({
       <button
         type="submit"
         disabled={busy || !body.trim()}
-        className="min-h-10 w-full rounded-md bg-accent font-bold text-on-accent disabled:bg-hover disabled:text-muted"
+        className="min-h-10 w-full rounded-lg bg-accent font-bold text-on-accent disabled:bg-hover disabled:text-muted"
       >
         Đăng
       </button>

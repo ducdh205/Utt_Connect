@@ -46,7 +46,7 @@ export default function ClassesPage() {
           <li key={s.id}>
             <article
               data-testid="section-card"
-              className="rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4"
+              className="rounded-2xl bg-surface p-4"
             >
               <p className="text-sm text-muted">{s.course.code}</p>
               <h2 className="text-lg font-bold text-brand">

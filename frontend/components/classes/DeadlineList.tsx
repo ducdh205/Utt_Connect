@@ -8,7 +8,7 @@ export function DeadlineItem({ d, showClass }: { d: DeadlineDto; showClass: bool
   return (
     <li
       data-testid="deadline-item"
-      className="flex flex-col gap-1 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3"
+      className="flex flex-col gap-1 rounded-2xl bg-surface p-3"
     >
       <p className="flex items-center gap-2">
         <span className="rounded border border-brand px-2 text-sm font-semibold text-brand">

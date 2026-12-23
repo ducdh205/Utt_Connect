@@ -78,7 +78,7 @@ export function PageView({ id }: { id: string }) {
 
   return (
     <section className="flex flex-col gap-4">
-      <header className="overflow-hidden rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)]">
+      <header className="overflow-hidden rounded-2xl bg-surface">
         <div aria-hidden className="h-24 bg-linear-to-br from-brand to-av3 lg:h-36" />
         <div className="flex items-end gap-3 px-4 pb-4">
           <Avatar name={page.name} id={page.id} size="xl" ring className="-mt-10" />
@@ -117,7 +117,7 @@ export function PageView({ id }: { id: string }) {
           <li
             key={ev.id}
             data-testid="event"
-            className="flex flex-col gap-1 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4"
+            className="flex flex-col gap-1 rounded-2xl bg-surface p-4"
           >
             <p className="font-bold break-words">{ev.title}</p>
             <p className="flex items-center gap-2 text-sm">

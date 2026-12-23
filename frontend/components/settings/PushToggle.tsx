@@ -43,7 +43,7 @@ export function PushToggle() {
 
   return (
     <div
-      className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4"
+      className="flex flex-col gap-2 rounded-2xl bg-surface p-4"
       data-testid="push-toggle"
     >
       <h2 className="font-bold text-brand">Thông báo đẩy</h2>

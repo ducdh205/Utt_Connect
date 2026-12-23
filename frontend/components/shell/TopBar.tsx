@@ -17,7 +17,7 @@ export function TopBar() {
   return (
     <header
       data-testid="topbar"
-      className="sticky top-0 z-40 flex h-14 items-center gap-2 bg-bar px-2 text-on-bar shadow-[0_1px_3px_rgb(0_0_0/0.3)] lg:px-4"
+      className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-line bg-bar px-2 text-on-bar lg:px-4"
     >
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <Link href="/" aria-label="UTT Connect, về bảng tin" className="flex items-center gap-2 px-2 lg:px-0">
@@ -42,7 +42,7 @@ export function TopBar() {
                 aria-label={label}
                 title={label}
                 aria-current={active ? 'page' : undefined}
-                className={`flex w-20 items-center justify-center border-b-[3px] xl:w-24 ${active ? 'border-accent text-accent' : 'border-transparent text-on-bar hover:bg-on-bar/10'}`}
+                className={`flex w-20 items-center justify-center border-b-[3px] xl:w-24 ${active ? 'border-brand text-brand' : 'border-transparent text-on-bar hover:bg-on-bar/10'}`}
               >
                 <Icon size={26} aria-hidden />
               </Link>

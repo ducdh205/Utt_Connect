@@ -53,7 +53,7 @@ export function ReadStatus({ message }: { message: MessageDto }) {
         <div
           role="dialog"
           aria-label="Ai đã xem"
-          className="absolute right-0 bottom-full z-30 mb-1 max-h-72 w-64 overflow-y-auto rounded-lg bg-surface p-3 text-sm text-ink shadow-[0_4px_16px_rgb(0_0_0/0.2)]"
+          className="absolute right-0 bottom-full z-30 mb-1 max-h-72 w-64 overflow-y-auto rounded-lg bg-raised p-3 text-sm text-ink shadow-float"
         >
           <p className="font-semibold">Đã xem ({data.read.length})</p>
           <ul className="mb-2 text-muted">

@@ -64,7 +64,7 @@ export function PostEditDialog({
         <select
           value={topic}
           onChange={(e) => setTopic(e.target.value as Topic)}
-          className="min-h-9 rounded-md bg-hover px-2 text-sm font-semibold text-ink"
+          className="min-h-9 rounded-lg bg-hover px-2 text-sm font-semibold text-ink"
         >
           {TOPICS.map((t) => (
             <option key={t} value={t}>
@@ -80,7 +80,7 @@ export function PostEditDialog({
         maxLength={POST_BODY_MAX}
         rows={6}
         autoFocus
-        className="w-full resize-y rounded-lg border border-line bg-surface p-3 text-base text-ink focus:outline-none"
+        className="w-full resize-y rounded-lg border border-field bg-surface p-3 text-base text-ink focus:outline-none"
       />
       {post.editNeedsApproval && (
         <p className="text-sm text-muted">
@@ -91,7 +91,7 @@ export function PostEditDialog({
       <button
         type="submit"
         disabled={busy || !body.trim()}
-        className="min-h-10 w-full rounded-md bg-accent font-bold text-on-accent disabled:bg-hover disabled:text-muted"
+        className="min-h-10 w-full rounded-lg bg-accent font-bold text-on-accent disabled:bg-hover disabled:text-muted"
       >
         {post.editNeedsApproval ? (busy ? 'Đang gửi…' : 'Gửi duyệt') : busy ? 'Đang lưu…' : 'Lưu'}
       </button>

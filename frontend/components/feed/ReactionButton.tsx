@@ -69,7 +69,7 @@ export function ReactionButton({
         <div
           role="toolbar"
           aria-label="Chọn cảm xúc"
-          className="absolute bottom-full left-0 z-30 mb-1 flex gap-1 rounded-full bg-surface px-2 py-1 shadow-[0_4px_16px_rgb(0_0_0/0.2)]"
+          className="absolute bottom-full left-0 z-30 mb-1 flex gap-1 rounded-full bg-raised px-2 py-1 shadow-float"
         >
           {REACTION_KINDS.map((k) => (
             <button

@@ -82,7 +82,7 @@ export function CommunityList({ tab }: { tab: Tab }) {
           <li
             key={it.id}
             data-testid="community-item"
-            className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3"
+            className="flex flex-col gap-2 rounded-2xl bg-surface p-3"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex min-w-0 flex-col gap-0.5">

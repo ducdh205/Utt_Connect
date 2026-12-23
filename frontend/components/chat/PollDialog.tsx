@@ -62,7 +62,7 @@ export function PollDialog({ conversationId, disabled }: { conversationId: strin
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               maxLength={200}
-              className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base text-ink"
+              className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base text-ink"
             />
           </label>
           {options.map((o, i) => (
@@ -72,7 +72,7 @@ export function PollDialog({ conversationId, disabled }: { conversationId: strin
                 value={o}
                 onChange={(e) => setOptions((l) => l.map((x, j) => (j === i ? e.target.value : x)))}
                 maxLength={100}
-                className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base text-ink"
+                className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base text-ink"
               />
             </label>
           ))}

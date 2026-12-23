@@ -92,7 +92,7 @@ export function MembersTab({ sectionId, canManage }: { sectionId: string; canMan
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Tìm theo tên hoặc mã SV"
             aria-label="Tìm thành viên"
-            className="min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-ink"
+            className="min-h-11 w-full rounded-lg border border-field bg-surface px-3 text-ink"
           />
           <p className="text-sm text-muted" data-testid="member-count">
             {query.trim() ? `${visible.length} / ${members.length} kết quả` : `${members.length} thành viên`}

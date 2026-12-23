@@ -27,7 +27,7 @@ export function BlockedList() {
   return (
     <section
       aria-labelledby="blocked-h"
-      className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4"
+      className="flex flex-col gap-2 rounded-2xl bg-surface p-4"
     >
       <h2 id="blocked-h" className="text-lg font-bold text-brand">
         Người đã chặn

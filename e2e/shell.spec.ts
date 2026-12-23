@@ -8,7 +8,7 @@ test.describe('khung giao diện', () => {
     await loginDemo(page);
   });
 
-  test('375px: thấy thanh dưới 6 mục, không thấy cột trái, TopBar nền brand', async ({ page }) => {
+  test('375px: thấy thanh dưới 6 mục, không thấy cột trái, TopBar nền thẻ', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/');
     const bottom = page.getByTestId('bottom-nav');
@@ -17,9 +17,9 @@ test.describe('khung giao diện', () => {
     for (const label of LABELS) await expect(bottom.getByRole('link', { name: label })).toBeVisible();
     await expect(page.getByTestId('side-nav')).toBeHidden();
     const bg = await page.getByTestId('topbar').evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(bg).toBe('rgb(38, 34, 98)');
+    expect(bg).toBe('rgb(255, 255, 255)');
     const fg = await page.getByTestId('topbar').evaluate((el) => getComputedStyle(el).color);
-    expect(fg).toBe('rgb(255, 255, 255)');
+    expect(fg).toBe('rgb(29, 28, 48)');
     const topbarHeight = await page.getByTestId('topbar').evaluate((el) => el.getBoundingClientRect().height);
     expect(topbarHeight).toBe(56);
     const active = bottom.getByRole('link', { name: 'Bảng tin' });

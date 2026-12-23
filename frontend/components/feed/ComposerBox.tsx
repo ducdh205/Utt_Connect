@@ -30,7 +30,7 @@ export function ComposerBox({ onOpen }: { onOpen: (withImage: boolean) => void }
         <button
           type="button"
           onClick={() => onOpen(true)}
-          className="flex min-h-10 flex-1 items-center justify-center gap-2 rounded-md font-semibold text-muted hover:bg-hover"
+          className="flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg font-semibold text-muted hover:bg-hover"
         >
           <ImagePlus size={22} aria-hidden className="text-av4" />
           Ảnh
@@ -39,7 +39,7 @@ export function ComposerBox({ onOpen }: { onOpen: (withImage: boolean) => void }
           type="button"
           aria-label="Đăng bài"
           onClick={() => onOpen(false)}
-          className="flex min-h-10 flex-1 items-center justify-center gap-2 rounded-md font-semibold text-muted hover:bg-hover"
+          className="flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg font-semibold text-muted hover:bg-hover"
         >
           <PenLine size={22} aria-hidden className="text-accent" />
           <span aria-hidden>Viết bài</span>

@@ -90,7 +90,7 @@ export function SafetyMenu({
       {open && (
         <ul
           role="menu"
-          className="absolute top-full right-0 z-30 w-56 rounded-lg bg-surface p-1 shadow-[0_4px_16px_rgb(0_0_0/0.2)]"
+          className="absolute top-full right-0 z-30 w-56 rounded-lg bg-raised p-1 shadow-float"
         >
           {actions.map((a) => (
             <li role="none" key={a.label}>
@@ -101,7 +101,7 @@ export function SafetyMenu({
                   setOpen(false);
                   a.onSelect();
                 }}
-                className="flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left text-ink hover:bg-hover"
+                className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-ink hover:bg-hover"
               >
                 {a.icon} {a.label}
               </button>
@@ -116,7 +116,7 @@ export function SafetyMenu({
                   setOpen(false);
                   setReporting(true);
                 }}
-                className="flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left text-ink hover:bg-hover"
+                className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-ink hover:bg-hover"
               >
                 <Flag size={18} aria-hidden /> Báo cáo
               </button>
@@ -131,7 +131,7 @@ export function SafetyMenu({
                   setOpen(false);
                   setRemoving(true);
                 }}
-                className="flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left text-ink hover:bg-hover"
+                className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-ink hover:bg-hover"
               >
                 <Trash2 size={18} aria-hidden /> Xóa
               </button>
@@ -143,7 +143,7 @@ export function SafetyMenu({
                 type="button"
                 role="menuitem"
                 onClick={() => void doBlock()}
-                className="flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left text-ink hover:bg-hover"
+                className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-ink hover:bg-hover"
               >
                 <Ban size={18} aria-hidden /> Chặn {block.name}
               </button>
@@ -172,7 +172,7 @@ export function SafetyMenu({
         <p
           role="status"
           data-testid="safety-notice"
-          className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3 text-ink shadow-lg"
+          className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-2xl bg-raised p-3 text-ink shadow-float"
         >
           {notice}
         </p>

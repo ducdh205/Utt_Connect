@@ -15,7 +15,7 @@ export function ThemePicker() {
   return (
     <section
       aria-labelledby="theme-h"
-      className="flex flex-col gap-2 rounded-lg bg-surface p-4 shadow-[0_1px_2px_rgb(0_0_0/0.12)]"
+      className="flex flex-col gap-2 rounded-2xl bg-surface p-4"
     >
       <h2 id="theme-h" className="text-lg font-bold text-brand">
         Giao diện

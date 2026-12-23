@@ -56,7 +56,7 @@ export function ImageButton({
         title={label}
         disabled={busy}
         onClick={() => input.current?.click()}
-        className={`flex items-center gap-2 rounded-full bg-hover font-semibold text-ink shadow disabled:opacity-60 ${kind === 'avatar' ? 'h-10 w-10 justify-center' : 'min-h-10 px-3'} ${className}`}
+        className={`flex items-center gap-2 rounded-full bg-hover font-semibold text-ink disabled:opacity-60 ${kind === 'avatar' ? 'h-10 w-10 justify-center' : 'min-h-10 px-3'} ${className}`}
       >
         <Camera size={20} aria-hidden />
         {kind === 'cover' && <span className="hidden sm:inline">{busy ? 'Đang tải...' : 'Đổi ảnh bìa'}</span>}

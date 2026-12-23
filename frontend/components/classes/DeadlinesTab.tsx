@@ -54,7 +54,7 @@ export function DeadlinesTab({ sectionId, canCreate }: { sectionId: string; canC
       {canCreate && (
         <form
           onSubmit={submit}
-          className="flex flex-col gap-3 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3"
+          className="flex flex-col gap-3 rounded-2xl bg-surface p-3"
         >
           <label className="flex flex-col gap-1">
             <span>Tiêu đề</span>
@@ -62,7 +62,7 @@ export function DeadlinesTab({ sectionId, canCreate }: { sectionId: string; canC
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               maxLength={200}
-              className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base text-ink"
+              className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base text-ink"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -70,7 +70,7 @@ export function DeadlinesTab({ sectionId, canCreate }: { sectionId: string; canC
             <select
               value={kind}
               onChange={(e) => setKind(e.target.value as DeadlineKind)}
-              className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base text-ink"
+              className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base text-ink"
             >
               {DEADLINE_KINDS.map((k) => (
                 <option key={k} value={k}>
@@ -85,7 +85,7 @@ export function DeadlinesTab({ sectionId, canCreate }: { sectionId: string; canC
               type="datetime-local"
               value={dueLocal}
               onChange={(e) => setDueLocal(e.target.value)}
-              className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base text-ink"
+              className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base text-ink"
             />
           </label>
           <button

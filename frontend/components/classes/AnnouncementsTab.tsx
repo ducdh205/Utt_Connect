@@ -112,7 +112,7 @@ export function AnnouncementsTab({
       {isLecturer && !archived && (
         <form
           onSubmit={post}
-          className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3"
+          className="flex flex-col gap-2 rounded-2xl bg-surface p-3"
         >
           <label className="flex flex-col gap-1">
             <span>Đăng thông báo cho cả lớp</span>
@@ -121,7 +121,7 @@ export function AnnouncementsTab({
               onChange={(e) => setText(e.target.value)}
               rows={3}
               maxLength={4000}
-              className="min-h-11 w-full rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink"
+              className="min-h-11 w-full rounded-lg border border-field bg-surface px-3 py-2 text-base text-ink"
             />
           </label>
           {postError && <ErrorNote>{postError}</ErrorNote>}
@@ -142,7 +142,7 @@ export function AnnouncementsTab({
           <li
             key={m.id}
             data-testid="announcement"
-            className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3"
+            className="flex flex-col gap-2 rounded-2xl bg-surface p-3"
           >
             <p className="text-sm text-muted">
               {m.sender.name} · {formatShort(m.createdAt)}

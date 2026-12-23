@@ -61,7 +61,7 @@ export function AskDialog({
             onChange={(e) => setTitle(e.target.value)}
             maxLength={QUESTION_TITLE_MAX}
             required
-            className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base text-ink"
+            className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base text-ink"
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -72,7 +72,7 @@ export function AskDialog({
             maxLength={QUESTION_BODY_MAX}
             rows={5}
             required
-            className="rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink"
+            className="rounded-lg border border-field bg-surface px-3 py-2 text-base text-ink"
           />
         </label>
         {error && <ErrorNote>{error}</ErrorNote>}

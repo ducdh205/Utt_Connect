@@ -55,14 +55,14 @@ export function MessageEditBox({ message, onDone }: { message: MessageDto; onDon
         </span>
       )}
       <span className="flex justify-end gap-2 text-sm">
-        <button type="button" onClick={onDone} className="min-h-9 rounded-md px-3 font-semibold underline">
+        <button type="button" onClick={onDone} className="min-h-9 rounded-lg px-3 font-semibold underline">
           Hủy
         </button>
         <button
           type="button"
           disabled={busy || (!text.trim() && message.attachments.length === 0)}
           onClick={() => void save()}
-          className="min-h-9 rounded-md bg-accent px-3 font-bold text-on-accent disabled:opacity-50"
+          className="min-h-9 rounded-lg bg-accent px-3 font-bold text-on-accent disabled:opacity-50"
         >
           Lưu
         </button>

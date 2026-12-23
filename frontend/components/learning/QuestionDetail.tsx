@@ -125,7 +125,7 @@ export function QuestionDetail({ id, onChanged }: { id: string; onChanged: () =>
                 onChange={(e) => setBody(e.target.value)}
                 maxLength={ANSWER_BODY_MAX}
                 rows={3}
-                className="rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink"
+                className="rounded-lg border border-field bg-surface px-3 py-2 text-base text-ink"
               />
             </label>
             <button

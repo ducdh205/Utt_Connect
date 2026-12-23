@@ -134,7 +134,7 @@ export function ListingComposer({
       onCancel={(e) => {
         if (busy) e.preventDefault();
       }}
-      className="m-0 w-full max-w-none overflow-y-auto bg-surface p-0 text-ink backdrop:bg-surface/70 max-lg:h-dvh max-lg:max-h-none lg:m-auto lg:max-h-[90dvh] lg:max-w-[500px] lg:rounded-lg lg:shadow-[0_12px_28px_rgb(0_0_0/0.2)]"
+      className="m-0 w-full max-w-none overflow-y-auto bg-raised p-0 text-ink backdrop:bg-surface/70 max-lg:h-dvh max-lg:max-h-none lg:m-auto lg:max-h-[90dvh] lg:max-w-[500px] lg:rounded-lg lg:shadow-float"
     >
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 p-4">
         <div className="flex items-center justify-between">
@@ -155,7 +155,7 @@ export function ListingComposer({
             onChange={(e) => setTitle(e.target.value)}
             maxLength={LISTING_TITLE_MAX}
             required
-            className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+            className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -166,7 +166,7 @@ export function ListingComposer({
             inputMode="decimal"
             required
             placeholder="Ví dụ: 50.000 hoặc 50k"
-            className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+            className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
           />
           {price.trim() && (
             <span data-testid="price-preview" className="text-sm text-muted">
@@ -183,7 +183,7 @@ export function ListingComposer({
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+            className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
           >
             {LISTING_CATEGORIES.map((c) => (
               <option key={c} value={c}>
@@ -200,7 +200,7 @@ export function ListingComposer({
             maxLength={LISTING_DESCRIPTION_MAX}
             rows={3}
             placeholder="Tình trạng, nơi giao, cách liên hệ…"
-            className="resize-y rounded-lg border border-line bg-surface px-3 py-2 text-base"
+            className="resize-y rounded-lg border border-field bg-surface px-3 py-2 text-base"
           />
         </label>
         {!listing && (
@@ -209,7 +209,7 @@ export function ListingComposer({
             <select
               value={courseId}
               onChange={(e) => setCourseId(e.target.value)}
-              className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+              className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
             >
               <option value="">Không thuộc môn nào</option>
               {courses.map((c) => (
