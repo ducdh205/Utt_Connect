@@ -379,6 +379,8 @@ for (const width of [375, 1280]) {
       await expect(card.getByText('Bản sửa', { exact: true })).toBeVisible();
       await expect(card.getByText(one)).toBeVisible();
       await expect(card.getByText(old)).toBeHidden();
+      const approve = card.getByRole('button', { name: 'Duyệt bản sửa' });
+      expect((await approve.boundingBox())!.height, 'chữ trên nút nằm trên một dòng').toBeLessThanOrEqual(44);
       await card.getByText('Xem bản đang đăng').click();
       await expect(card.getByText(old)).toBeVisible();
       await noSideScroll(leader);
@@ -397,8 +399,13 @@ for (const width of [375, 1280]) {
       await reader.reload();
       await expect(post(reader, two).getByText('Đã chỉnh sửa')).toBeVisible();
 
-      await call(member, 'patch', `/posts/${postId}`, { topic: 'STUDY', body: three });
+      await call(member, 'patch', `/posts/${postId}`, { topic: 'STUDY', body: `${three}${'\nthêm một dòng'.repeat(8)}` });
       await leader.reload();
+      await expect(card.getByRole('button', { name: 'Xem thêm' })).toBeVisible();
+      await call(member, 'patch', `/posts/${postId}`, { topic: 'STUDY', body: three });
+      await approve.click();
+      await expect(card.getByRole('alert')).toContainText('Bài vừa được sửa');
+      await expect(card.getByRole('button', { name: 'Xem thêm' })).toHaveCount(0);
       await card.getByRole('button', { name: 'Từ chối' }).click();
       const ask = leader.getByRole('dialog', { name: 'Từ chối bản sửa này?' });
       await expect(ask).toContainText('Bài đang đăng và bình luận vẫn giữ nguyên, chỉ bản sửa bị bỏ.');

@@ -67,7 +67,8 @@ export function PostCard({
   const waiting = post.pending || !!edit;
   const { topic, body } = edit ?? post;
   const isLong = body.length > LONG_CHARS || body.split('\n').length > LONG_LINES;
-  const [expanded, setExpanded] = useState(!isLong);
+  const [opened, setOpened] = useState(false);
+  const expanded = opened || !isLong;
   const mine = viewerId === post.author.id;
   // Đã rời hoặc bị cấm khỏi nhóm thì không sửa được nữa; bài đang chờ thì chỉ thành viên mới mở được.
   const canEdit = mine && (post.canInteract || post.pending);
@@ -249,7 +250,7 @@ export function PostCard({
           {body}
         </p>
         {!expanded && (
-          <button type="button" onClick={() => setExpanded(true)} className="font-semibold text-ink hover:underline">
+          <button type="button" onClick={() => setOpened(true)} className="font-semibold text-ink hover:underline">
             Xem thêm
           </button>
         )}
@@ -274,7 +275,7 @@ export function PostCard({
               type="button"
               disabled={busy}
               onClick={() => void moderate('approve')}
-              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-accent font-bold text-on-accent disabled:opacity-50"
+              className="flex min-h-11 flex-auto items-center justify-center gap-2 rounded-md bg-accent font-bold text-on-accent disabled:opacity-50"
             >
               <Check size={20} aria-hidden />
               {edit ? 'Duyệt bản sửa' : 'Duyệt bài'}
@@ -283,7 +284,7 @@ export function PostCard({
               type="button"
               disabled={busy}
               onClick={() => setRejecting(true)}
-              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-hover font-semibold text-ink disabled:opacity-50"
+              className="flex min-h-11 flex-auto items-center justify-center gap-2 rounded-md bg-hover font-semibold text-ink disabled:opacity-50"
             >
               <X size={20} aria-hidden />
               Từ chối
