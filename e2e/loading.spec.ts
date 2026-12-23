@@ -1,0 +1,232 @@
+import { randomBytes } from 'node:crypto';
+import { expect, test, type Page } from '@playwright/test';
+import { loginDemo } from './helpers';
+
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+const image = (name: string, padding = 0) => ({
+  name,
+  mimeType: 'image/png',
+  buffer: Buffer.concat([PNG, randomBytes(padding)]),
+});
+const FEED = /\/api\/feed(\?|$)/;
+const spoken = (page: Page) => page.locator('#announcer');
+const retry = (page: Page) => page.getByRole('button', { name: 'Thử lại', exact: true });
+
+async function addPost(page: Page, body = `Bài chờ tải ${Date.now()}`) {
+  expect((await page.request.post('/api/posts', { data: { topic: 'LIFE', body } })).ok()).toBeTruthy();
+  return page.getByTestId('post').filter({ hasText: body });
+}
+
+test('bảng tin tới chậm: có khung chờ và lời báo cho trình đọc màn hình, có bài thì khung chờ biến mất', async ({ page }) => {
+  await loginDemo(page);
+  const post = await addPost(page);
+  await page.route(FEED, async (r) => {
+    await new Promise((ok) => setTimeout(ok, 1500));
+    await r.continue();
+  });
+  await page.goto('/');
+  await expect(page.getByTestId('loading')).toHaveAttribute('aria-busy', 'true');
+  await expect(spoken(page)).toHaveText('Đang tải bảng tin…');
+  // Khung chờ đúng hình nội dung thật: chỗ ảnh đại diện phải tròn.
+  const avatar = page.getByTestId('loading').locator('.h-10.w-10').first();
+  expect(await avatar.evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius))).toBeGreaterThanOrEqual(20);
+  await expect(post).toBeVisible();
+  await expect(page.getByTestId('loading')).toHaveCount(0);
+  await expect(spoken(page)).toHaveText('');
+});
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`khung chờ trong suốt suốt 200ms đầu, mạng nhanh không bị nháy (${reducedMotion})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    await loginDemo(page);
+    let release = () => {};
+    const held = new Promise<void>((ok) => (release = ok));
+    await page.route(FEED, async (r) => {
+      await held;
+      await r.continue();
+    });
+    await page.goto('/');
+    const opacity = await page.getByTestId('loading').evaluate((el) => {
+      // Cho hiệu ứng chạy lại từ đầu, để kết quả không phụ thuộc lúc đo sớm hay muộn.
+      (el as HTMLElement).style.animation = 'none';
+      void (el as HTMLElement).offsetWidth;
+      (el as HTMLElement).style.animation = '';
+      const [a] = el.getAnimations();
+      return [190, 1000].map((t) => {
+        if (a) a.currentTime = t;
+        return getComputedStyle(el).opacity;
+      });
+    });
+    release();
+    expect(opacity).toEqual(['0', '1']);
+  });
+}
+
+test('bảng tin lỗi: bấm "Thử lại" khi vẫn hỏng thì thấy đang thử rồi lỗi hiện lại; hết hỏng thì có bài', async ({ page }) => {
+  await loginDemo(page);
+  const post = await addPost(page);
+  await page.route(FEED, (r) => r.fulfill({ status: 500, json: { code: 'INTERNAL', message: 'lỗi thử' } }));
+  await page.goto('/');
+  await expect(page.getByRole('alert').filter({ hasText: 'Không tải được bài viết.' })).toBeVisible();
+  await retry(page).click();
+  await expect(page.getByRole('button', { name: 'Đang thử lại…' })).toBeVisible();
+  await expect(page.getByText('Không tải được bài viết.')).toBeVisible();
+  await expect(page.getByTestId('loading')).toHaveCount(0);
+  await expect(retry(page)).toBeVisible();
+  await page.unroute(FEED);
+  await retry(page).click();
+  await expect(post).toBeVisible();
+  await expect(retry(page)).toHaveCount(0);
+});
+
+test('đang có bài mà tải lại bị đứt mạng: bài vẫn còn trên màn hình', async ({ page }) => {
+  await loginDemo(page);
+  const post = await addPost(page);
+  await page.route('**/api/feed/new-count*', (r) => r.fulfill({ json: { count: 3 } }));
+  await page.goto('/');
+  await expect(post).toBeVisible();
+  await page.route(FEED, (r) => r.abort());
+  await page.getByTestId('new-posts').click();
+  await expect(page.getByTestId('new-posts')).toHaveText('Chưa tải được, bấm để thử lại');
+  await expect(post).toBeVisible();
+
+  // Trang cá nhân tự làm mới khi quay lại thẻ trình duyệt.
+  const me = (await (await page.request.get('/api/me')).json()) as { id: string };
+  await page.goto(`/u/${me.id}`);
+  await expect(post).toBeVisible();
+  await page.route('**/api/users/*/posts*', (r) => r.abort());
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+  await expect(page.getByText('Không cập nhật được. Bạn đang xem nội dung đã tải trước đó.')).toBeVisible();
+  await expect(post).toBeVisible();
+});
+
+test('mất mạng khi cuộn xuống tải thêm: bài đang đọc còn nguyên, có mạng bấm "Thử lại" thì tải tiếp', async ({ page, context }) => {
+  await loginDemo(page);
+  for (let i = 0; i < 22; i++) await addPost(page, `Bài cuộn ${Date.now()} ${i}`);
+  let block = true;
+  await page.route(/\/api\/feed\?.*cursor=/, (r) => (block ? r.abort() : r.continue()));
+  await page.goto('/');
+  const posts = page.getByTestId('post');
+  await expect(posts).toHaveCount(20);
+  await context.setOffline(true);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(page.getByText('Không tải thêm được bài viết.')).toBeVisible();
+  await expect(posts).toHaveCount(20);
+  await context.setOffline(false);
+  block = false;
+  await retry(page).click();
+  await expect.poll(() => posts.count()).toBeGreaterThan(20);
+});
+
+test('mở thứ không còn: nói lý do và có đường quay về, không mời "Thử lại"', async ({ page }) => {
+  await loginDemo(page);
+  await page.goto('/?post=khong-co');
+  const focused = page.getByTestId('focused-post');
+  await expect(focused.getByRole('alert')).toContainText(/Không tìm thấy|không còn/);
+  await expect(retry(page)).toHaveCount(0);
+  await focused.getByRole('button', { name: 'Xem bảng tin' }).click();
+  await expect(focused).toHaveCount(0);
+
+  for (const [path, back] of [
+    ['/u/khong-co', 'Về bảng tin'],
+    ['/market/khong-co', 'Về Chợ'],
+    ['/pages/khong-co', 'Về bảng tin'],
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole('main').getByRole('alert')).toContainText('Không tìm thấy');
+    await expect(retry(page)).toHaveCount(0);
+    await expect(page.getByRole('main').getByRole('link', { name: back })).toBeVisible();
+  }
+});
+
+test('lọc chủ đề không có bài: nói đúng chủ đề đó và có nút xem mọi chủ đề', async ({ page }) => {
+  await loginDemo(page);
+  const post = await addPost(page);
+  await page.route(/\/api\/feed\?.*topic=EVENT/, (r) => r.fulfill({ json: { items: [], nextCursor: null } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sự kiện', exact: true }).click();
+  await expect(page.getByText('Chưa có bài nào về Sự kiện')).toBeVisible();
+  await page.getByRole('button', { name: 'Xem mọi chủ đề' }).click();
+  await expect(post).toBeVisible();
+});
+
+test('tải ảnh lên mạng chậm: có phần trăm, trình đọc không đọc từng phần trăm; đứt mạng thì chữ và ảnh cũ còn nguyên', async ({ page }) => {
+  await loginDemo(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Tạo bài viết' });
+  await dialog.getByLabel('Nội dung').fill('Chữ đã gõ');
+  const net = await page.context().newCDPSession(page);
+  const speed = (uploadThroughput: number) =>
+    net.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput });
+  await net.send('Network.enable');
+  await speed(200 * 1024);
+  await page.getByTestId('post-images').setInputFiles(image('mot.png', 1024 * 1024));
+  await expect(dialog.getByText(/[1-9]\d?%/)).toBeVisible();
+  const live = dialog.locator('[aria-live=polite]');
+  await expect(live).toContainText('Đang tải lên…');
+  expect(await live.locator('*:not([aria-hidden=true] *):not([aria-hidden=true])').allInnerTexts()).toEqual(['Đang tải lên…']);
+  await expect(dialog.getByRole('img', { name: 'mot.png' })).toBeVisible({ timeout: 15_000 });
+  await speed(-1);
+
+  await page.route('**/api/uploads', (r) => r.abort());
+  await page.getByTestId('post-images').setInputFiles(image('hai.png'));
+  await expect(dialog.getByRole('alert')).toContainText('Không kết nối được máy chủ');
+  await expect(dialog.getByLabel('Nội dung')).toHaveValue('Chữ đã gõ');
+  await expect(dialog.getByRole('img', { name: 'mot.png' })).toBeVisible();
+  await page.unroute('**/api/uploads');
+  // Máy chủ trả về thứ không đọc được: vẫn báo lỗi, không kẹt ở "Đang xử lý…".
+  await page.route('**/api/uploads', (r) => r.fulfill({ status: 200, body: '<html></html>' }));
+  await page.getByTestId('post-images').setInputFiles(image('ba.png'));
+  await expect(dialog.getByRole('alert')).toContainText('Không tải được ảnh lên.');
+  await page.unroute('**/api/uploads');
+  await page.getByTestId('post-images').setInputFiles(image('hai.png'));
+  await expect(dialog.getByRole('img', { name: 'hai.png' })).toBeVisible();
+});
+
+test('gửi xong 100% mà máy chủ chưa trả lời thì ghi "Đang xử lý…"', async ({ page }) => {
+  await loginDemo(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+  // Máy chủ nhận đủ tệp rồi mới trả lời chậm: giữ câu trả lời lại ở XMLHttpRequest.
+  await page.evaluate(() => {
+    const add = XMLHttpRequest.prototype.addEventListener;
+    const slow = (fn: EventListener) => function (this: XMLHttpRequest, e: Event) { setTimeout(() => fn.call(this, e), 1500); };
+    Object.defineProperty(XMLHttpRequest.prototype, 'onload', {
+      set(fn: EventListener) {
+        add.call(this, 'load', slow(fn));
+      },
+    });
+  });
+  await page.getByTestId('post-images').setInputFiles(image('cham.png', 1000));
+  const dialog = page.getByRole('dialog', { name: 'Tạo bài viết' });
+  await expect(dialog.locator('[aria-live=polite]')).toContainText('Đang xử lý…');
+  await expect(dialog.getByRole('img', { name: 'cham.png' })).toBeVisible();
+});
+
+test('ảnh trong bài mờ dần vào khi tải xong; ảnh đã có sẵn thì hiện ngay, không kẹt trong suốt', async ({ page }) => {
+  await loginDemo(page);
+  const up = await page.request.post('/api/uploads', { multipart: { file: image('bai.png') } });
+  const body = `Bài có ảnh ${Date.now()}`;
+  const data = { topic: 'LIFE', body, imageIds: [((await up.json()) as { id: string }).id] };
+  expect((await page.request.post('/api/posts', { data })).ok()).toBeTruthy();
+  let release = () => {};
+  const held = new Promise<void>((ok) => (release = ok));
+  await page.route('**/api/attachments/*/content', async (r) => {
+    await held;
+    await r.continue();
+  });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const img = page.getByTestId('post').filter({ hasText: body }).locator('img[alt="Ảnh trong bài viết"]');
+  await img.scrollIntoViewIfNeeded();
+  await expect(img).toHaveCSS('opacity', '0');
+  release();
+  await expect(img).toHaveCSS('opacity', '1');
+  await page.getByTestId('bottom-nav').getByRole('link', { name: 'Chợ' }).click();
+  await expect(page).toHaveURL(/market/);
+  await page.getByTestId('bottom-nav').getByRole('link', { name: 'Bảng tin' }).click();
+  await expect(img).toHaveCSS('opacity', '1');
+});

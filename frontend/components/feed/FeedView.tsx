@@ -1,14 +1,15 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { isStaff, type PostDto, type Topic } from '@utt/shared';
+import { isStaff, TOPIC_LABELS, type PostDto, type Topic } from '@utt/shared';
 import { X } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { ErrorNote } from '@/components/ui/ErrorNote';
+import { LoadState } from '@/components/ui/LoadState';
 import { PostSkeleton } from '@/components/ui/Skeleton';
-import { apiFetch, errorMessage } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { useMe } from '@/lib/chat';
 import { ComposerBox } from './ComposerBox';
 import { PostCard } from './PostCard';
@@ -44,8 +45,18 @@ function FocusedPost() {
           <X size={18} aria-hidden />
         </button>
       </div>
-      {q.isPending && <PostSkeleton />}
-      {q.isError && <ErrorNote>{errorMessage(q.error, 'Không mở được bài viết.')}</ErrorNote>}
+      <LoadState
+        q={q}
+        label="Đang mở bài viết…"
+        message="Không mở được bài viết."
+        back={
+          <Button variant="outline" onClick={close}>
+            Xem bảng tin
+          </Button>
+        }
+      >
+        <PostSkeleton />
+      </LoadState>
       {gone && <Card className="p-4 text-muted">Bài viết đã được xóa.</Card>}
       {q.data && !gone && (
         <PostCard
@@ -82,7 +93,16 @@ export function FeedView() {
         queryKey={['feed', topic]}
         path={`/feed${filter}`}
         newCountPath={`/feed/new-count${filter}`}
-        emptyText="Chưa có bài viết nào."
+        loadingLabel="Đang tải bảng tin…"
+        emptyText={topic ? `Chưa có bài nào về ${TOPIC_LABELS[topic]}` : 'Chưa có bài viết nào'}
+        emptyHint={topic ? 'Các chủ đề khác vẫn có thể có bài.' : 'Bài của bạn bè, lớp và câu lạc bộ sẽ hiện ở đây.'}
+        emptyAction={
+          topic && (
+            <Button variant="outline" onClick={() => setTopic(null)}>
+              Xem mọi chủ đề
+            </Button>
+          )
+        }
       />
       <PostComposer
         open={composing !== false}

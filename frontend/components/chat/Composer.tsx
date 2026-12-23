@@ -4,9 +4,11 @@ import type { AttachmentDto, MessageDto } from '@utt/shared';
 import { Paperclip, Send, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { apiFetch, errorMessage } from '@/lib/api';
+import { UploadStatus } from '@/components/ui/UploadStatus';
+import { errorMessage } from '@/lib/api';
 import { takeDraft, useMe } from '@/lib/chat';
 import { enqueue } from '@/lib/outbox';
+import { useUpload } from '@/lib/upload';
 import { PollDialog } from './PollDialog';
 import { VoiceRecorder } from './VoiceRecorder';
 
@@ -45,7 +47,8 @@ export function Composer({
     el.style.height = `${el.scrollHeight}px`;
   }, [text]);
   const [files, setFiles] = useState<AttachmentDto[]>([]);
-  const [busy, setBusy] = useState(false);
+  const { percent, upload } = useUpload();
+  const busy = percent !== null;
   const [error, setError] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -72,18 +75,13 @@ export function Composer({
   /** Gửi bản ghi âm ngay khi ghi xong: tải lên rồi xếp vào hàng đợi gửi như tin có tệp. */
   async function sendVoice(file: File) {
     if (!me) return;
-    setBusy(true);
     setError(null);
     try {
-      const form = new FormData();
-      form.append('file', file);
-      const att = await apiFetch<AttachmentDto>('/uploads', { method: 'POST', body: form });
+      const [att] = await upload([file]);
       enqueue({ userId: me.id, conversationId, body: '', replyToId: replyTo?.id ?? null, attachmentIds: [att.id] });
       onClearReply();
     } catch (err) {
       setError(errorMessage(err, 'Không gửi được tin nhắn thoại.'));
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -91,17 +89,12 @@ export function Composer({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    setBusy(true);
     setError(null);
     try {
-      const form = new FormData();
-      form.append('file', file);
-      const att = await apiFetch<AttachmentDto>('/uploads', { method: 'POST', body: form });
-      setFiles((f) => [...f, att]);
+      const uploaded = await upload([file]);
+      setFiles((f) => [...f, ...uploaded]);
     } catch (err) {
       setError(errorMessage(err, 'Không tải được tệp lên.'));
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -139,6 +132,7 @@ export function Composer({
           ))}
         </ul>
       )}
+      <UploadStatus percent={percent} />
       {error && <ErrorNote>{error}</ErrorNote>}
       {/* Không bọc bằng <form>: PollDialog có <form> riêng, form lồng form làm lệch hydrate (React #418) và nút
           "Đăng bình chọn" không chạy. Gửi bằng nút Gửi, hoặc Enter ở màn rộng. */}

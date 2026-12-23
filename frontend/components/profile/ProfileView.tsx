@@ -4,6 +4,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isStaff, type ConversationDto, type ProfileDto } from '@utt/shared';
 import { GraduationCap, MessageCircle, Pencil, ShieldCheck } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { BadgeChips } from '@/components/community/BadgeChips';
 import { useChatDock } from '@/components/chat/ChatDock';
@@ -14,6 +15,7 @@ import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { Avatar } from '@/components/ui/Avatar';
 import { Card } from '@/components/ui/Card';
 import { ErrorNote } from '@/components/ui/ErrorNote';
+import { loadFailed, LoadState } from '@/components/ui/LoadState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Tabs } from '@/components/ui/Tabs';
 import { apiFetch, errorMessage } from '@/lib/api';
@@ -72,12 +74,19 @@ export function ProfileView({ id }: { id: string }) {
     void qc.invalidateQueries({ queryKey: ['user-posts', id] });
   }
 
-  if (q.error) {
+  if (loadFailed(q)) {
     return (
       <div className="mx-auto max-w-[680px] px-4 pt-4">
-        <p role="alert" className="rounded-2xl bg-surface p-4">
-          {errorMessage(q.error, 'Không tải được hồ sơ.')}
-        </p>
+        <LoadState
+          q={q}
+          label="Đang tải hồ sơ…"
+          message="Không tải được hồ sơ."
+          back={
+            <Link href="/" className="flex min-h-11 items-center font-semibold text-info hover:underline">
+              Về bảng tin
+            </Link>
+          }
+        />
       </div>
     );
   }
@@ -256,7 +265,7 @@ export function ProfileView({ id }: { id: string }) {
       {isMe && profile && (
         <EditProfileDialog open={editing} profile={profile} onClose={() => setEditing(false)} onSaved={saved} />
       )}
-      {!profile && !q.error && <span className="sr-only">Đang tải...</span>}
+      {!profile && <span className="sr-only">Đang tải...</span>}
     </div>
   );
 }

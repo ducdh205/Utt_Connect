@@ -1,9 +1,10 @@
 'use client';
 
-import { type AttachmentDto } from '@utt/shared';
 import { Camera } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { apiFetch, errorMessage } from '@/lib/api';
+import { announce } from '@/lib/announce';
+import { errorMessage } from '@/lib/api';
+import { useUpload } from '@/lib/upload';
 
 /** Nút máy ảnh tròn: chọn ảnh, tải lên rồi gọi `save` để đặt làm ảnh đại diện hoặc ảnh bìa. */
 export function ImageButton({
@@ -21,6 +22,7 @@ export function ImageButton({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const { percent, upload } = useUpload();
 
   async function pick(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -28,15 +30,15 @@ export function ImageButton({
     if (!file) return;
     setBusy(true);
     onError(null);
+    announce('Đang tải ảnh lên…');
     try {
-      const form = new FormData();
-      form.append('file', file);
-      const att = await apiFetch<AttachmentDto>('/uploads', { method: 'POST', body: form });
+      const [att] = await upload([file]);
       await save(att.id);
     } catch (err) {
       onError(errorMessage(err, 'Không đổi được ảnh.'));
     } finally {
       setBusy(false);
+      announce('');
     }
   }
 
@@ -56,10 +58,16 @@ export function ImageButton({
         title={label}
         disabled={busy}
         onClick={() => input.current?.click()}
-        className={`flex items-center gap-2 rounded-full bg-hover font-semibold text-ink disabled:opacity-60 ${kind === 'avatar' ? 'h-10 w-10 justify-center' : 'min-h-10 px-3'} ${className}`}
+        className={`flex items-center gap-2 rounded-full bg-hover font-semibold text-ink ${kind === 'avatar' && !busy ? 'h-11 w-11 justify-center' : 'min-h-11 px-3'} ${className}`}
       >
         <Camera size={20} aria-hidden />
-        {kind === 'cover' && <span className="hidden sm:inline">{busy ? 'Đang tải...' : 'Đổi ảnh bìa'}</span>}
+        {busy ? (
+          <span className="text-sm whitespace-nowrap">
+            {percent !== null && percent < 100 ? `${percent}%` : 'Đang xử lý…'}
+          </span>
+        ) : (
+          kind === 'cover' && <span className="hidden sm:inline">Đổi ảnh bìa</span>
+        )}
       </button>
     </>
   );

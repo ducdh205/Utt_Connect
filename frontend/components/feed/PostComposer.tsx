@@ -18,8 +18,10 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { ComposerDialog } from '@/components/ui/ComposerDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
+import { UploadStatus } from '@/components/ui/UploadStatus';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/chat';
+import { useUpload } from '@/lib/upload';
 
 const IMAGE_TYPES = ['image/png', 'image/jpeg'];
 
@@ -45,14 +47,17 @@ export function PostComposer({
   const [body, setBody] = useState('');
   const [images, setImages] = useState<AttachmentDto[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<false | 'upload' | 'send'>(false);
+  const [sending, setSending] = useState(false);
+  const { percent, upload } = useUpload();
+  const busy = sending || percent !== null;
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
     if (open && pickOnOpen) fileRef.current?.click();
   }, [open, pickOnOpen]);
 
-  async function upload(files: File[]) {
+  async function addImages(files: File[]) {
+    if (busy) return;
     const ok = files.filter((f) => IMAGE_TYPES.includes(f.type));
     if (ok.length === 0) {
       if (files.length) setError('Chỉ nhận ảnh PNG hoặc JPEG.');
@@ -62,27 +67,19 @@ export function PostComposer({
       setError(`Mỗi bài tối đa ${POST_IMAGES_MAX} ảnh.`);
       return;
     }
-    setBusy('upload');
     setError(null);
     try {
-      const uploaded: AttachmentDto[] = [];
-      for (const file of ok) {
-        const form = new FormData();
-        form.append('file', file);
-        uploaded.push(await apiFetch<AttachmentDto>('/uploads', { method: 'POST', body: form }));
-      }
+      const uploaded = await upload(ok);
       setImages((l) => [...l, ...uploaded]);
     } catch (err) {
       setError(errorMessage(err, 'Không tải được ảnh lên.'));
-    } finally {
-      setBusy(false);
     }
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy || !body.trim()) return;
-    setBusy('send');
+    setSending(true);
     setError(null);
     try {
       const post = await apiFetch<PostDto>(group ? `/groups/${group.id}/posts` : '/posts', {
@@ -96,7 +93,7 @@ export function PostComposer({
     } catch (err) {
       setError(errorMessage(err, 'Không đăng được bài.'));
     } finally {
-      setBusy(false);
+      setSending(false);
     }
   }
 
@@ -108,7 +105,7 @@ export function PostComposer({
       title="Tạo bài viết"
       onClose={onClose}
       dirty={!!body.trim() || images.length > 0}
-      busy={!!busy}
+      busy={busy}
       onSubmit={(e) => void submit(e)}
     >
       <div className="flex items-center gap-2">
@@ -148,7 +145,7 @@ export function PostComposer({
         onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
-          void upload(Array.from(e.dataTransfer.files));
+          void addImages(Array.from(e.dataTransfer.files));
         }}
         className={`flex flex-col gap-3 rounded-lg ${dragging ? 'outline-2 outline-dashed outline-info' : ''}`}
       >
@@ -160,7 +157,7 @@ export function PostComposer({
             const files = Array.from(e.clipboardData.files);
             if (files.length) {
               e.preventDefault();
-              void upload(files);
+              void addImages(files);
             }
           }}
           maxLength={POST_BODY_MAX}
@@ -192,6 +189,7 @@ export function PostComposer({
           </ul>
         )}
       </div>
+      <UploadStatus percent={percent} />
       {error && <ErrorNote>{error}</ErrorNote>}
       <input
         ref={fileRef}
@@ -202,7 +200,7 @@ export function PostComposer({
         onChange={(e) => {
           const files = Array.from(e.target.files ?? []);
           e.target.value = '';
-          void upload(files);
+          void addImages(files);
         }}
         data-testid="post-images"
       />
@@ -213,7 +211,7 @@ export function PostComposer({
           aria-label={`Thêm ảnh (${images.length}/${POST_IMAGES_MAX})`}
           title="Ảnh"
           onClick={() => fileRef.current?.click()}
-          disabled={!!busy || images.length >= POST_IMAGES_MAX}
+          disabled={busy || images.length >= POST_IMAGES_MAX}
           className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-hover disabled:opacity-50"
         >
           <ImagePlus size={24} aria-hidden className="text-av4" />
@@ -221,9 +219,9 @@ export function PostComposer({
       </div>
       <Button
         type="submit"
-        busy={busy === 'send'}
+        busy={sending}
         busyLabel="Đang đăng…"
-        disabled={!!busy || !body.trim()}
+        disabled={busy || !body.trim()}
         className="w-full"
       >
         Đăng

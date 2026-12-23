@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
+import { Announcer } from '@/components/ui/Announcer';
 import { THEME_BOOT_SCRIPT } from '@/lib/theme-boot';
 
 // Hanken Grotesk tách hai tệp theo bộ chữ, trình duyệt chọn theo unicode-range.
@@ -52,7 +53,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <Announcer />
+      </body>
     </html>
   );
 }

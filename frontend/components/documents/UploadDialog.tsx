@@ -3,7 +3,8 @@
 import { type RefObject, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { apiFetch, errorMessage } from '@/lib/api';
+import { UploadStatus } from '@/components/ui/UploadStatus';
+import { apiUpload, errorMessage } from '@/lib/api';
 
 const ACCEPT = '.pdf,.docx,.pptx,.xlsx,.png,.jpg,.jpeg';
 
@@ -20,7 +21,8 @@ export function UploadDialog({
   onUploaded: () => Promise<void>;
 }) {
   const [error, setError] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const [percent, setPercent] = useState<number | null>(null);
+  const uploading = percent !== null;
   const formRef = useRef<HTMLFormElement>(null);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -37,17 +39,17 @@ export function UploadDialog({
     body.set('visibility', String(data.get('visibility') ?? 'SECTION'));
     body.set('courseId', courseId);
     if (sectionId) body.set('sectionId', sectionId);
-    setUploading(true);
+    setPercent(0);
     setError(null);
     try {
-      await apiFetch('/documents', { method: 'POST', body });
+      await apiUpload('/documents', body, setPercent);
       dialogRef.current?.close();
       formRef.current?.reset();
       await onUploaded();
     } catch (err) {
       setError(errorMessage(err, 'Không tải được tệp lên.'));
     } finally {
-      setUploading(false);
+      setPercent(null);
     }
   }
 
@@ -94,8 +96,9 @@ export function UploadDialog({
             Cả môn
           </label>
         </fieldset>
+        <UploadStatus percent={percent} />
         {error && <ErrorNote>{error}</ErrorNote>}
-        <Button type="submit" busy={uploading} busyLabel="Đang tải lên…">
+        <Button type="submit" busy={uploading} busyLabel="Đang gửi…">
           Tải lên
         </Button>
         <Button variant="outline" disabled={uploading} onClick={() => dialogRef.current?.close()}>

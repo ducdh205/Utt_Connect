@@ -20,10 +20,9 @@ export function ImageGrid({ images, alt }: { images: PostImageDto[]; alt: string
             onClick={() => setViewing(i)}
             className={`block overflow-hidden bg-canvas ${n === 3 && i === 0 ? 'col-span-2' : ''}`}
           >
-            <img
+            <FadeImage
               src={img.url}
               alt={alt}
-              loading="lazy"
               // Ảnh đơn không có khung cố định: cho trình duyệt biết tỉ lệ để chừa chỗ trước khi tải xong.
               width={img.width ?? undefined}
               height={img.height ?? undefined}
@@ -34,6 +33,24 @@ export function ImageGrid({ images, alt }: { images: PostImageDto[]; alt: string
       </div>
       {viewing !== null && <ImageViewer images={images} start={viewing} alt={alt} onClose={() => setViewing(null)} />}
     </>
+  );
+}
+
+/** Ảnh mờ dần vào khi tải xong (hoặc hỏng, để còn thấy chữ thay thế). Ảnh có sẵn trong bộ nhớ thì hiện ngay. */
+function FadeImage({ className, ...img }: React.ImgHTMLAttributes<HTMLImageElement>) {
+  const [shown, setShown] = useState(false);
+  const show = () => setShown(true);
+  return (
+    <img
+      {...img}
+      loading="lazy"
+      ref={(el) => {
+        if (el?.complete) show();
+      }}
+      onLoad={show}
+      onError={show}
+      className={`transition-opacity duration-300 ${shown ? '' : 'opacity-0'} ${className}`}
+    />
   );
 }
 

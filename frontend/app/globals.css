@@ -16,6 +16,7 @@
   --line: #dcdbe8;
   --field: #8a89a3;
   --sk: #e4e3ee;
+  --sheen: rgb(242 242 248 / 0.85);
 
   /* Chữ, nhận diện, liên kết. */
   --ink: #1d1c30;
@@ -109,6 +110,7 @@ html[data-theme='dark'] {
   --line: #343349;
   --field: #7f7d9c;
   --sk: #2b2a3e;
+  --sheen: rgb(255 255 255 / 0.06);
 
   --ink: #edecf6;
   --muted: #aeacc4;
@@ -257,6 +259,55 @@ body {
   .fade-in {
     animation: fade-in 300ms var(--ease-out) backwards;
   }
+
+  /* Khung chờ chỉ hiện sau 200ms; vệt sáng chạy ngang qua từng khung. */
+  .loading {
+    animation: fade-in 200ms var(--ease-out) 200ms backwards;
+  }
+  .sheen {
+    position: relative;
+    overflow: hidden;
+  }
+  .sheen::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 30%, var(--sheen) 50%, transparent 70%);
+    transform: translateX(-100%);
+    animation: sheen 1.5s ease-in-out infinite;
+  }
+
+  /* Hình ở màn trống và màn lỗi: vòng tròn và chấm cam. .dot-out: chấm rơi xuống rồi lăn ra ngoài. */
+  .dot-art {
+    position: relative;
+    width: 150px;
+    height: 98px;
+  }
+  .dot-art::before {
+    content: '';
+    position: absolute;
+    left: 39px;
+    top: 0;
+    width: 72px;
+    height: 72px;
+    border: 15px solid var(--sk);
+    border-radius: 50%;
+  }
+  .dot-art::after {
+    content: '';
+    position: absolute;
+    left: 67px;
+    top: 82px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    transition: transform 520ms var(--ease-out);
+  }
+  .dot-out::after {
+    transform: translateX(52px);
+    animation: dot-out 900ms var(--ease-out) backwards;
+  }
 }
 @keyframes menu-pop {
   from {
@@ -273,6 +324,26 @@ body {
 @keyframes fade-in {
   from {
     opacity: 0;
+  }
+}
+@keyframes sheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes dot-out {
+  0% {
+    transform: translateY(-90px);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  40% {
+    transform: none;
+  }
+  55% {
+    transform: translate(12px, -10px);
+  }
+  70% {
+    transform: translateX(26px);
   }
 }
 
@@ -302,5 +373,9 @@ body {
     animation-duration: 0s !important;
     animation-delay: 0s !important;
     transition-duration: 0s !important;
+  }
+  /* Khung chờ vẫn đợi 200ms, nếu không mạng nhanh sẽ nháy. */
+  .loading {
+    animation-delay: 200ms !important;
   }
 }

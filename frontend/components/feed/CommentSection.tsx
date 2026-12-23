@@ -8,6 +8,8 @@ import { useEffect, useRef, useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { Avatar } from '@/components/ui/Avatar';
 import { ErrorNote } from '@/components/ui/ErrorNote';
+import { LoadState } from '@/components/ui/LoadState';
+import { RowSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/chat';
 import { formatRelative } from '@/lib/time';
@@ -64,14 +66,11 @@ export function CommentSection({
 
   return (
     <div className="flex flex-col gap-2 border-t border-line px-4 pt-2 pb-3">
+      <LoadState q={q} label="Đang tải bình luận…" message="Không tải được bình luận.">
+        <RowSkeleton rows={2} />
+      </LoadState>
       <ul className="flex flex-col gap-2" aria-label="Bình luận">
-        {q.isPending && <li className="text-sm text-muted">Đang tải bình luận...</li>}
-        {q.isError && (
-          <li>
-            <ErrorNote>Không tải được bình luận.</ErrorNote>
-          </li>
-        )}
-        {readOnly && q.isSuccess && comments.length === 0 && (
+        {readOnly && q.data && comments.length === 0 && (
           <li className="text-sm text-muted">Chưa có bình luận nào.</li>
         )}
         {comments.map((c) => (

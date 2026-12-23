@@ -11,6 +11,7 @@ import {
   type PostDto,
 } from '@utt/shared';
 import { CalendarDays, MapPin, Plus } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { PostCard } from '@/components/feed/PostCard';
 import { Avatar } from '@/components/ui/Avatar';
@@ -73,7 +74,15 @@ export function PageView({ id }: { id: string }) {
     }
   }
 
-  if (error) return <ErrorNote>{error}</ErrorNote>;
+  if (error)
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <ErrorNote>{error}</ErrorNote>
+        <Link href="/" className="flex min-h-11 items-center font-semibold text-info hover:underline">
+          Về bảng tin
+        </Link>
+      </div>
+    );
   if (!page) return <p className="text-muted">Đang tải...</p>;
 
   return (

@@ -72,9 +72,30 @@ export function handleSessionExpired(): void {
     .finally(() => window.location.replace(target));
 }
 
+const apiUrl = (path: string) => (path.startsWith('/api/') ? path : `/api${path.startsWith('/') ? '' : '/'}${path}`);
+
+const networkError = () => new ApiError(0, 'NETWORK', 'Không kết nối được máy chủ. Hãy kiểm tra mạng và thử lại.');
+
+/** Đổi phản hồi lỗi thành ApiError, xử lý luôn việc mất phiên (401) và bị từ chối (403, 404). */
+function responseError(url: string, status: number, text: string): ApiError {
+  let code = 'INTERNAL';
+  let message = 'Đã xảy ra lỗi, hãy thử lại sau.';
+  try {
+    const body = JSON.parse(text) as { code?: string; message?: string };
+    if (body.code) code = body.code;
+    if (body.message) message = body.message;
+  } catch {
+    // Phản hồi không phải JSON (ví dụ lỗi từ proxy): giữ thông báo mặc định.
+  }
+  // /auth/* (đăng nhập sai mã, đăng xuất) tự xử lý 401 của mình.
+  if (status === 401 && code === 'UNAUTHENTICATED' && !url.startsWith('/api/auth/')) handleSessionExpired();
+  if (status === 403 || status === 404) for (const hook of deniedHooks) hook();
+  return new ApiError(status, code, message);
+}
+
 /** Gọi API cùng origin (qua proxy). Lỗi trả về luôn là ApiError có message tiếng Việt. */
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const url = path.startsWith('/api/') ? path : `/api${path.startsWith('/') ? '' : '/'}${path}`;
+  const url = apiUrl(path);
   const headers = new Headers(init.headers);
   if (typeof init.body === 'string' && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
 
@@ -82,25 +103,28 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   try {
     res = await fetch(url, { credentials: 'include', ...init, headers });
   } catch {
-    throw new ApiError(0, 'NETWORK', 'Không kết nối được máy chủ. Hãy kiểm tra mạng và thử lại.');
+    throw networkError();
   }
 
-  if (!res.ok) {
-    let code = 'INTERNAL';
-    let message = 'Đã xảy ra lỗi, hãy thử lại sau.';
-    try {
-      const body = (await res.json()) as { code?: string; message?: string };
-      if (body.code) code = body.code;
-      if (body.message) message = body.message;
-    } catch {
-      // Phản hồi không phải JSON (ví dụ lỗi từ proxy): giữ thông báo mặc định.
-    }
-    // /auth/* (đăng nhập sai mã, đăng xuất) tự xử lý 401 của mình.
-    if (res.status === 401 && code === 'UNAUTHENTICATED' && !url.startsWith('/api/auth/')) handleSessionExpired();
-    if (res.status === 403 || res.status === 404) for (const hook of deniedHooks) hook();
-    throw new ApiError(res.status, code, message);
-  }
+  if (!res.ok) throw responseError(url, res.status, await res.text().catch(() => ''));
 
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
+}
+
+/** Gửi tệp lên, báo phần trăm đã gửi. Dùng XMLHttpRequest vì fetch không cho biết tiến độ gửi; lỗi giống apiFetch. */
+export async function apiUpload<T>(path: string, body: FormData, onProgress?: (percent: number) => void): Promise<T> {
+  const url = apiUrl(path);
+  const xhr = new XMLHttpRequest();
+  await new Promise<void>((resolve, reject) => {
+    xhr.open('POST', url);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress?.(Math.floor((e.loaded / e.total) * 100));
+    };
+    xhr.onload = () => resolve();
+    xhr.onerror = () => reject(networkError());
+    xhr.send(body);
+  });
+  if (xhr.status < 200 || xhr.status >= 300) throw responseError(url, xhr.status, xhr.responseText);
+  return JSON.parse(xhr.responseText) as T;
 }

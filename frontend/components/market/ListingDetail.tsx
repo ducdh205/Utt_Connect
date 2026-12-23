@@ -78,7 +78,15 @@ export function ListingDetail({ id }: { id: string }) {
     }
   }
 
-  if (error) return <ErrorNote>{error}</ErrorNote>;
+  if (error)
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <ErrorNote>{error}</ErrorNote>
+        <Link href="/market" className="flex min-h-11 items-center font-semibold text-info hover:underline">
+          Về Chợ
+        </Link>
+      </div>
+    );
   if (!l) return <p className="text-muted">Đang tải...</p>;
   const isSeller = me?.id === l.seller.id;
 

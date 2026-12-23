@@ -13,9 +13,11 @@ import { ImagePlus, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
+import { UploadStatus } from '@/components/ui/UploadStatus';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { useModalDialog } from '@/lib/dialog';
 import { formatVnd, parseVnd } from '@/lib/format';
+import { useUpload } from '@/lib/upload';
 
 export interface CourseOption {
   id: string;
@@ -48,7 +50,9 @@ export function ListingComposer({
   const [courseId, setCourseId] = useState('');
   const [photos, setPhotos] = useState<AttachmentDto[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<false | 'upload' | 'send'>(false);
+  const [sending, setSending] = useState(false);
+  const { percent, upload } = useUpload();
+  const busy = sending || percent !== null;
 
   const ref = useModalDialog(open, () => {
     setError(null);
@@ -68,20 +72,12 @@ export function ListingComposer({
       setError(`Mỗi tin tối đa ${LISTING_PHOTOS_MAX} ảnh.`);
       return;
     }
-    setBusy('upload');
     setError(null);
     try {
-      const uploaded: AttachmentDto[] = [];
-      for (const file of files) {
-        const form = new FormData();
-        form.append('file', file);
-        uploaded.push(await apiFetch<AttachmentDto>('/uploads', { method: 'POST', body: form }));
-      }
+      const uploaded = await upload(files);
       setPhotos((l) => [...l, ...uploaded]);
     } catch (err) {
       setError(errorMessage(err, 'Không tải được ảnh lên.'));
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -92,7 +88,7 @@ export function ListingComposer({
       setError('Chưa hiểu giá bạn nhập. Ví dụ: 50000, 50.000 hoặc 50k.');
       return;
     }
-    setBusy('send');
+    setSending(true);
     setError(null);
     try {
       const l = listing
@@ -123,7 +119,7 @@ export function ListingComposer({
     } catch (err) {
       setError(errorMessage(err, listing ? 'Không lưu được tin.' : 'Không đăng được tin.'));
     } finally {
-      setBusy(false);
+      setSending(false);
     }
   }
 
@@ -245,6 +241,7 @@ export function ListingComposer({
             ))}
           </ul>
         )}
+        <UploadStatus percent={percent} />
         {error && <ErrorNote>{error}</ErrorNote>}
         <input
           ref={fileRef}
@@ -262,7 +259,7 @@ export function ListingComposer({
             <Button
               variant="outline"
               onClick={() => fileRef.current?.click()}
-              disabled={!!busy || photos.length >= LISTING_PHOTOS_MAX}
+              disabled={busy || photos.length >= LISTING_PHOTOS_MAX}
             >
               <ImagePlus size={20} aria-hidden className="text-brand" />
               Thêm ảnh ({photos.length}/{LISTING_PHOTOS_MAX})
@@ -270,9 +267,9 @@ export function ListingComposer({
           )}
           <Button
             type="submit"
-            busy={busy === 'send'}
+            busy={sending}
             busyLabel={listing ? 'Đang lưu…' : 'Đang đăng…'}
-            disabled={!!busy || !title.trim() || !price.trim()}
+            disabled={busy || !title.trim() || !price.trim()}
           >
             {listing ? 'Lưu' : 'Đăng tin'}
           </Button>

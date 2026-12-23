@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { apiFetch, errorMessage } from '@/lib/api';
+import { UploadStatus } from '@/components/ui/UploadStatus';
+import { apiFetch, apiUpload, errorMessage } from '@/lib/api';
 
 interface RosterRow {
   row: number;
@@ -39,19 +40,21 @@ const cellClass = 'border-b border-line px-2 py-2 text-left align-top';
 export function RosterImport({ onApplied }: { onApplied?: () => void }) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [tab, setTab] = useState<Tab>('added');
-  const [busy, setBusy] = useState(false);
+  const [applying, setApplying] = useState(false);
+  const [percent, setPercent] = useState<number | null>(null);
+  const busy = applying || percent !== null;
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirming, setConfirming] = useState(false);
 
   async function upload(file: File | undefined) {
     if (!file) return;
-    setBusy(true);
+    setPercent(0);
     setMessage(null);
     setPreview(null);
     try {
       const body = new FormData();
       body.append('file', file);
-      const result = await apiFetch<Preview>('/rosters/preview', { method: 'POST', body });
+      const result = await apiUpload<Preview>('/rosters/preview', body, setPercent);
       setPreview({ ...result, added: [...result.added].sort((a, b) => a.row - b.row) });
       // Rút sinh viên là thao tác dễ nhầm nhất: mở sẵn tab Rút để giảng viên thấy ngay ai sẽ bị rút.
       setTab(
@@ -60,14 +63,14 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
     } catch (e) {
       setMessage({ ok: false, text: errorMessage(e, 'Không tải được tệp lên.') });
     } finally {
-      setBusy(false);
+      setPercent(null);
     }
   }
 
   /** Ném lỗi lên hộp xác nhận khi được gọi từ đó; gọi trực tiếp thì hiện lỗi dưới nút. */
   async function doApply() {
     if (!preview) return;
-    setBusy(true);
+    setApplying(true);
     setMessage(null);
     try {
       await apiFetch(`/rosters/${preview.importId}/apply`, { method: 'POST' });
@@ -75,7 +78,7 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
       setPreview(null);
       onApplied?.();
     } finally {
-      setBusy(false);
+      setApplying(false);
     }
   }
 
@@ -130,6 +133,7 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
         </a>
       </div>
 
+      <UploadStatus percent={percent} />
       {message &&
         (message.ok ? (
           <p role="status" className="text-brand">
