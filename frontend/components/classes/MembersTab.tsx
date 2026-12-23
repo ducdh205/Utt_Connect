@@ -130,9 +130,6 @@ export function MembersTab({ sectionId, canManage }: { sectionId: string; canMan
           setOpen(false);
           setSheetError(null);
         }}
-        onCancel={(e) => {
-          if (busy) e.preventDefault();
-        }}
         onClick={(e) => {
           if (e.target === dialogRef.current) closeSheet();
         }}

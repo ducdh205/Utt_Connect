@@ -61,7 +61,8 @@ export function GroupView({ id }: { id: string }) {
     ...(isManager(group) ? [{ value: 'manage' as const, label: waiting ? `Quản lý (${waiting})` : 'Quản lý' }] : []),
   ];
   const tab = items.find((t) => t.value === wanted)?.value ?? 'posts';
-  const go = (t: Tab) => router.replace(`/groups/${id}${t === 'posts' ? '' : `?tab=${t}`}`, { scroll: false });
+  // Chỉ đổi địa chỉ, không hỏi máy chủ như router.replace, nên mạng chậm vẫn đổi thẻ ngay.
+  const go = (t: Tab) => window.history.replaceState(null, '', `/groups/${id}${t === 'posts' ? '' : `?tab=${t}`}`);
 
   return (
     <div className="flex flex-col gap-4">

@@ -81,9 +81,6 @@ export function PostComposer({
       ref={ref}
       aria-label={heading}
       onClose={onClose}
-      onCancel={(e) => {
-        if (busy) e.preventDefault();
-      }}
       className="modal modal-full"
     >
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
@@ -92,6 +89,7 @@ export function PostComposer({
           <button
             type="button"
             aria-label="Đóng"
+            disabled={busy}
             onClick={() => ref.current?.close()}
             className="flex h-10 w-10 items-center justify-center rounded-full bg-hover text-muted"
           >

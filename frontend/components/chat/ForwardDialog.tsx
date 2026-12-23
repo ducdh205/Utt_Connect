@@ -109,7 +109,7 @@ function ForwardDialog({ message, onClose }: { message: MessageDto; onClose: () 
         {full && <p className="text-sm text-muted">Mỗi lần chuyển tiếp tối đa {FORWARD_TARGETS_MAX} hội thoại.</p>}
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => ref.current?.close()} className="flex-1">
+          <Button variant="outline" disabled={busy} onClick={() => ref.current?.close()} className="flex-1">
             Hủy
           </Button>
           <Button

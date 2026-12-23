@@ -139,6 +139,7 @@ export function ListingComposer({
           <button
             type="button"
             aria-label="Đóng"
+            disabled={busy}
             onClick={() => ref.current?.close()}
             className="flex h-10 w-10 items-center justify-center rounded-full bg-hover text-muted"
           >

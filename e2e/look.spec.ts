@@ -13,6 +13,8 @@ const PAIRS = [
     [fg, 'surface'],
     [fg, 'canvas'],
   ]),
+  // Chữ gợi ý trong ô gõ nền xám.
+  ['muted', 'hover'],
   ['on-accent', 'accent'],
   ['on-brand', 'brand'],
   ...['study', 'life', 'qa', 'event', 'other'].map((t) => ['ink', `t-${t}`]),
@@ -92,3 +94,56 @@ test('máy để sáng, chọn "Tối": trang và thanh trình duyệt đổi ng
   await page.reload();
   await expect(bar).toHaveAttribute('content', '#1b1a28');
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`giao diện ${theme}: chữ gợi ý trong ô gõ đạt tương phản 4,5:1`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.addInitScript((t) => localStorage.setItem('utt-theme', t), theme);
+    await loginDemo(page);
+    const { items } = (await (await page.request.get('/api/conversations')).json()) as { items: { id: string }[] };
+    for (const path of ['/', '/groups', '/search', `/chat/${items[0].id}`]) {
+      await page.goto(path);
+      const fields = page.locator('input[placeholder], textarea[placeholder]').filter({ visible: true });
+      await expect(fields.nth(path === '/' ? 0 : 1)).toBeVisible();
+      if (path === '/') {
+        await page.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+        await expect(page.getByRole('dialog').getByLabel('Nội dung')).toBeVisible();
+      }
+      const found = await fields.evaluateAll((els) =>
+        els.map((el) => {
+          // Tô lần lượt các lớp nền rồi tới màu chữ lên một điểm ảnh, để tính đúng cả màu trong suốt.
+          const cv = document.createElement('canvas').getContext('2d')!;
+          const paint = (color: string) => {
+            cv.fillStyle = color;
+            cv.fillRect(0, 0, 1, 1);
+            return [...cv.getImageData(0, 0, 1, 1).data].slice(0, 3);
+          };
+          const layers: string[] = [];
+          for (let p: Element | null = el; p; p = p.parentElement) layers.unshift(getComputedStyle(p).backgroundColor);
+          const bg = layers.map(paint).at(-1)!;
+          const style = getComputedStyle(el, '::placeholder');
+          return { text: (el as HTMLInputElement).placeholder, opacity: style.opacity, bg, fg: paint(style.color) };
+        }),
+      );
+      for (const { text, opacity, bg, fg } of found) {
+        const [a, b] = [luminance(fg), luminance(bg)];
+        expect(opacity, text).toBe('1');
+        expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), `${path}: ${text}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+}
+
+for (const [width, size] of [
+  [320, '100%'],
+  [375, '200%'],
+] as const) {
+  test(`cài đặt ${width}px, chữ ${size}: không tràn ngang`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await loginDemo(page);
+    await page.goto('/settings');
+    await page.addStyleTag({ content: `html { font-size: ${size} }` });
+    await expect(page.getByLabel('Đến')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+}

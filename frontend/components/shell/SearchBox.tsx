@@ -23,7 +23,7 @@ export function SearchBox() {
         placeholder="Tìm trên UTT Connect"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        className="min-w-0 flex-1 bg-transparent text-on-bar placeholder:text-on-bar/70 focus:outline-none"
+        className="min-w-0 flex-1 bg-transparent text-on-bar focus:outline-none"
       />
     </form>
   );

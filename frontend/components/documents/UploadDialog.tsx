@@ -58,9 +58,6 @@ export function UploadDialog({
       ref={dialogRef}
       aria-label="Tải tài liệu lên"
       onClose={() => setError(null)}
-      onCancel={(e) => {
-        if (uploading) e.preventDefault();
-      }}
       className="modal"
     >
       <form ref={formRef} onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">

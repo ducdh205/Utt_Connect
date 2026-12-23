@@ -83,7 +83,7 @@ export function SellDialog({
         )}
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={() => ref.current?.close()}>
+          <Button variant="outline" disabled={busy} onClick={() => ref.current?.close()}>
             Hủy
           </Button>
           <Button busy={busy} onClick={() => void confirm()}>

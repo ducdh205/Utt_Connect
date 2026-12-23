@@ -30,23 +30,30 @@ export function Tabs<T extends string>({
 }) {
   const list = useRef<HTMLDivElement>(null);
   const line = useSlider(list, value);
-  // Màn hẹp: hàng tab cuộn ngang, nên kéo tab đang chọn vào giữa (mở từ thông báo, hoặc tab nằm khuất bên phải).
+  // Màn hẹp: hàng tab cuộn ngang, nên kéo tab đang chọn vào giữa khi đổi tab và khi hàng đổi cỡ (mới mở, xoay máy).
   useEffect(() => {
     const box = list.current;
-    const active = box?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (!box || !active) return;
-    const offset = active.getBoundingClientRect().left - box.getBoundingClientRect().left;
-    box.scrollLeft += offset - (box.clientWidth - active.clientWidth) / 2;
+    if (!box) return;
+    const ro = new ResizeObserver(() => {
+      const active = box.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (!active) return;
+      const offset = active.getBoundingClientRect().left - box.getBoundingClientRect().left;
+      box.scrollLeft += offset - (box.clientWidth - active.clientWidth) / 2;
+    });
+    ro.observe(box);
+    return () => ro.disconnect();
   }, [value]);
 
   function onKeyDown(e: React.KeyboardEvent) {
-    const i = items.findIndex((t) => t.value === value);
+    const tabs = [...(list.current?.querySelectorAll<HTMLElement>('[role=tab]') ?? [])];
+    // Tính từ tab đang có tiêu điểm: nhấn nhanh thì `value` chưa kịp đổi.
+    const i = tabs.findIndex((t) => t === e.target);
     const last = items.length - 1;
     const next = { ArrowRight: i === last ? 0 : i + 1, ArrowLeft: i === 0 ? last : i - 1, Home: 0, End: last }[e.key];
     if (next === undefined) return;
     e.preventDefault();
     onChange(items[next].value);
-    list.current?.querySelectorAll<HTMLElement>('[role=tab]')[next].focus();
+    tabs[next].focus();
   }
 
   return (

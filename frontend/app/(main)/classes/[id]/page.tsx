@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { CLOSING_DAYS } from '@utt/shared';
 import { DocumentsPanel } from '@/components/documents/DocumentsPanel';
@@ -39,7 +39,6 @@ const isTab = (v: string | null): v is TabKey => TABS.some((t) => t.key === v);
 
 function SectionView() {
   const { id } = useParams<{ id: string }>();
-  const router = useRouter();
   const search = useSearchParams();
   const tab: TabKey = isTab(search.get('tab')) ? (search.get('tab') as TabKey) : 'chat';
   const [section, setSection] = useState<SectionDetail | null>(null);
@@ -160,7 +159,7 @@ function SectionView() {
             id={`tab-${t.key}`}
             aria-selected={tab === t.key}
             aria-controls="tabpanel"
-            onClick={() => router.replace(`/classes/${id}?tab=${t.key}`, { scroll: false })}
+            onClick={() => window.history.replaceState(null, '', `/classes/${id}?tab=${t.key}`)}
             className={`min-h-12 shrink-0 border-b-[3px] px-3 font-semibold ${tab === t.key ? 'border-accent text-brand' : 'border-transparent text-muted hover:bg-hover'}`}
           >
             {t.label}
@@ -209,9 +208,6 @@ function SectionView() {
       <dialog
         ref={closeRef}
         aria-label="Xác nhận kết thúc môn"
-        onCancel={(e) => {
-          if (busy) e.preventDefault();
-        }}
         className="modal"
       >
         <div className="flex flex-col gap-3">

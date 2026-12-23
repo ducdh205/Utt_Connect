@@ -4,16 +4,14 @@ import type { MessageDto } from '@utt/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { FileDown, HelpCircle, MoreHorizontal, Pencil, Undo2 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Popover } from '@/components/ui/Popover';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { removeFromThread } from '@/lib/chat';
-import { useDismiss } from '@/lib/dismiss';
 
 /** Thu hồi được trong 24 giờ sau khi gửi (khớp với máy chủ). */
 const RECALL_WINDOW_MS = 24 * 3_600_000;
-
-const item = 'flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-ink hover:bg-hover';
 
 type Notice = { text: string; href?: string; linkLabel?: string };
 
@@ -28,22 +26,10 @@ export function MessageMenu({
   onEdit?: () => void;
 }) {
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
   const [recalling, setRecalling] = useState(false);
   const canRecall = Date.now() - new Date(message.createdAt).getTime() < RECALL_WINDOW_MS;
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const root = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-
-  useDismiss(open, root, button, () => setOpen(false));
-
-  /** Trả tiêu điểm về nút trước, để hộp thoại mở từ đây đóng lại thì tiêu điểm quay về đúng chỗ. */
-  function pick(action: () => void) {
-    button.current?.focus();
-    setOpen(false);
-    action();
-  }
 
   useEffect(() => {
     if (!notice) return;
@@ -100,76 +86,41 @@ export function MessageMenu({
   const canSaveFiles = inClass && message.attachments.length > 0;
   // Sửa cùng hạn với thu hồi; tin chỉ có tệp vẫn thêm được chữ.
   const canEdit = canRecall && !!onEdit;
-  if (!canRecall && !canSaveQuestion && !canSaveFiles) return null;
+  const items = [
+    { show: canEdit, label: 'Sửa', Icon: Pencil, onSelect: () => onEdit?.() },
+    { show: canRecall, label: 'Thu hồi', Icon: Undo2, onSelect: () => setRecalling(true) },
+    { show: canSaveQuestion, label: 'Lưu thành câu hỏi', Icon: HelpCircle, onSelect: () => void saveQuestion() },
+    { show: canSaveFiles, label: 'Lưu tệp vào tài liệu', Icon: FileDown, onSelect: () => void saveFiles() },
+  ].filter((i) => i.show);
+  if (items.length === 0) return null;
 
   return (
-    <div ref={root} className="relative">
-      <button
-        ref={button}
-        type="button"
-        aria-label="Tùy chọn cho tin nhắn của bạn"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className="flex h-11 w-11 items-center justify-center text-muted"
+    <>
+      <Popover
+        role="menu"
+        placement="top-end"
+        label="Tùy chọn cho tin nhắn của bạn"
+        button={<MoreHorizontal size={20} aria-hidden />}
+        buttonClassName="flex h-11 w-11 items-center justify-center text-muted"
+        panelClassName="w-56 p-1"
       >
-        <MoreHorizontal size={20} aria-hidden />
-      </button>
-      {open && (
-        <ul
-          role="menu"
-          className="menu-pop absolute right-0 bottom-full z-30 w-56 origin-bottom-right rounded-2xl bg-raised p-1 shadow-float"
-        >
-          {canEdit && (
-            <li role="none">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => pick(() => onEdit?.())}
-                className={item}
-              >
-                <Pencil size={18} aria-hidden /> Sửa
-              </button>
-            </li>
-          )}
-          {canRecall && (
-            <li role="none">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => pick(() => setRecalling(true))}
-                className={item}
-              >
-                <Undo2 size={18} aria-hidden /> Thu hồi
-              </button>
-            </li>
-          )}
-          {canSaveQuestion && (
-            <li role="none">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => pick(() => void saveQuestion())}
-                className={item}
-              >
-                <HelpCircle size={18} aria-hidden /> Lưu thành câu hỏi
-              </button>
-            </li>
-          )}
-          {canSaveFiles && (
-            <li role="none">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => pick(() => void saveFiles())}
-                className={item}
-              >
-                <FileDown size={18} aria-hidden /> Lưu tệp vào tài liệu
-              </button>
-            </li>
-          )}
-        </ul>
-      )}
+        {(close) =>
+          items.map(({ label, Icon, onSelect }) => (
+            <button
+              key={label}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                close();
+                onSelect();
+              }}
+              className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-hover"
+            >
+              <Icon size={18} aria-hidden /> {label}
+            </button>
+          ))
+        }
+      </Popover>
       <ConfirmDialog
         open={recalling}
         title="Thu hồi tin nhắn?"
@@ -194,6 +145,6 @@ export function MessageMenu({
           )}
         </p>
       )}
-    </div>
+    </>
   );
 }

@@ -80,7 +80,7 @@ export function PostCard({
     patchPost(qc, post.id, change);
   }
 
-  /** Làm một việc với bài; lỗi hiện ngay tại thẻ và mất đi khi thao tác lại. */
+  /** Làm một việc với bài; lỗi hiện ngay tại thẻ và mất đi khi thao tác lại. Việc có hộp hỏi lại thì hộp tự báo lỗi. */
   async function run(work: () => Promise<void>, fallback: string) {
     setBusy(true);
     setError(null);
@@ -94,21 +94,22 @@ export function PostCard({
   }
 
   /** Việc của trưởng và phó nhóm: duyệt, từ chối, ghim, bỏ ghim. */
-  const moderate = (action: 'approve' | 'reject' | 'pin', method: 'POST' | 'DELETE' = 'POST') =>
-    run(async () => {
-      if (!post.group) return;
-      try {
-        // Gửi kèm bản đang nhìn: bài vừa đổi thì máy chủ không duyệt nhầm bản chưa ai xem.
-        const seen = action === 'pin' ? undefined : JSON.stringify({ topic, body });
-        await apiFetch(`/groups/${post.group.id}/posts/${post.id}/${action}`, { method, body: seen });
-      } catch (e) {
-        if (action === 'pin' || !(e instanceof ApiError) || e.status !== 409) throw e;
-        return showOutcome(post.group.id, e.message);
-      }
-      // Bài vừa duyệt phải hiện trên bảng tin của mình.
-      if (action === 'approve') void qc.resetQueries({ queryKey: ['feed'] });
-      await refreshGroup(qc, post.group.id);
-    }, 'Không thực hiện được. Hãy thử lại.');
+  async function moderate(action: 'approve' | 'reject' | 'pin', method: 'POST' | 'DELETE' = 'POST') {
+    if (!post.group) return;
+    try {
+      // Gửi kèm bản đang nhìn: bài vừa đổi thì máy chủ không duyệt nhầm bản chưa ai xem.
+      const seen = action === 'pin' ? undefined : JSON.stringify({ topic, body });
+      await apiFetch(`/groups/${post.group.id}/posts/${post.id}/${action}`, { method, body: seen });
+    } catch (e) {
+      if (action === 'pin' || !(e instanceof ApiError) || e.status !== 409) throw e;
+      return showOutcome(post.group.id, e.message);
+    }
+    // Bài vừa duyệt phải hiện trên bảng tin của mình.
+    if (action === 'approve') void qc.resetQueries({ queryKey: ['feed'] });
+    await refreshGroup(qc, post.group.id);
+  }
+  const runModerate = (...args: Parameters<typeof moderate>) =>
+    void run(() => moderate(...args), 'Không thực hiện được. Hãy thử lại.');
 
   /**
    * Bài vừa được sửa, hoặc người khác vừa duyệt, từ chối, xóa: tải lại riêng bài để thẻ hiện đúng và nói chuyện gì đã xảy ra.
@@ -141,19 +142,18 @@ export function PostCard({
     }, 'Không thả được cảm xúc.');
   }
 
-  const remove = () =>
-    run(async () => {
-      await apiFetch(`/posts/${post.id}`, { method: 'DELETE' });
-      onDeleted?.(post.id);
-      removePost(qc, post.id);
-      if (post.group) void refreshGroup(qc, post.group.id);
-    }, 'Không xóa được bài viết.');
+  async function remove() {
+    await apiFetch(`/posts/${post.id}`, { method: 'DELETE' });
+    onDeleted?.(post.id);
+    removePost(qc, post.id);
+    if (post.group) void refreshGroup(qc, post.group.id);
+  }
 
   const authorHref = post.page ? `/pages/${post.page.id}` : `/u/${post.author.id}`;
   const authorName = post.page ? post.page.name : post.author.name;
   const pinAction = post.pinnedAt
-    ? { label: 'Bỏ ghim', icon: <PinOff size={18} aria-hidden />, onSelect: () => void moderate('pin', 'DELETE') }
-    : { label: 'Ghim bài', icon: <Pin size={18} aria-hidden />, onSelect: () => void moderate('pin') };
+    ? { label: 'Bỏ ghim', icon: <PinOff size={18} aria-hidden />, onSelect: () => runModerate('pin', 'DELETE') }
+    : { label: 'Ghim bài', icon: <Pin size={18} aria-hidden />, onSelect: () => runModerate('pin') };
   const action = 'flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg font-semibold hover:bg-hover';
   const banned = !!post.group && qc.getQueryData<SocialGroupDto>(groupKey(post.group.id))?.myStatus === 'BANNED';
 
@@ -274,7 +274,7 @@ export function PostCard({
             <button
               type="button"
               disabled={busy}
-              onClick={() => void moderate('approve')}
+              onClick={() => runModerate('approve')}
               className="flex min-h-11 flex-auto items-center justify-center gap-2 rounded-lg bg-accent font-bold text-on-accent disabled:opacity-50"
             >
               <Check size={20} aria-hidden />
@@ -283,7 +283,10 @@ export function PostCard({
             <button
               type="button"
               disabled={busy}
-              onClick={() => setRejecting(true)}
+              onClick={() => {
+                setError(null);
+                setRejecting(true);
+              }}
               className="flex min-h-11 flex-auto items-center justify-center gap-2 rounded-lg bg-hover font-semibold text-ink disabled:opacity-50"
             >
               <X size={20} aria-hidden />

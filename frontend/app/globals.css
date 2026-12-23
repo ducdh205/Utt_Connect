@@ -155,11 +155,16 @@ body {
   line-height: 1.5;
 }
 
-/* Trong layer base để lớp focus:outline-none thắng được; ô nào tắt viền này thì khung bao phải tự báo tiêu điểm. */
 @layer base {
+  /* Lớp focus:outline-none thắng được; ô nào tắt viền này thì khung bao phải tự báo tiêu điểm. */
   :focus-visible {
     outline: 3px solid var(--info);
     outline-offset: 2px;
+  }
+  /* Mặc định chỉ bằng nửa màu chữ, quá mờ để đọc. */
+  ::placeholder {
+    color: var(--muted);
+    opacity: 1;
   }
 }
 

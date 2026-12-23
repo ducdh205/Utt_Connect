@@ -163,7 +163,7 @@ export function Composer({
                   submit();
                 }
               }}
-              className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] bg-hover px-4 py-2.5 text-base text-ink placeholder:text-muted"
+              className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] bg-hover px-4 py-2.5 text-base text-ink"
             />
           </>
         )}

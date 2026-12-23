@@ -76,6 +76,12 @@ export function PostComposer({
     }
   }
 
+  function clear() {
+    setBody('');
+    setImages([]);
+    setError(null);
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy || !body.trim()) return;
@@ -86,8 +92,7 @@ export function PostComposer({
         method: 'POST',
         body: JSON.stringify({ topic, body, imageIds: images.map((i) => i.id) }),
       });
-      setBody('');
-      setImages([]);
+      clear();
       onPosted(post);
       onClose();
     } catch (err) {
@@ -105,6 +110,7 @@ export function PostComposer({
       title="Tạo bài viết"
       onClose={onClose}
       dirty={!!body.trim() || images.length > 0}
+      onDiscard={clear}
       busy={busy}
       onSubmit={(e) => void submit(e)}
     >
@@ -163,7 +169,7 @@ export function PostComposer({
           maxLength={POST_BODY_MAX}
           rows={images.length ? 3 : 6}
           placeholder={`${firstName} ơi, bạn đang nghĩ gì thế?`}
-          className={`w-full resize-none border-b-2 border-line bg-transparent text-ink placeholder:text-muted focus:border-info focus:outline-none ${body.length < 85 && images.length === 0 ? 'text-2xl' : 'text-base'}`}
+          className={`w-full resize-none border-b-2 border-line bg-transparent text-ink focus:border-info focus:outline-none ${body.length < 85 && images.length === 0 ? 'text-2xl' : 'text-base'}`}
         />
         {images.length > 0 && (
           <ul

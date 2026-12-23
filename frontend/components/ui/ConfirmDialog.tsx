@@ -55,7 +55,7 @@ export function ConfirmDialog({
         {children && <div className="flex flex-col gap-2">{children}</div>}
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="flex gap-2">
-          <Button variant="outline" onClick={onClose} className="flex-1">
+          <Button variant="outline" disabled={busy} onClick={onClose} className="flex-1">
             Hủy
           </Button>
           <Button

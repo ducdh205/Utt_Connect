@@ -1,7 +1,7 @@
 'use client';
 
 import { X } from 'lucide-react';
-import { useModalDialog } from '@/lib/dialog';
+import { refuseClose, useModalDialog } from '@/lib/dialog';
 
 /**
  * Khung hộp thoại soạn nội dung kiểu mạng xã hội: tiêu đề giữa, nút đóng tròn, thân cuộn được.
@@ -13,6 +13,7 @@ export function ComposerDialog({
   onClose,
   dirty,
   busy,
+  onDiscard,
   discardText = 'Bỏ bài viết này? Nội dung bạn đã nhập sẽ mất.',
   onSubmit,
   children,
@@ -23,6 +24,8 @@ export function ComposerDialog({
   /** Có nội dung chưa đăng: hỏi trước khi đóng. */
   dirty?: boolean;
   busy?: boolean;
+  /** Người dùng đồng ý bỏ nội dung chưa đăng: nơi gọi còn giữ nội dung đó thì xóa ở đây. */
+  onDiscard?: () => void;
   /** Câu hỏi khi đóng lúc đang có nội dung chưa lưu. */
   discardText?: string;
   onSubmit: (e: React.FormEvent) => void;
@@ -30,10 +33,12 @@ export function ComposerDialog({
 }) {
   const ref = useModalDialog(open);
 
+  /** Trả về false nếu hộp phải ở lại: đang chạy, hoặc người dùng không muốn bỏ. */
   function requestClose() {
-    if (busy) return;
-    if (dirty && !window.confirm(discardText)) return;
+    if (busy || (dirty && !window.confirm(discardText))) return false;
+    if (dirty) onDiscard?.();
     ref.current?.close();
+    return true;
   }
 
   return (
@@ -42,14 +47,10 @@ export function ComposerDialog({
       aria-label={title}
       onClose={onClose}
       onCancel={(e) => {
-        e.preventDefault();
-        requestClose();
-      }}
-      // Chrome chỉ báo onCancel ở lần Esc đầu, bấm Esc lần nữa là đóng luôn và mất chữ; tự bắt phím để lần nào cũng hỏi.
-      onKeyDown={(e) => {
-        if (e.key !== 'Escape') return;
-        e.preventDefault();
-        requestClose();
+        // Ô chọn tệp bên trong cũng báo `cancel` khi người dùng không chọn gì.
+        if (e.target !== e.currentTarget) return;
+        if (requestClose()) e.preventDefault();
+        else refuseClose(e.nativeEvent);
       }}
       className="modal modal-full p-0"
     >

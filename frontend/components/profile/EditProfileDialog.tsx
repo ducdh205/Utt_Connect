@@ -42,6 +42,7 @@ export function EditProfileDialog({
       title="Chỉnh sửa trang cá nhân"
       onClose={onClose}
       dirty={bio !== (profile.bio ?? '')}
+      onDiscard={() => setBio(profile.bio ?? '')}
       busy={busy}
       onSubmit={(e) => void submit(e)}
     >

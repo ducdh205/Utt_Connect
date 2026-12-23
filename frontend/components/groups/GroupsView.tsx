@@ -39,7 +39,7 @@ export function GroupsView() {
         <Tabs<Tab>
           label="Danh sách hội nhóm"
           value={tab}
-          onChange={(t) => router.replace(t === 'mine' ? '/groups?tab=mine' : '/groups', { scroll: false })}
+          onChange={(t) => window.history.replaceState(null, '', t === 'mine' ? '/groups?tab=mine' : '/groups')}
           items={[
             { value: 'discover', label: 'Khám phá' },
             { value: 'mine', label: 'Nhóm của tôi' },

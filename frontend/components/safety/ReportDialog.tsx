@@ -70,7 +70,7 @@ export function ReportDialog({
         </label>
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="flex gap-2">
-          <Button variant="outline" onClick={onClose} className="flex-1">
+          <Button variant="outline" disabled={busy} onClick={onClose} className="flex-1">
             Hủy
           </Button>
           <Button type="submit" busy={busy} busyLabel="Đang gửi…" disabled={!reason.trim()} className="flex-1">

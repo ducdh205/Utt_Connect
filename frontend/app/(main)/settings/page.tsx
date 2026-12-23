@@ -114,8 +114,8 @@ export default function SettingsPage() {
           />
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1">Giờ yên lặng (giờ Việt Nam)</legend>
-            <div className="flex gap-3">
-              <label className="flex flex-1 flex-col gap-1">
+            <div className="flex flex-wrap gap-3">
+              <label className="flex min-w-0 flex-1 basis-28 flex-col gap-1">
                 <span className="text-sm text-muted">Từ</span>
                 <input
                   type="time"
@@ -124,7 +124,7 @@ export default function SettingsPage() {
                   className={fieldClass}
                 />
               </label>
-              <label className="flex flex-1 flex-col gap-1">
+              <label className="flex min-w-0 flex-1 basis-28 flex-col gap-1">
                 <span className="text-sm text-muted">Đến</span>
                 <input
                   type="time"
