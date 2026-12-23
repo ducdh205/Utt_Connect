@@ -7,7 +7,7 @@ const FOOT_LINK = 'inline-flex min-h-11 items-center hover:underline';
 export function Closing() {
   return (
     <div className="on-hero">
-      <section className="mx-auto max-w-[1180px] px-5 py-14 lg:py-22">
+      <section className="rise mx-auto max-w-[1180px] px-5 py-14 lg:py-22">
         <h2
           aria-label="Vào học thôi"
           className="text-[clamp(48px,14vw,120px)] leading-[1.12] font-extrabold tracking-[-.045em]"

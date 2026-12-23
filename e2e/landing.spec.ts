@@ -11,6 +11,15 @@ async function logIn(page: Page) {
   await page.getByRole('button', { name: 'Đăng nhập' }).click();
 }
 
+const block = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+/** Chỗ đứng của chín khối, dưới dạng transform đang áp. */
+const places = (page: Page) =>
+  page.getByRole('group', { name: 'Chín tính năng' }).locator('button').evaluateAll((l) => l.map((b) => b.style.transform).join('|'));
+async function settled(page: Page) {
+  let last = '';
+  await expect.poll(async () => { const now = await places(page); const same = now !== '' && now === last; last = now; return same; }, { intervals: [500], timeout: 15_000 }).toBe(true);
+}
+
 /** Đủ bốn phần, chín khối không khối nào đè khối nào. */
 async function expectWhole(page: Page) {
   await expect(title(page)).toBeVisible();
@@ -20,14 +29,15 @@ async function expectWhole(page: Page) {
   await expect(page.getByText('Bản dùng thử')).toBeVisible();
   const boxes = [];
   for (const name of FEATURES) {
-    const block = page.getByRole('button', { name, exact: true });
-    await expect(block).toBeVisible();
-    boxes.push((await block.boundingBox())!);
+    await expect(block(page, name)).toBeVisible();
+    boxes.push((await block(page, name).boundingBox())!);
   }
   for (const [i, a] of boxes.entries()) {
     for (const b of boxes.slice(i + 1)) {
-      const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
-      expect(apart, 'hai khối không đè nhau').toBe(true);
+      // Khối gần tròn và có thể đang nghiêng nên so khoảng cách hai tâm.
+      const gap = Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2);
+      const size = await block(page, 'Chợ').evaluate((el) => (el as HTMLElement).offsetWidth);
+      expect(gap, 'hai khối không đè nhau').toBeGreaterThan(size - 3);
     }
   }
 }
@@ -37,11 +47,14 @@ test('chưa đăng nhập mở / thì thấy trang giới thiệu, địa chỉ 
   // Trình duyệt không được giữ bản này để hiện lại sau khi đăng nhập.
   expect(res!.headers()['cache-control']).toContain('no-store');
   expect(new URL(page.url()).pathname).toBe('/');
+  await settled(page);
   await expectWhole(page);
   expect((await page.locator('body').innerText()).toLowerCase()).not.toContain('lịch học');
 
-  await page.getByRole('button', { name: 'Chợ', exact: true }).click();
+  await block(page, 'Chợ').click();
   await expect(page.getByText('đồ cũ sang tay ngay trong trường.')).toBeVisible();
+  await expect(block(page, 'Chợ')).toHaveAttribute('aria-pressed', 'true');
+  await expect(block(page, 'Lịch')).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('tab', { name: 'Giảng viên' }).click();
   await expect(page.getByText('Báo một lần, cả lớp nhận')).toBeVisible();
   await expect(page.getByText('Đỡ lỡ hạn nộp')).toHaveCount(0);
@@ -143,12 +156,16 @@ for (const [width, size] of [
   [768, '100%'],
   [1024, '100%'],
   [1920, '100%'],
+  [320, '200%'],
   [375, '200%'],
 ] as const) {
   test(`rộng ${width}px, chữ ${size}: không tràn ngang, chữ không bị cắt`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/');
     await page.addStyleTag({ content: `html { font-size: ${size} }` });
+    // Khối xếp lại một lúc sau khi cỡ chữ đổi.
+    await page.waitForTimeout(300);
+    await settled(page);
     await expectWhole(page);
     const button = page.getByRole('link', { name: 'Đăng nhập' }).first();
     expect(await button.evaluate((el) => getComputedStyle(el).fontSize)).toBe(size === '200%' ? '32px' : '16px');
@@ -170,6 +187,201 @@ for (const [width, size] of [
       return found;
     });
     expect(spill).toEqual([]);
+    const hidden = await page.locator('#ngay').evaluate((section) => {
+      const seen = (el: Element) => el.checkVisibility({ visibilityProperty: true });
+      const suns = [...section.querySelectorAll('[data-sun]')].filter(seen).map((el) => el.getBoundingClientRect());
+      return [...section.querySelectorAll('.tabular-nums')].filter(seen).filter((el) => {
+        const c = el.getBoundingClientRect();
+        return suns.some((s) => s.left < c.right && s.right > c.left && s.top < c.bottom && s.bottom > c.top);
+      }).length;
+    });
+    expect(hidden, 'giờ nằm đè lên mặt trời').toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 }
+
+test('khối rơi từ trên xuống rồi đứng yên hẳn; bấm thì nảy lên; khuất màn hình thì ngừng', async ({ page }) => {
+  await page.goto('/');
+  await expect.poll(() => places(page)).not.toBe('');
+  const falling = await places(page);
+  await settled(page);
+  const rest = await places(page);
+  expect(rest).not.toBe(falling);
+  await page.waitForTimeout(1500);
+  expect(await places(page)).toBe(rest);
+
+  await block(page, 'Chợ').click();
+  await expect.poll(() => places(page)).not.toBe(rest);
+  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+  await page.waitForTimeout(200);
+  const hidden = await places(page);
+  await page.waitForTimeout(500);
+  expect(await places(page)).toBe(hidden);
+});
+
+test('giảm chuyển động: khối, tiêu đề và chấm cam đứng sẵn vị trí cuối, bấm vẫn đổi lời giới thiệu', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.waitForLoadState('networkidle');
+  expect(await places(page)).toBe('||||||||');
+  await expectWhole(page);
+  expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState !== 'finished').length)).toBe(0);
+  await block(page, 'Lịch').click();
+  await expect(page.getByText('hạn nộp và lịch thi của mọi lớp bạn học ở một chỗ.')).toBeVisible();
+});
+
+test('chuột kéo được khối, thả ra không tính là bấm', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await settled(page);
+  const before = (await block(page, 'Lớp học').boundingBox())!;
+  const [x, y] = [before.x + before.width / 2, before.y + before.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 250, { steps: 10 });
+  await expect.poll(async () => (await block(page, 'Lớp học').boundingBox())!.y).toBeLessThan(before.y - 200);
+  await page.mouse.up();
+  await settled(page);
+  expect((await block(page, 'Lớp học').boundingBox())!.y).toBeGreaterThan(before.y - 200);
+  await expect(page.getByText('Chạm vào từng khối')).toBeVisible();
+});
+
+test('375px: ngón tay vuốt bắt đầu trên khối thì trang vẫn cuộn', async ({ page }) => {
+  await page.goto('/');
+  await settled(page);
+  const box = (await block(page, 'Lớp học').boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', up = 0) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x: box.x + box.width / 2, y: box.y + box.height / 2 - up }],
+    });
+  await touch('touchStart');
+  for (let up = 20; up <= 300; up += 20) await touch('touchMove', up);
+  await touch('touchEnd');
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(150);
+});
+
+test('khối đang rơi không chặn nút; 375×667 bấm khối dưới cùng thì vẫn thấy lời giới thiệu', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/');
+  const cta = page.getByRole('link', { name: 'Xem bên trong' });
+  await expect.poll(() => places(page)).not.toBe('');
+  const { x, y, width, height } = (await cta.boundingBox())!;
+  for (let i = 0; i < 12; i++) {
+    const top = await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest('a')?.textContent, [x + width / 2, y + height / 2]);
+    expect(top).toBe('Xem bên trong');
+    await page.waitForTimeout(100);
+  }
+  await settled(page);
+  const lowest = (await Promise.all(FEATURES.map(async (name) => ({ name, y: (await block(page, name).boundingBox())!.y })))).sort((a, b) => b.y - a.y)[0];
+  await block(page, lowest.name).click();
+  await expect(page.locator('header [aria-live=polite]')).toContainText(`${lowest.name}:`);
+  await expect(page.locator('header [aria-live=polite]')).toBeInViewport({ ratio: 1 });
+});
+
+test('bàn phím: Tab đi qua chín khối đúng thứ tự, thấy viền, Enter đổi lời giới thiệu', async ({ page }) => {
+  await page.goto('/');
+  await settled(page);
+  await page.getByRole('link', { name: 'Xem bên trong' }).focus();
+  for (const name of FEATURES) {
+    await page.keyboard.press('Tab');
+    await expect(block(page, name)).toBeFocused();
+    expect(await block(page, name).evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
+  }
+  await page.keyboard.press('Enter');
+  await expect(page.locator('header [aria-live=polite]')).toContainText('Hội nhóm: tìm người cùng sở thích');
+});
+
+test('xoay ngang 667×375: khối xếp lại trong màn hình, đọc được trọn chữ từng mốc', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/');
+  await settled(page);
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.waitForTimeout(300);
+  await settled(page);
+  await expectWhole(page);
+  for (const name of FEATURES) {
+    const box = (await block(page, name).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(-3);
+    expect(box.x + box.width).toBeLessThanOrEqual(670);
+  }
+  for (const article of await page.locator('#ngay article').all()) {
+    const text = article.locator('h3 + p');
+    await text.evaluate((el) => el.parentElement!.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await expect(text).toBeInViewport({ ratio: 1 });
+    expect(await text.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + 20, r.top + 5)); })).toBe(true);
+  }
+});
+
+/** Màu nền đang thấy phía sau một phần tử: chồng mọi lớp trời theo độ mờ của nó. */
+const contrast = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((el) => {
+    const nums = (c: string) => c.match(/[\d.]+/g)!.map(Number);
+    let bg = nums(getComputedStyle(document.body).backgroundColor).slice(0, 3);
+    for (const layer of document.querySelectorAll<HTMLElement>('#ngay [data-sky]')) {
+      const r = layer.getBoundingClientRect();
+      const t = el.getBoundingClientRect();
+      if (!r.width || t.left < r.left - 1 || t.right > r.right + 1 || t.bottom < r.top || t.top > r.bottom) continue;
+      const a = Number(getComputedStyle(layer).opacity);
+      bg = bg.map((v, i) => v * (1 - a) + nums(getComputedStyle(layer).backgroundColor)[i] * a);
+    }
+    const lum = (c: number[]) =>
+      c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const [a, b] = [lum(nums(getComputedStyle(el).color)), lum(bg)];
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  });
+
+for (const theme of ['light', 'dark'])
+  for (const [width, height] of [
+    [375, 667],
+    [1280, 800],
+  ])
+    test(`một ngày ${width}px ${theme}: giờ và trời khớp mốc đang đọc cả khi nhảy tới cuối rồi cuộn ngược, chữ rõ`, async ({ page }) => {
+      await page.addInitScript((t) => localStorage.setItem('utt-theme', t), theme);
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      const clock = page.getByTestId('day-clock');
+      await expect(clock).toHaveText('07:00');
+      /** Phần đã vào màn hình mà vẫn mờ. */
+      const faint = () =>
+        page.locator('.rise').evaluateAll((all) =>
+          all
+            .filter((el) => {
+              const r = el.getBoundingClientRect();
+              return Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) >= 49 && getComputedStyle(el).opacity !== '1';
+            })
+            .map((el) => el.textContent),
+        );
+      await page.keyboard.press('End');
+      await expect(clock).toHaveText('21:00');
+      expect(await faint()).toEqual([]);
+      for (const i of [4, 3, 2, 1, 0, 2]) {
+        const text = page.locator('#ngay article').nth(i).locator('h3 + p');
+        await text.evaluate((el) => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
+        await page.mouse.wheel(0, 60);
+        await expect(text).toBeInViewport({ ratio: 1 });
+        await expect(clock).toHaveText(['07:00', '10:15', '12:00', '16:30', '21:00'][i]);
+        await expect(page.locator(`#ngay [data-sky="${i}"]`).filter({ visible: true }).first()).toHaveCSS('opacity', '1');
+        await page.waitForTimeout(800);
+        expect(await faint()).toEqual([]);
+        for (const part of ['p:first-child', 'h3', 'h3 + p']) {
+          expect(await contrast(page, `#ngay article:nth-of-type(${i + 1}) > div > ${part}`), `mốc ${i} ${part}`).toBeGreaterThanOrEqual(4.5);
+        }
+        expect(await contrast(page, '[data-testid=day-clock]'), `giờ ở mốc ${i}`).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+
+test('chuyển sang cảnh đổi màu trời không làm trang xô lệch', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { shift: number };
+    w.shift = 0;
+    new PerformanceObserver((l) => l.getEntries().forEach((e) => (w.shift += (e as unknown as { value: number }).value))).observe({ type: 'layout-shift', buffered: true });
+  });
+  await page.goto('/');
+  await expect(page.getByTestId('day-clock')).toBeAttached();
+  await settled(page);
+  await page.evaluate(() => document.querySelector('#ai')!.scrollIntoView({ behavior: 'instant' }));
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(0.01);
+});

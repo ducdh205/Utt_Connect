@@ -28,40 +28,40 @@ export const FEATURES = [
   { name: 'Hội nhóm', icon: Users, fill: 'fill-f-pink', petals: 1, depth: 0, text: 'tìm người cùng sở thích, lập nhóm riêng.' },
 ];
 
-/** `sun`: mặt trời nghiêng bao nhiêu độ trên cung trời của mốc đó. */
+/** `sun`: chỗ của mặt trời trên quãng trời bên phải đồng hồ, từ trái sang phải, trưa thì cao nhất. */
 export const DAY = [
   {
     time: '07:00',
     sky: 'bg-sky1',
-    sun: '-rotate-[10deg]',
+    sun: 'translate-x-0 translate-y-5',
     title: 'Mở máy là biết hôm nay có gì',
     text: 'Thông báo của lớp và hạn nộp nằm sẵn ở một chỗ. Thầy cô báo đổi phòng lúc nào, bạn nhận được lúc đó.',
   },
   {
     time: '10:15',
     sky: 'bg-sky2',
-    sun: '-rotate-[3deg]',
+    sun: 'translate-x-1/4 translate-y-1.5',
     title: 'Hỏi một câu, cả lớp cùng có lời giải',
     text: 'Tài liệu nằm gọn theo từng môn. Chỗ nào chưa hiểu thì hỏi ngay ở mục Hỏi đáp, bạn học và giảng viên đều trả lời được.',
   },
   {
     time: '12:00',
     sky: 'bg-sky3',
-    sun: 'rotate-[4deg]',
+    sun: 'translate-x-1/2 translate-y-0',
     title: 'Nghỉ trưa, ghé chợ và hội nhóm',
     text: 'Tìm giáo trình cũ, xem câu lạc bộ sắp làm gì, vào nhóm cùng sở thích. Người mua và người bán nhắn nhau ngay trong ứng dụng.',
   },
   {
     time: '16:30',
     sky: 'bg-sky4',
-    sun: 'rotate-[11deg]',
+    sun: 'translate-x-3/4 translate-y-1.5',
     title: 'Chốt việc nhóm trong một khung chat',
     text: 'Mỗi lớp có sẵn nhóm chat riêng. Gửi tệp, ghi âm, bình chọn giờ họp, và biết ai đã xem tin của bạn.',
   },
   {
     time: '21:00',
     sky: 'bg-sky5',
-    sun: 'rotate-[18deg]',
+    sun: 'translate-x-full translate-y-5',
     title: 'Ôn bài cùng trợ lý của từng môn',
     text: 'Trợ lý chỉ trả lời từ tài liệu của môn mà bạn được xem, và ghi rõ lấy từ tài liệu nào.',
   },

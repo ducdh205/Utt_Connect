@@ -295,6 +295,53 @@ body {
     animation: fade-in 300ms var(--ease-out) backwards;
   }
 
+  /* Tiêu đề trang giới thiệu: hai dòng trượt lên, rồi chấm cam rơi xuống làm dấu nặng. */
+  .line-up {
+    animation: line-up 700ms var(--ease-out) backwards;
+  }
+  .line-in {
+    animation: line-in 700ms var(--ease-out) 80ms backwards;
+  }
+  .dot-drop {
+    animation: dot-drop 950ms 900ms backwards;
+  }
+  /*
+   * Phần bên dưới mờ vào và trồi lên theo tay cuộn; trình duyệt chưa có animation-timeline thì đứng sẵn.
+   * Vào màn hình được 3rem là rõ hẳn, để dừng tay ở đâu cũng không có chữ mờ.
+   */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .rise {
+        animation:
+          fade-in linear backwards,
+          rise linear backwards;
+        animation-timeline: view();
+        animation-range:
+          entry 0 entry 3rem,
+          entry 0 entry 12rem;
+      }
+    }
+  }
+
+  /* Máy tính: chữ mục "Một ngày" nằm thẳng trên nền trời; data-night là lúc trời tối. */
+  @media (width >= 64rem) {
+    .day-text,
+    .day-text * {
+      transition: color 500ms;
+    }
+    .day-text {
+      --muted: #45445e;
+      --info: #3a339c;
+      color: var(--ink);
+    }
+    html[data-theme='dark'] .day-text,
+    .day-text[data-night='true'] {
+      --ink: #fff;
+      --muted: #d3d1ef;
+      --info: #ffba70;
+    }
+  }
+
   /* Khung chờ chỉ hiện sau 200ms; vệt sáng chạy ngang qua từng khung. */
   .loading {
     animation: fade-in 200ms var(--ease-out) 200ms backwards;
@@ -359,6 +406,39 @@ body {
 @keyframes fade-in {
   from {
     opacity: 0;
+  }
+}
+@keyframes line-up {
+  from {
+    transform: translateY(60%);
+  }
+}
+@keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5em);
+  }
+}
+@keyframes dot-drop {
+  0% {
+    transform: translateY(-6em) scale(0.9, 1.15);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  48% {
+    transform: scale(1.35, 0.65);
+    animation-timing-function: cubic-bezier(0.1, 0.6, 0.4, 1);
+  }
+  70% {
+    transform: translateY(-0.32em);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6);
+  }
+  90% {
+    transform: scale(1.14, 0.86);
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(28px);
   }
 }
 @keyframes sheen {

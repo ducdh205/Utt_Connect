@@ -36,12 +36,16 @@ const SAMPLES: Record<Role, React.ReactNode> = {
 export function WhoSection() {
   const [role, setRole] = useState<Role>('student');
   return (
-    <section id="ai" className="mx-auto max-w-[1180px] px-5 pt-10 pb-18 lg:pt-22 lg:pb-28">
-      <h2 className="mb-4 text-[clamp(2rem,8.6vw,3rem)] leading-tight font-extrabold tracking-tight">
+    // Máy tính: mép trên bo tròn, đè lên nền trời của mục "Một ngày".
+    <section
+      id="ai"
+      className="bg-canvas px-5 pt-10 pb-18 lg:relative lg:z-10 lg:-mt-10 lg:rounded-t-[40px] lg:px-[max(1.25rem,50%-570px)] lg:pt-22 lg:pb-28"
+    >
+      <h2 className="rise mb-4 text-[clamp(2rem,8.6vw,3rem)] leading-tight font-extrabold tracking-tight">
         Bạn là ai trong lớp?
       </h2>
       <Tabs items={TABS} value={role} onChange={setRole} label="Vai trò" panelId="ai-noi-dung" idPrefix="ai" />
-      <div id="ai-noi-dung" role="tabpanel" aria-labelledby={`ai-${role}`} className="mt-6 overflow-x-clip">
+      <div id="ai-noi-dung" role="tabpanel" aria-labelledby={`ai-${role}`} className="rise mt-6 overflow-x-clip">
         <SlideIn id={role} index={role === 'student' ? 0 : 1}>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-center lg:gap-16">
             <ul>
