@@ -59,6 +59,16 @@ npm run shots       # ảnh chụp 375px vào e2e/screenshots/
 
 **Không bao giờ chạy `npm run e2e` vào stack đang có người dùng thử**: các kịch bản e2e ghi thẳng vào CSDL demo (bước 7 lưu trữ lớp KTE1205-01, tua đồng hồ, các bước khác thêm tin, nhóm, danh sách lớp). Chạy `npm run demo:reset` sau mỗi lần chạy e2e để dữ liệu demo sạch.
 
+### Thử trên bộ chạy riêng
+
+Dựng một bản tách hẳn (CSDL, Redis, kho tệp và cổng riêng, dữ liệu demo mới) để bấm thử hoặc chạy e2e mà không đụng bản đang dùng:
+
+```bash
+scripts/thu-rieng.sh len          # dựng rồi mở http://localhost:8180
+scripts/thu-rieng.sh e2e groups   # chạy e2e trên bộ đó
+scripts/thu-rieng.sh xoa          # dừng và xóa hết
+```
+
 ### Playwright trong WSL
 
 WSL thường thiếu thư viện hệ thống của Chromium (`libnss3`...) và không có `sudo`. Cách đã dùng: tải gói `.deb` rồi giải nén vào thư mục riêng, không cần cài vào hệ thống.
