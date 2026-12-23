@@ -177,6 +177,28 @@ export class ReportTargetsService {
       update: (args) => this.prisma.classified.updateMany(args),
     }),
 
+    GROUP: this.softHidden({
+      name: 'group',
+      targetType: 'SocialGroup',
+      // Trưởng nhóm tự giải tán được: ẩn một nhóm không còn nữa thì coi như xong.
+      mayBeGone: true,
+      find: async (id) => {
+        const group = await this.prisma.socialGroup.findUnique({
+          where: { id },
+          include: { members: { where: { role: 'LEADER' }, select: { userId: true } } },
+        });
+        return (
+          group && {
+            authorId: group.members[0]?.userId ?? '',
+            summary: excerpt([group.name, group.description].filter(Boolean).join(': ')),
+            hidden: !!group.hiddenAt,
+          }
+        );
+      },
+      visibleTo: async (userId, id) => !!(await this.groups.findGroup(userId, id)),
+      update: (args) => this.prisma.socialGroup.updateMany(args),
+    }),
+
     MESSAGE: {
       // Người báo cáo phải đọc được hội thoại chứa tin đó; ngoài ra coi như không thấy.
       canSee: async (userId, id) => {

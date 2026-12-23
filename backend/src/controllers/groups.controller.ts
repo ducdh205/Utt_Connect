@@ -3,12 +3,14 @@ import { CurrentUser, PageQuery } from '../middlewares/decorators';
 import { type SessionUser } from '../services/auth/session.service';
 import { memberIdSchema } from '../models/group.model';
 import { GroupMembersService } from '../services/groups/group-members.service';
+import { GroupPostsService } from '../services/groups/group-posts.service';
 import { SocialGroupsService } from '../services/groups/social-groups.service';
 import { type PageOptions } from '../utils/pagination';
 import { parseInput, uuidParam } from '../utils/validation';
 
 const GROUP_ID = uuidParam('Không tìm thấy nhóm này.');
 const USER_ID = uuidParam('Không tìm thấy người dùng này.');
+const POST_ID = uuidParam('Không tìm thấy bài viết này.');
 const OK = { ok: true };
 
 /** Hội nhóm do người dùng tự lập. */
@@ -17,6 +19,7 @@ export class SocialGroupsController {
   constructor(
     private readonly groups: SocialGroupsService,
     private readonly members: GroupMembersService,
+    private readonly posts: GroupPostsService,
   ) {}
 
   @Post()
@@ -138,6 +141,81 @@ export class SocialGroupsController {
     @Param('userId', USER_ID) userId: string,
   ) {
     await this.members.remove(user.id, id, userId);
+    return OK;
+  }
+
+  // ---------- bài viết ----------
+
+  @Post(':id/posts')
+  createPost(
+    @CurrentUser() user: SessionUser,
+    @Param('id', GROUP_ID) id: string,
+    @Body() body: Record<string, unknown> | undefined,
+  ) {
+    return this.posts.create(user.id, id, { topic: body?.topic, body: body?.body, imageIds: body?.imageIds });
+  }
+
+  @Get(':id/posts')
+  listPosts(@CurrentUser() user: SessionUser, @Param('id', GROUP_ID) id: string, @PageQuery() page: PageOptions) {
+    return this.posts.list(user.id, id, page);
+  }
+
+  @Get(':id/posts/pinned')
+  listPinned(@CurrentUser() user: SessionUser, @Param('id', GROUP_ID) id: string) {
+    return this.posts.listPinned(user.id, id);
+  }
+
+  @Get(':id/posts/pending')
+  listPending(@CurrentUser() user: SessionUser, @Param('id', GROUP_ID) id: string, @PageQuery() page: PageOptions) {
+    return this.posts.listPending(user.id, id, page);
+  }
+
+  @Get(':id/images')
+  listImages(@CurrentUser() user: SessionUser, @Param('id', GROUP_ID) id: string, @PageQuery() page: PageOptions) {
+    return this.posts.listImages(user.id, id, page);
+  }
+
+  @Post(':id/posts/:postId/approve')
+  @HttpCode(200)
+  async approvePost(
+    @CurrentUser() user: SessionUser,
+    @Param('id', GROUP_ID) id: string,
+    @Param('postId', POST_ID) postId: string,
+  ) {
+    await this.posts.approve(user.id, id, postId);
+    return OK;
+  }
+
+  @Post(':id/posts/:postId/reject')
+  @HttpCode(200)
+  async rejectPost(
+    @CurrentUser() user: SessionUser,
+    @Param('id', GROUP_ID) id: string,
+    @Param('postId', POST_ID) postId: string,
+  ) {
+    await this.posts.reject(user.id, id, postId);
+    return OK;
+  }
+
+  @Post(':id/posts/:postId/pin')
+  @HttpCode(200)
+  async pin(
+    @CurrentUser() user: SessionUser,
+    @Param('id', GROUP_ID) id: string,
+    @Param('postId', POST_ID) postId: string,
+  ) {
+    await this.posts.pin(user.id, id, postId);
+    return OK;
+  }
+
+  @Delete(':id/posts/:postId/pin')
+  @HttpCode(200)
+  async unpin(
+    @CurrentUser() user: SessionUser,
+    @Param('id', GROUP_ID) id: string,
+    @Param('postId', POST_ID) postId: string,
+  ) {
+    await this.posts.unpin(user.id, id, postId);
     return OK;
   }
 }

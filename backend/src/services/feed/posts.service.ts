@@ -62,7 +62,12 @@ export class PostsService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  async createPost(authorId: string, input: CreatePostInput): Promise<PostDto> {
+  /** `group`: chỉ GroupPostsService truyền, sau khi đã kiểm tra thành viên; `pending` là bài phải chờ duyệt. */
+  async createPost(
+    authorId: string,
+    input: CreatePostInput,
+    group?: { groupId: string; pending: boolean },
+  ): Promise<PostDto> {
     await this.safety.assertNotRestricted(authorId, 'POST');
     const pageId = input.pageId || null;
     if (pageId) await this.assertPageAdmin(authorId, pageId);
@@ -73,7 +78,17 @@ export class PostsService {
     await this.attachments.assertPhotos(authorId, imageIds);
 
     const id = await this.prisma.$transaction(async (tx) => {
-      const post = await tx.post.create({ data: { authorId, pageId, topic, body, departmentId } });
+      const post = await tx.post.create({
+        data: {
+          authorId,
+          pageId,
+          topic,
+          body,
+          departmentId,
+          groupId: group?.groupId,
+          pendingAt: group?.pending ? this.clock.now() : null,
+        },
+      });
       await this.attachments.claimPhotos(tx, authorId, imageIds, { postId: post.id });
       return post.id;
     });
@@ -247,8 +262,8 @@ export class PostsService {
     return count > 0;
   }
 
-  /** Các bài chưa ẩn khớp `where`, mới nhất trước. */
-  private async listPosts(viewerId: string, where: Prisma.PostWhereInput, page: PageOptions): Promise<Page<PostDto>> {
+  /** Các bài chưa ẩn khớp `where`, mới nhất trước. Không tự kiểm quyền: người gọi phải lọc bài người này xem được. */
+  async listPosts(viewerId: string, where: Prisma.PostWhereInput, page: PageOptions = {}): Promise<Page<PostDto>> {
     const limit = clampLimit(page.limit);
     const rows = await this.prisma.post.findMany({
       where: { hiddenAt: null, AND: [where, olderThanCursor(page.cursor)] },
