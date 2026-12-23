@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { formatRelative } from '@/lib/time';
@@ -22,7 +23,6 @@ export function CommunityList({ tab }: { tab: Tab }) {
   const sentinel = useRef<HTMLDivElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const base = tab.type === 'study' ? '/community/study-posts' : '/community/classifieds';
 
   const q = useInfiniteQuery({
@@ -59,16 +59,9 @@ export function CommunityList({ tab }: { tab: Tab }) {
     }
   }
 
-  async function remove(id: string) {
-    dialogRef.current?.close();
-    setConfirmId(null);
-    setNotice(null);
-    try {
-      await apiFetch(`${base}/${id}`, { method: 'DELETE' });
-      await qc.invalidateQueries({ queryKey: ['community', tab.id] });
-    } catch (e) {
-      setNotice(errorMessage(e, 'Không xóa được bài.'));
-    }
+  async function remove() {
+    await apiFetch(`${base}/${confirmId}`, { method: 'DELETE' });
+    await qc.invalidateQueries({ queryKey: ['community', tab.id] });
   }
 
   return (
@@ -112,10 +105,7 @@ export function CommunityList({ tab }: { tab: Tab }) {
               {it.mine ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    setConfirmId(it.id);
-                    dialogRef.current?.showModal();
-                  }}
+                  onClick={() => setConfirmId(it.id)}
                   className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-4 font-medium"
                 >
                   <Trash2 size={20} aria-hidden className="text-brand" />
@@ -135,32 +125,15 @@ export function CommunityList({ tab }: { tab: Tab }) {
           </li>
         ))}
       </ul>
-      <dialog
-        ref={dialogRef}
-        aria-label="Xác nhận xóa bài"
+      <ConfirmDialog
+        danger
+        open={!!confirmId}
+        title="Xóa bài đăng này?"
+        confirmLabel="Xóa"
+        errorFallback="Không xóa được bài."
         onClose={() => setConfirmId(null)}
-        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-surface p-4 text-ink backdrop:bg-black/50"
-      >
-        <div className="flex flex-col gap-3">
-          <p className="text-lg font-bold text-ink">Xóa bài đăng này?</p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => dialogRef.current?.close()}
-              className="min-h-11 flex-1 rounded-lg border border-line px-4 font-medium"
-            >
-              Hủy
-            </button>
-            <button
-              type="button"
-              onClick={() => confirmId && void remove(confirmId)}
-              className="min-h-11 flex-1 rounded-lg bg-accent px-4 font-bold text-on-accent"
-            >
-              Xóa
-            </button>
-          </div>
-        </div>
-      </dialog>
+        onConfirm={remove}
+      />
       <div ref={sentinel} aria-hidden className="h-1" />
       {isFetchingNextPage && <p className="text-center text-muted">Đang tải thêm...</p>}
     </>

@@ -5,6 +5,7 @@ import { FORWARD_TARGETS_MAX, toSearch, type MessageDto, type Page } from '@utt/
 import { Forward, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Avatar } from '@/components/ui/Avatar';
+import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { addToThread, conversationsKey, useConversations } from '@/lib/chat';
@@ -67,16 +68,11 @@ function ForwardDialog({ message, onClose }: { message: MessageDto; onClose: () 
     message.body || (message.attachments.length ? `[${message.attachments.map((a) => a.name).join(', ')}]` : '');
 
   return (
-    <dialog
-      ref={ref}
-      aria-label="Chuyển tiếp tin nhắn"
-      onClose={onClose}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface p-4 text-ink backdrop:bg-black/50"
-    >
+    <dialog ref={ref} aria-label="Chuyển tiếp tin nhắn" onClose={onClose} className="modal">
       <div className="flex flex-col gap-3">
         <h2 className="text-lg font-bold text-brand">Chuyển tiếp tin nhắn</h2>
         <p className="line-clamp-3 rounded-lg bg-hover px-3 py-2 text-sm text-muted">{preview}</p>
-        <label className="flex items-center gap-2 rounded-full bg-hover px-3">
+        <label className="flex items-center gap-2 rounded-full bg-hover px-3 focus-within:ring-2 focus-within:ring-info">
           <Search size={18} aria-hidden className="text-muted" />
           <input
             type="search"
@@ -113,21 +109,18 @@ function ForwardDialog({ message, onClose }: { message: MessageDto; onClose: () 
         {full && <p className="text-sm text-muted">Mỗi lần chuyển tiếp tối đa {FORWARD_TARGETS_MAX} hội thoại.</p>}
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => ref.current?.close()}
-            className="min-h-11 flex-1 rounded-lg border border-brand bg-surface px-4 font-bold text-brand"
-          >
+          <Button variant="outline" onClick={() => ref.current?.close()} className="flex-1">
             Hủy
-          </button>
-          <button
-            type="button"
-            disabled={busy || picked.length === 0}
+          </Button>
+          <Button
+            busy={busy}
+            busyLabel="Đang gửi…"
+            disabled={picked.length === 0}
             onClick={() => void send()}
-            className="min-h-11 flex-1 rounded-lg bg-accent px-4 font-bold text-on-accent disabled:opacity-50"
+            className="flex-1"
           >
-            {busy ? 'Đang gửi…' : picked.length ? `Gửi (${picked.length})` : 'Gửi'}
-          </button>
+            {picked.length ? `Gửi (${picked.length})` : 'Gửi'}
+          </Button>
         </div>
       </div>
     </dialog>

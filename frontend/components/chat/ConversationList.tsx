@@ -41,7 +41,7 @@ export function ConversationList({ activeId }: { activeId?: string }) {
             <SquarePen size={20} aria-hidden />
           </Link>
         </div>
-        <label className="flex min-h-10 items-center gap-2 rounded-full bg-hover px-3">
+        <label className="flex min-h-10 items-center gap-2 rounded-full bg-hover px-3 focus-within:ring-2 focus-within:ring-info">
           <Search size={18} aria-hidden className="text-muted" />
           <input
             type="search"

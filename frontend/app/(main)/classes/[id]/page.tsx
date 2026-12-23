@@ -9,6 +9,7 @@ import { DeadlinesTab } from '@/components/classes/DeadlinesTab';
 import { GroupsTab } from '@/components/classes/GroupsTab';
 import { AnnouncementsTab } from '@/components/classes/AnnouncementsTab';
 import { MembersTab } from '@/components/classes/MembersTab';
+import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { useConversations, useMe } from '@/lib/chat';
@@ -80,7 +81,6 @@ function SectionView() {
       closeRef.current?.close();
       await load();
     } catch (e) {
-      closeRef.current?.close();
       setActionError(errorMessage(e, 'Không thực hiện được thao tác.'));
     } finally {
       setBusy(false);
@@ -128,25 +128,23 @@ function SectionView() {
           sang chỉ đọc.
         </p>
       )}
-      {actionError && <ErrorNote>{actionError}</ErrorNote>}
+      {/* Lỗi lúc kết thúc môn hiện trong hộp xác nhận. */}
+      {actionError && section?.status === 'CLOSING' && <ErrorNote>{actionError}</ErrorNote>}
       {isLecturer && section?.status === 'ACTIVE' && (
-        <button
-          type="button"
-          onClick={() => closeRef.current?.showModal()}
-          className="min-h-11 rounded-lg border border-brand bg-surface px-4 font-bold text-brand"
+        <Button
+          onClick={() => {
+            setActionError(null);
+            closeRef.current?.showModal();
+          }}
+          variant="outline"
         >
           Kết thúc môn
-        </button>
+        </Button>
       )}
       {isLecturer && section?.status === 'CLOSING' && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void act('reopen')}
-          className="min-h-11 rounded-lg bg-accent px-4 font-bold text-on-accent disabled:opacity-60"
-        >
+        <Button busy={busy} onClick={() => void act('reopen')}>
           Mở lại
-        </button>
+        </Button>
       )}
 
       <div
@@ -214,30 +212,21 @@ function SectionView() {
         onCancel={(e) => {
           if (busy) e.preventDefault();
         }}
-        className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-black/50 lg:m-auto lg:max-w-md lg:rounded-2xl"
+        className="modal"
       >
-        <div className="flex flex-col gap-3 p-4">
+        <div className="flex flex-col gap-3">
           <p className="text-lg font-bold text-brand">Kết thúc môn?</p>
           <p>
             Cả lớp sẽ nhận thông báo. Trong {CLOSING_DAYS} ngày tới lớp vẫn nhắn tin được và bạn có thể mở lại. Sau{' '}
             {CLOSING_DAYS} ngày, lớp chuyển sang lưu trữ: chỉ đọc và không mở lại được.
           </p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void act('close')}
-            className="min-h-11 rounded-lg bg-accent px-3 font-semibold text-on-accent disabled:opacity-60"
-          >
+          {actionError && <ErrorNote>{actionError}</ErrorNote>}
+          <Button busy={busy} onClick={() => void act('close')}>
             Kết thúc môn
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => closeRef.current?.close()}
-            className="min-h-11 rounded-lg border border-brand px-3 font-semibold text-brand disabled:opacity-60"
-          >
+          </Button>
+          <Button variant="outline" disabled={busy} onClick={() => closeRef.current?.close()}>
             Hủy
-          </button>
+          </Button>
         </div>
       </dialog>
     </section>

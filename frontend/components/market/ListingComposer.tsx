@@ -11,6 +11,7 @@ import {
 } from '@utt/shared';
 import { ImagePlus, X } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { useModalDialog } from '@/lib/dialog';
@@ -47,7 +48,7 @@ export function ListingComposer({
   const [courseId, setCourseId] = useState('');
   const [photos, setPhotos] = useState<AttachmentDto[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<false | 'upload' | 'send'>(false);
 
   const ref = useModalDialog(open, () => {
     setError(null);
@@ -67,7 +68,7 @@ export function ListingComposer({
       setError(`Mỗi tin tối đa ${LISTING_PHOTOS_MAX} ảnh.`);
       return;
     }
-    setBusy(true);
+    setBusy('upload');
     setError(null);
     try {
       const uploaded: AttachmentDto[] = [];
@@ -91,7 +92,7 @@ export function ListingComposer({
       setError('Chưa hiểu giá bạn nhập. Ví dụ: 50000, 50.000 hoặc 50k.');
       return;
     }
-    setBusy(true);
+    setBusy('send');
     setError(null);
     try {
       const l = listing
@@ -134,9 +135,9 @@ export function ListingComposer({
       onCancel={(e) => {
         if (busy) e.preventDefault();
       }}
-      className="m-0 w-full max-w-none overflow-y-auto bg-raised p-0 text-ink backdrop:bg-surface/70 max-lg:h-dvh max-lg:max-h-none lg:m-auto lg:max-h-[90dvh] lg:max-w-[500px] lg:rounded-lg lg:shadow-float"
+      className="modal modal-full"
     >
-      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 p-4">
+      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <p className="text-xl font-bold text-ink">{listing ? 'Sửa tin bán' : 'Đăng tin bán'}</p>
           <button
@@ -258,23 +259,23 @@ export function ListingComposer({
           {listing ? (
             <span />
           ) : (
-            <button
-              type="button"
+            <Button
+              variant="outline"
               onClick={() => fileRef.current?.click()}
-              disabled={busy || photos.length >= LISTING_PHOTOS_MAX}
-              className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 disabled:opacity-50"
+              disabled={!!busy || photos.length >= LISTING_PHOTOS_MAX}
             >
               <ImagePlus size={20} aria-hidden className="text-brand" />
               Thêm ảnh ({photos.length}/{LISTING_PHOTOS_MAX})
-            </button>
+            </Button>
           )}
-          <button
+          <Button
             type="submit"
-            disabled={busy || !title.trim() || !price.trim()}
-            className="min-h-11 rounded-lg bg-accent px-6 font-bold text-on-accent disabled:opacity-50"
+            busy={busy === 'send'}
+            busyLabel={listing ? 'Đang lưu…' : 'Đang đăng…'}
+            disabled={!!busy || !title.trim() || !price.trim()}
           >
             {listing ? 'Lưu' : 'Đăng tin'}
-          </button>
+          </Button>
         </div>
       </form>
     </dialog>

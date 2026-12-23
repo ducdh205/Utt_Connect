@@ -2,6 +2,7 @@
 
 import { BarChart3, Plus } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
+import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 
@@ -49,12 +50,8 @@ export function PollDialog({ conversationId, disabled }: { conversationId: strin
       >
         <BarChart3 size={22} aria-hidden />
       </button>
-      <dialog
-        ref={ref}
-        aria-label="Tạo bình chọn"
-        className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-black/50 lg:m-auto lg:max-w-md lg:rounded-2xl"
-      >
-        <form onSubmit={submit} className="flex flex-col gap-3 p-4">
+      <dialog ref={ref} aria-label="Tạo bình chọn" className="modal">
+        <form onSubmit={submit} className="flex flex-col gap-3">
           <p className="text-lg font-bold text-brand">Tạo bình chọn</p>
           <label className="flex flex-col gap-1">
             <span>Câu hỏi</span>
@@ -87,21 +84,12 @@ export function PollDialog({ conversationId, disabled }: { conversationId: strin
             </button>
           )}
           {error && <ErrorNote>{error}</ErrorNote>}
-          <button
-            type="submit"
-            disabled={!ready}
-            className="min-h-11 rounded-lg bg-accent px-3 font-bold text-on-accent disabled:opacity-50"
-          >
+          <Button type="submit" busy={busy} busyLabel="Đang đăng…" disabled={!ready}>
             Đăng bình chọn
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => ref.current?.close()}
-            className="min-h-11 rounded-lg border border-brand px-3 font-semibold text-brand disabled:opacity-60"
-          >
+          </Button>
+          <Button variant="outline" disabled={busy} onClick={() => ref.current?.close()}>
             Hủy
-          </button>
+          </Button>
         </form>
       </dialog>
     </>

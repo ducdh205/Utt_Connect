@@ -14,7 +14,7 @@ export function SearchBox() {
         e.preventDefault();
         router.push(`/search${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`);
       }}
-      className="flex h-10 w-full max-w-60 min-w-0 items-center gap-2 rounded-full bg-on-bar/15 px-3"
+      className="flex h-10 w-full max-w-60 min-w-0 items-center gap-2 rounded-full bg-on-bar/15 px-3 focus-within:ring-2 focus-within:ring-info"
     >
       <Search size={18} aria-hidden className="shrink-0" />
       <input

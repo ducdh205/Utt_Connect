@@ -2,10 +2,15 @@
 
 import { type ReportTargetType } from '@utt/shared';
 import { Ban, Flag, MoreHorizontal, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { apiFetch, errorMessage } from '@/lib/api';
+import { useDismiss } from '@/lib/dismiss';
 import { ReportDialog } from './ReportDialog';
 import { ConfirmRemoveDialog } from './ConfirmRemoveDialog';
+
+/** Chừa chỗ cho thanh dưới của điện thoại. */
+const BOTTOM_NAV = 80;
+const item = 'flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-ink hover:bg-hover';
 
 interface SafetyMenuProps {
   targetType: ReportTargetType;
@@ -40,22 +45,26 @@ export function SafetyMenu({
   const [reporting, setReporting] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [up, setUp] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLUListElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: Event) => {
-      if (e.target instanceof Node && root.current?.contains(e.target)) return;
-      setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('pointerdown', close);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('pointerdown', close);
-      document.removeEventListener('keydown', esc);
-    };
+  useDismiss(open, root, button, () => setOpen(false));
+
+  // Nút nằm sát đáy (sau thanh dưới của điện thoại) thì mở ngược lên.
+  useLayoutEffect(() => {
+    const m = menu.current;
+    // offsetHeight không bị hiệu ứng scale lúc mở làm sai.
+    setUp(!!m && m.getBoundingClientRect().top + m.offsetHeight > window.innerHeight - BOTTOM_NAV);
   }, [open]);
+
+  /** Trả tiêu điểm về nút trước khi mở hộp thoại, để lúc hộp đóng thì tiêu điểm quay lại đúng đây. */
+  function pick(action: () => void) {
+    button.current?.focus();
+    setOpen(false);
+    action();
+  }
 
   useEffect(() => {
     if (!notice) return;
@@ -64,7 +73,6 @@ export function SafetyMenu({
   }, [notice]);
 
   async function doBlock() {
-    setOpen(false);
     if (!block || !window.confirm(`Chặn ${block.name}? Hai bên sẽ không nhắn riêng hay xem hồ sơ của nhau.`)) return;
     try {
       await apiFetch('/blocks', { method: 'POST', body: JSON.stringify({ userId: block.userId }) });
@@ -78,6 +86,7 @@ export function SafetyMenu({
   return (
     <div ref={root} className={`relative ${className}`}>
       <button
+        ref={button}
         type="button"
         aria-label={`Tùy chọn cho ${noun}`}
         aria-haspopup="menu"
@@ -89,19 +98,17 @@ export function SafetyMenu({
       </button>
       {open && (
         <ul
+          ref={menu}
           role="menu"
-          className="absolute top-full right-0 z-30 w-56 rounded-lg bg-raised p-1 shadow-float"
+          className={`menu-pop absolute right-0 z-30 w-56 rounded-2xl bg-raised p-1 shadow-float ${up ? 'bottom-full origin-bottom-right' : 'top-full origin-top-right'}`}
         >
           {actions.map((a) => (
             <li role="none" key={a.label}>
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => {
-                  setOpen(false);
-                  a.onSelect();
-                }}
-                className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-ink hover:bg-hover"
+                onClick={() => pick(a.onSelect)}
+                className={item}
               >
                 {a.icon} {a.label}
               </button>
@@ -112,11 +119,8 @@ export function SafetyMenu({
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => {
-                  setOpen(false);
-                  setReporting(true);
-                }}
-                className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-ink hover:bg-hover"
+                onClick={() => pick(() => setReporting(true))}
+                className={item}
               >
                 <Flag size={18} aria-hidden /> Báo cáo
               </button>
@@ -127,11 +131,8 @@ export function SafetyMenu({
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => {
-                  setOpen(false);
-                  setRemoving(true);
-                }}
-                className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-ink hover:bg-hover"
+                onClick={() => pick(() => setRemoving(true))}
+                className={item}
               >
                 <Trash2 size={18} aria-hidden /> Xóa
               </button>
@@ -142,8 +143,8 @@ export function SafetyMenu({
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => void doBlock()}
-                className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-ink hover:bg-hover"
+                onClick={() => pick(() => void doBlock())}
+                className={item}
               >
                 <Ban size={18} aria-hidden /> Chặn {block.name}
               </button>

@@ -2,6 +2,7 @@
 
 import type { Page } from '@utt/shared';
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 
@@ -56,12 +57,7 @@ export function SellDialog({
   }
 
   return (
-    <dialog
-      ref={ref}
-      aria-label="Đánh dấu đã bán"
-      onClose={onClose}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface p-4 text-ink backdrop:bg-black/50"
-    >
+    <dialog ref={ref} aria-label="Đánh dấu đã bán" onClose={onClose} className="modal">
       <div className="flex flex-col gap-3">
         <p className="text-lg font-bold text-brand">Đánh dấu đã bán</p>
         <label className="flex flex-col gap-1">
@@ -87,21 +83,12 @@ export function SellDialog({
         )}
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => ref.current?.close()}
-            className="min-h-11 rounded-lg border border-line px-4"
-          >
+          <Button variant="outline" onClick={() => ref.current?.close()}>
             Hủy
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void confirm()}
-            className="min-h-11 rounded-lg bg-accent px-6 font-bold text-on-accent disabled:opacity-50"
-          >
+          </Button>
+          <Button busy={busy} onClick={() => void confirm()}>
             Xác nhận
-          </button>
+          </Button>
         </div>
       </div>
     </dialog>

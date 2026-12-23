@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { PostSkeleton } from '@/components/ui/Skeleton';
+import { SlideIn } from '@/components/ui/SlideIn';
 import { Tabs } from '@/components/ui/Tabs';
 import { ApiError, errorMessage, onAccessDenied } from '@/lib/api';
 import { forgetGroup, groupKey, isManager, refreshGroup, refreshGroupInfo, useGroup } from '@/lib/groups';
@@ -77,16 +78,20 @@ export function GroupView({ id }: { id: string }) {
           {group.myStatus !== 'BANNED' && <p className="text-muted">Vào nhóm để xem bài viết, ảnh và thành viên.</p>}
           <GroupAbout group={group} />
         </>
-      ) : tab === 'about' ? (
-        <GroupAbout group={group} />
-      ) : tab === 'members' ? (
-        <GroupMembers group={group} />
-      ) : tab === 'images' ? (
-        <GroupImages groupId={id} />
-      ) : tab === 'manage' ? (
-        <GroupManage group={group} onEdit={() => setDialog('edit')} onDisband={() => setDialog('disband')} />
       ) : (
-        <GroupPosts group={group} />
+        <SlideIn id={tab} index={items.findIndex((t) => t.value === tab)}>
+          {tab === 'about' ? (
+            <GroupAbout group={group} />
+          ) : tab === 'members' ? (
+            <GroupMembers group={group} />
+          ) : tab === 'images' ? (
+            <GroupImages groupId={id} />
+          ) : tab === 'manage' ? (
+            <GroupManage group={group} onEdit={() => setDialog('edit')} onDisband={() => setDialog('disband')} />
+          ) : (
+            <GroupPosts group={group} />
+          )}
+        </SlideIn>
       )}
       {dialog === 'edit' && (
         <GroupFormDialog group={group} onClose={() => setDialog(null)} onSaved={() => void refreshGroup(qc, id)} />

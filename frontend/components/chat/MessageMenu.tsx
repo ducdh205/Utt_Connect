@@ -8,9 +8,12 @@ import { useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { removeFromThread } from '@/lib/chat';
+import { useDismiss } from '@/lib/dismiss';
 
 /** Thu hồi được trong 24 giờ sau khi gửi (khớp với máy chủ). */
 const RECALL_WINDOW_MS = 24 * 3_600_000;
+
+const item = 'flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-ink hover:bg-hover';
 
 type Notice = { text: string; href?: string; linkLabel?: string };
 
@@ -31,21 +34,16 @@ export function MessageMenu({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: Event) => {
-      if (e.target instanceof Node && root.current?.contains(e.target)) return;
-      setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('pointerdown', close);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('pointerdown', close);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [open]);
+  useDismiss(open, root, button, () => setOpen(false));
+
+  /** Trả tiêu điểm về nút trước, để hộp thoại mở từ đây đóng lại thì tiêu điểm quay về đúng chỗ. */
+  function pick(action: () => void) {
+    button.current?.focus();
+    setOpen(false);
+    action();
+  }
 
   useEffect(() => {
     if (!notice) return;
@@ -54,7 +52,6 @@ export function MessageMenu({
   }, [notice]);
 
   async function saveQuestion() {
-    setOpen(false);
     if (busy) return;
     setBusy(true);
     try {
@@ -74,7 +71,6 @@ export function MessageMenu({
   }
 
   async function saveFiles() {
-    setOpen(false);
     if (busy) return;
     setBusy(true);
     try {
@@ -109,6 +105,7 @@ export function MessageMenu({
   return (
     <div ref={root} className="relative">
       <button
+        ref={button}
         type="button"
         aria-label="Tùy chọn cho tin nhắn của bạn"
         aria-haspopup="menu"
@@ -121,18 +118,15 @@ export function MessageMenu({
       {open && (
         <ul
           role="menu"
-          className="absolute right-0 bottom-full z-30 w-56 rounded-lg bg-raised py-1 shadow-float"
+          className="menu-pop absolute right-0 bottom-full z-30 w-56 origin-bottom-right rounded-2xl bg-raised p-1 shadow-float"
         >
           {canEdit && (
             <li role="none">
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => {
-                  setOpen(false);
-                  onEdit?.();
-                }}
-                className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-ink"
+                onClick={() => pick(() => onEdit?.())}
+                className={item}
               >
                 <Pencil size={18} aria-hidden /> Sửa
               </button>
@@ -143,11 +137,8 @@ export function MessageMenu({
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => {
-                  setOpen(false);
-                  setRecalling(true);
-                }}
-                className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-ink"
+                onClick={() => pick(() => setRecalling(true))}
+                className={item}
               >
                 <Undo2 size={18} aria-hidden /> Thu hồi
               </button>
@@ -158,8 +149,8 @@ export function MessageMenu({
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => void saveQuestion()}
-                className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-ink"
+                onClick={() => pick(() => void saveQuestion())}
+                className={item}
               >
                 <HelpCircle size={18} aria-hidden /> Lưu thành câu hỏi
               </button>
@@ -170,8 +161,8 @@ export function MessageMenu({
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => void saveFiles()}
-                className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-ink"
+                onClick={() => pick(() => void saveFiles())}
+                className={item}
               >
                 <FileDown size={18} aria-hidden /> Lưu tệp vào tài liệu
               </button>

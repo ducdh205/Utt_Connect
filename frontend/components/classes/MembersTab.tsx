@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { compareVnName, toSearch } from '@utt/shared';
+import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { useModalDialog } from '@/lib/dialog';
@@ -21,6 +22,8 @@ export function MembersTab({ sectionId, canManage }: { sectionId: string; canMan
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Member | null>(null);
+  // Tách riêng với `selected` để nội dung còn nguyên trong lúc hộp trượt xuống.
+  const [open, setOpen] = useState(false);
   const [sheetError, setSheetError] = useState<string | null>(null);
 
   const loadMembers = useCallback(
@@ -43,7 +46,7 @@ export function MembersTab({ sectionId, canManage }: { sectionId: string; canMan
     return sorted.filter((m) => toSearch(m.name).includes(q) || toSearch(m.studentCode ?? '').includes(q));
   }, [sorted, query]);
 
-  const dialogRef = useModalDialog(!!selected);
+  const dialogRef = useModalDialog(open);
 
   const closeSheet = () => {
     if (!busy) dialogRef.current?.close();
@@ -101,7 +104,14 @@ export function MembersTab({ sectionId, canManage }: { sectionId: string; canMan
             {visible.map((m) => (
               <li key={m.id} data-testid="member-row" className="border-b border-line last:border-b-0">
                 {canManage ? (
-                  <button type="button" onClick={() => setSelected(m)} className={rowClass}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelected(m);
+                      setOpen(true);
+                    }}
+                    className={rowClass}
+                  >
                     {rowContent(m)}
                   </button>
                 ) : (
@@ -117,7 +127,7 @@ export function MembersTab({ sectionId, canManage }: { sectionId: string; canMan
         ref={dialogRef}
         aria-label={selected?.name}
         onClose={() => {
-          setSelected(null);
+          setOpen(false);
           setSheetError(null);
         }}
         onCancel={(e) => {
@@ -126,31 +136,21 @@ export function MembersTab({ sectionId, canManage }: { sectionId: string; canMan
         onClick={(e) => {
           if (e.target === dialogRef.current) closeSheet();
         }}
-        className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-black/50 lg:m-auto lg:max-w-md lg:rounded-2xl"
+        className="modal"
       >
         {selected && (
-          <div className="flex flex-col gap-3 p-4">
+          <div className="flex flex-col gap-3">
             <div>
               <p className="text-lg font-bold text-ink">{selected.name}</p>
               {selected.studentCode && <p className="text-sm text-muted">{selected.studentCode}</p>}
             </div>
             {sheetError && <ErrorNote>{sheetError}</ErrorNote>}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void toggle(selected)}
-              className="min-h-11 rounded-lg bg-accent px-3 font-semibold text-on-accent disabled:opacity-60"
-            >
+            <Button busy={busy} onClick={() => void toggle(selected)}>
               {selected.isLeader ? 'Bỏ lớp trưởng' : 'Gán lớp trưởng'}
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={closeSheet}
-              className="min-h-11 rounded-lg border border-brand px-3 font-semibold text-brand disabled:opacity-60"
-            >
+            </Button>
+            <Button variant="outline" disabled={busy} onClick={closeSheet}>
               Đóng
-            </button>
+            </Button>
           </div>
         )}
       </dialog>

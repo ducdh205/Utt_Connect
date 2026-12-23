@@ -61,7 +61,7 @@ function Discover() {
   const items = groups.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <>
-      <label className="flex min-h-11 items-center gap-2 rounded-full bg-surface px-4">
+      <label className="flex min-h-11 items-center gap-2 rounded-full bg-surface px-4 focus-within:ring-2 focus-within:ring-info">
         <Search size={18} aria-hidden className="text-muted" />
         <input
           type="search"

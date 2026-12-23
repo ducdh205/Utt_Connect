@@ -10,6 +10,7 @@ import {
 } from '@utt/shared';
 import { X } from 'lucide-react';
 import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { useModalDialog } from '@/lib/dialog';
@@ -83,9 +84,9 @@ export function PostComposer({
       onCancel={(e) => {
         if (busy) e.preventDefault();
       }}
-      className="m-0 w-full max-w-none overflow-y-auto bg-raised p-0 text-ink backdrop:bg-surface/70 max-lg:h-dvh max-lg:max-h-none lg:m-auto lg:max-h-[90dvh] lg:max-w-[500px] lg:rounded-lg lg:shadow-float"
+      className="modal modal-full"
     >
-      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 p-4">
+      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <p className="text-xl font-bold text-ink">{heading}</p>
           <button
@@ -138,13 +139,15 @@ export function PostComposer({
           </label>
         )}
         {error && <ErrorNote>{error}</ErrorNote>}
-        <button
+        <Button
           type="submit"
-          disabled={busy || !body.trim() || (target.type === 'classified' && !title.trim())}
-          className="min-h-11 self-end rounded-lg bg-accent px-6 font-bold text-on-accent disabled:opacity-50"
+          busy={busy}
+          busyLabel="Đang đăng…"
+          disabled={!body.trim() || (target.type === 'classified' && !title.trim())}
+          className="self-end"
         >
           Đăng bài
-        </button>
+        </Button>
       </form>
     </dialog>
   );

@@ -109,7 +109,7 @@ export function MessageBubble({
         <div
           title={formatTime(message.createdAt)}
           tabIndex={0}
-          className={`${radius(mine, group)} min-w-0 max-w-[75%] px-3 py-2 focus:outline-none focus-visible:outline-2 focus-visible:outline-info lg:max-w-[65%] break-words whitespace-pre-wrap ${mine ? 'bg-brand text-on-brand' : 'bg-hover text-ink'}`}
+          className={`${radius(mine, group)} min-w-0 max-w-[75%] px-3 py-2 lg:max-w-[65%] break-words whitespace-pre-wrap ${mine ? 'bg-brand text-on-brand' : 'bg-hover text-ink'}`}
         >
           {message.forwarded && (
             <span

@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { ChatDockProvider } from '@/components/chat/ChatDock';
+import { useLockClosingDialogs } from '@/lib/dialog';
 import { BottomNav } from './BottomNav';
 import { LeftRail } from './LeftRail';
 import { RightRail } from './RightRail';
@@ -20,6 +21,7 @@ const MAIN_PAD = 'px-4 pt-4 pb-24 lg:pb-8';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const layout = layoutOf(usePathname());
+  useLockClosingDialogs();
   return (
     <ChatDockProvider>
       <div className="min-h-dvh bg-canvas">

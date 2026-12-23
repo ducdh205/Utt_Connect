@@ -154,7 +154,7 @@ export function PostCard({
   const pinAction = post.pinnedAt
     ? { label: 'Bỏ ghim', icon: <PinOff size={18} aria-hidden />, onSelect: () => void moderate('pin', 'DELETE') }
     : { label: 'Ghim bài', icon: <Pin size={18} aria-hidden />, onSelect: () => void moderate('pin') };
-  const action = 'flex min-h-10 flex-1 items-center justify-center gap-2 rounded-md font-semibold hover:bg-hover';
+  const action = 'flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg font-semibold hover:bg-hover';
   const banned = !!post.group && qc.getQueryData<SocialGroupDto>(groupKey(post.group.id))?.myStatus === 'BANNED';
 
   if (replacedBy)
@@ -275,7 +275,7 @@ export function PostCard({
               type="button"
               disabled={busy}
               onClick={() => void moderate('approve')}
-              className="flex min-h-11 flex-auto items-center justify-center gap-2 rounded-md bg-accent font-bold text-on-accent disabled:opacity-50"
+              className="flex min-h-11 flex-auto items-center justify-center gap-2 rounded-lg bg-accent font-bold text-on-accent disabled:opacity-50"
             >
               <Check size={20} aria-hidden />
               {edit ? 'Duyệt bản sửa' : 'Duyệt bài'}
@@ -284,7 +284,7 @@ export function PostCard({
               type="button"
               disabled={busy}
               onClick={() => setRejecting(true)}
-              className="flex min-h-11 flex-auto items-center justify-center gap-2 rounded-md bg-hover font-semibold text-ink disabled:opacity-50"
+              className="flex min-h-11 flex-auto items-center justify-center gap-2 rounded-lg bg-hover font-semibold text-ink disabled:opacity-50"
             >
               <X size={20} aria-hidden />
               Từ chối

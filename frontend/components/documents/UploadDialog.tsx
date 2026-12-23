@@ -1,6 +1,7 @@
 'use client';
 
 import { type RefObject, useRef, useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 
@@ -58,9 +59,9 @@ export function UploadDialog({
       onCancel={(e) => {
         if (uploading) e.preventDefault();
       }}
-      className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-black/50 lg:m-auto lg:max-w-md lg:rounded-2xl"
+      className="modal"
     >
-      <form ref={formRef} onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 p-4">
+      <form ref={formRef} onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
         <p className="text-lg font-bold text-brand">Tải tài liệu lên</p>
         <label className="flex flex-col gap-1">
           <span className="font-semibold">Tệp (PDF, DOCX, PPTX, XLSX, PNG, JPG, tối đa 50 MB)</span>
@@ -94,21 +95,12 @@ export function UploadDialog({
           </label>
         </fieldset>
         {error && <ErrorNote>{error}</ErrorNote>}
-        <button
-          type="submit"
-          disabled={uploading}
-          className="min-h-11 rounded-lg bg-accent px-3 font-semibold text-on-accent disabled:opacity-60"
-        >
-          {uploading ? 'Đang tải lên...' : 'Tải lên'}
-        </button>
-        <button
-          type="button"
-          disabled={uploading}
-          onClick={() => dialogRef.current?.close()}
-          className="min-h-11 rounded-lg border border-brand px-3 font-semibold text-brand disabled:opacity-60"
-        >
+        <Button type="submit" busy={uploading} busyLabel="Đang tải lên…">
+          Tải lên
+        </Button>
+        <Button variant="outline" disabled={uploading} onClick={() => dialogRef.current?.close()}>
           Hủy
-        </button>
+        </Button>
       </form>
     </dialog>
   );

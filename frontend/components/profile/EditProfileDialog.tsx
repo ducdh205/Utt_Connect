@@ -2,6 +2,7 @@
 
 import { BIO_MAX, type ProfileDto } from '@utt/shared';
 import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { ComposerDialog } from '@/components/ui/ComposerDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
@@ -60,13 +61,9 @@ export function EditProfileDialog({
         </span>
       </label>
       {error && <ErrorNote>{error}</ErrorNote>}
-      <button
-        type="submit"
-        disabled={busy}
-        className="min-h-10 w-full rounded-lg bg-accent font-bold text-on-accent disabled:opacity-50"
-      >
+      <Button type="submit" busy={busy} busyLabel="Đang lưu…" className="w-full">
         Lưu
-      </button>
+      </Button>
     </ComposerDialog>
   );
 }

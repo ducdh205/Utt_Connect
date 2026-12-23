@@ -47,7 +47,7 @@ export function MessageEditBox({ message, onDone }: { message: MessageDto; onDon
             void save();
           }
         }}
-        className="w-full resize-none rounded-lg bg-surface px-2 py-1 text-base text-ink focus:outline-none"
+        className="w-full resize-none rounded-lg bg-surface px-2 py-1 text-base text-ink focus-visible:outline-accent"
       />
       {error && (
         <span role="alert" className="text-sm text-on-brand">

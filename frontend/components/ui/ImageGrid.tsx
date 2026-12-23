@@ -64,7 +64,7 @@ function ImageViewer({
         if (e.key === 'ArrowLeft') go(-1);
         if (e.key === 'ArrowRight') go(1);
       }}
-      className="m-0 h-dvh max-h-none w-screen max-w-none bg-black/95 p-0 backdrop:bg-black/90"
+      className="fade-in m-0 h-dvh max-h-none w-screen max-w-none bg-black/95 p-0 backdrop:bg-transparent"
     >
       <div className="relative flex h-full w-full items-center justify-center">
         <img src={images[i].url} alt={alt} className="max-h-full max-w-full object-contain" />

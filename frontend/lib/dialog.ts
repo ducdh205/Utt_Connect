@@ -24,3 +24,21 @@ export function useModalDialog(open: boolean, onOpen?: () => void) {
   }, [open]);
   return ref;
 }
+
+/**
+ * Hộp thoại đang chạy hiệu ứng đóng vẫn còn trên màn hình: khóa lại ngay để không bấm, không Tab vào và trình đọc
+ * không đọc nữa. Gọi một lần ở khung trang, dùng cho mọi <dialog>.
+ */
+export function useLockClosingDialogs() {
+  useEffect(() => {
+    const onToggle = (e: Event) => {
+      if (!(e.target instanceof HTMLDialogElement)) return;
+      const closing = (e as ToggleEvent).newState === 'closed';
+      e.target.inert = closing;
+      e.target.ariaHidden = closing ? 'true' : null;
+    };
+    // Sự kiện này không nổi bọt nên phải bắt ở pha capture.
+    document.addEventListener('beforetoggle', onToggle, { capture: true });
+    return () => document.removeEventListener('beforetoggle', onToggle, { capture: true });
+  }, []);
+}

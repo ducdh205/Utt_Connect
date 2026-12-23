@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { Page, PersonDto, SocialGroupDto } from '@utt/shared';
 import { Search } from 'lucide-react';
 import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { useDebounced } from '@/lib/debounce';
@@ -34,15 +35,10 @@ export function InviteDialog({ group, onClose }: { group: SocialGroupDto; onClos
   }
 
   return (
-    <dialog
-      ref={ref}
-      aria-label="Mời vào nhóm"
-      onClose={onClose}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface p-4 text-ink backdrop:bg-black/50"
-    >
+    <dialog ref={ref} aria-label="Mời vào nhóm" onClose={onClose} className="modal">
       <div className="flex flex-col gap-3">
         <h2 className="text-lg font-bold text-brand">Mời vào nhóm</h2>
-        <label className="flex items-center gap-2 rounded-full bg-hover px-3">
+        <label className="flex items-center gap-2 rounded-full bg-hover px-3 focus-within:ring-2 focus-within:ring-info">
           <Search size={18} aria-hidden className="text-muted" />
           <input
             type="search"
@@ -62,25 +58,16 @@ export function InviteDialog({ group, onClose }: { group: SocialGroupDto; onClos
               {invited.has(p.id) ? (
                 <span className="px-2 font-semibold text-muted">Đã mời</span>
               ) : (
-                <button
-                  type="button"
-                  aria-label={`Mời ${p.name}`}
-                  onClick={() => void invite(p)}
-                  className="min-h-11 rounded-lg bg-accent px-4 font-bold text-on-accent"
-                >
+                <Button aria-label={`Mời ${p.name}`} onClick={() => void invite(p)}>
                   Mời
-                </button>
+                </Button>
               )}
             </PersonRow>
           ))}
         </ul>
-        <button
-          type="button"
-          onClick={() => ref.current?.close()}
-          className="min-h-11 rounded-lg border border-brand bg-surface px-4 font-bold text-brand"
-        >
+        <Button variant="outline" onClick={() => ref.current?.close()}>
           Xong
-        </button>
+        </Button>
       </div>
     </dialog>
   );

@@ -15,6 +15,7 @@ import {
 import { ChevronDown, ImagePlus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '@/components/ui/Avatar';
+import { Button } from '@/components/ui/Button';
 import { ComposerDialog } from '@/components/ui/ComposerDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
@@ -44,7 +45,7 @@ export function PostComposer({
   const [body, setBody] = useState('');
   const [images, setImages] = useState<AttachmentDto[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<false | 'upload' | 'send'>(false);
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
@@ -61,7 +62,7 @@ export function PostComposer({
       setError(`Mỗi bài tối đa ${POST_IMAGES_MAX} ảnh.`);
       return;
     }
-    setBusy(true);
+    setBusy('upload');
     setError(null);
     try {
       const uploaded: AttachmentDto[] = [];
@@ -81,7 +82,7 @@ export function PostComposer({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy || !body.trim()) return;
-    setBusy(true);
+    setBusy('send');
     setError(null);
     try {
       const post = await apiFetch<PostDto>(group ? `/groups/${group.id}/posts` : '/posts', {
@@ -107,14 +108,14 @@ export function PostComposer({
       title="Tạo bài viết"
       onClose={onClose}
       dirty={!!body.trim() || images.length > 0}
-      busy={busy}
+      busy={!!busy}
       onSubmit={(e) => void submit(e)}
     >
       <div className="flex items-center gap-2">
         {me && <Avatar name={me.name} id={me.id} src={me.avatarUrl} size="md" />}
         <div className="flex flex-col">
           <span className="font-semibold text-ink">{me?.name}</span>
-          <label className="relative inline-flex w-fit items-center rounded-lg bg-hover pr-6 text-sm font-semibold text-ink">
+          <label className="relative inline-flex w-fit items-center rounded-lg bg-hover pr-6 text-sm font-semibold text-ink focus-within:ring-2 focus-within:ring-info">
             <span className="sr-only">Chủ đề</span>
             <select
               aria-label="Chủ đề"
@@ -165,7 +166,7 @@ export function PostComposer({
           maxLength={POST_BODY_MAX}
           rows={images.length ? 3 : 6}
           placeholder={`${firstName} ơi, bạn đang nghĩ gì thế?`}
-          className={`w-full resize-none bg-transparent text-ink placeholder:text-muted focus:outline-none ${body.length < 85 && images.length === 0 ? 'text-2xl' : 'text-base'}`}
+          className={`w-full resize-none border-b-2 border-line bg-transparent text-ink placeholder:text-muted focus:border-info focus:outline-none ${body.length < 85 && images.length === 0 ? 'text-2xl' : 'text-base'}`}
         />
         {images.length > 0 && (
           <ul
@@ -212,19 +213,21 @@ export function PostComposer({
           aria-label={`Thêm ảnh (${images.length}/${POST_IMAGES_MAX})`}
           title="Ảnh"
           onClick={() => fileRef.current?.click()}
-          disabled={busy || images.length >= POST_IMAGES_MAX}
+          disabled={!!busy || images.length >= POST_IMAGES_MAX}
           className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-hover disabled:opacity-50"
         >
           <ImagePlus size={24} aria-hidden className="text-av4" />
         </button>
       </div>
-      <button
+      <Button
         type="submit"
-        disabled={busy || !body.trim()}
-        className="min-h-10 w-full rounded-lg bg-accent font-bold text-on-accent disabled:bg-hover disabled:text-muted"
+        busy={busy === 'send'}
+        busyLabel="Đang đăng…"
+        disabled={!!busy || !body.trim()}
+        className="w-full"
       >
         Đăng
-      </button>
+      </Button>
     </ComposerDialog>
   );
 }
