@@ -15,6 +15,9 @@ interface Load {
 /** Chưa có gì để xem và lần tải gần nhất đã hỏng. Bấm thử lại thì `error` bị xóa ngay nên phải đếm số lần hỏng. */
 export const loadFailed = (q: Load) => q.data === undefined && q.errorUpdateCount > 0;
 
+/** Không còn hoặc không được xem: thử lại cũng vô ích. */
+export const isDenied = (e: unknown) => e instanceof ApiError && (e.status === 403 || e.status === 404);
+
 /**
  * Trạng thái của một lần tải, đặt ngay trên nội dung: chưa có dữ liệu thì khung chờ (`children`) hoặc lỗi kèm "Thử lại";
  * đã có dữ liệu mà làm mới hỏng thì chỉ báo nhỏ, nội dung cũ giữ nguyên. Không còn hoặc không được xem (403, 404) thì
@@ -35,7 +38,7 @@ export function LoadState({
 }) {
   if (q.data !== undefined)
     return q.error && <ErrorNote>Không cập nhật được. Bạn đang xem nội dung đã tải trước đó.</ErrorNote>;
-  if (q.error instanceof ApiError && (q.error.status === 403 || q.error.status === 404))
+  if (q.error && isDenied(q.error))
     return (
       <Card className="flex flex-col items-start gap-2 p-4">
         <ErrorNote>{q.error.message}</ErrorNote>

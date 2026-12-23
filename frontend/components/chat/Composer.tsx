@@ -47,7 +47,7 @@ export function Composer({
     el.style.height = `${el.scrollHeight}px`;
   }, [text]);
   const [files, setFiles] = useState<AttachmentDto[]>([]);
-  const { percent, upload } = useUpload();
+  const { percent, upload, cancel } = useUpload();
   const busy = percent !== null;
   const [error, setError] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
@@ -77,9 +77,10 @@ export function Composer({
     if (!me) return;
     setError(null);
     try {
-      const [att] = await upload([file]);
-      enqueue({ userId: me.id, conversationId, body: '', replyToId: replyTo?.id ?? null, attachmentIds: [att.id] });
-      onClearReply();
+      await upload([file], (att) => {
+        enqueue({ userId: me.id, conversationId, body: '', replyToId: replyTo?.id ?? null, attachmentIds: [att.id] });
+        onClearReply();
+      });
     } catch (err) {
       setError(errorMessage(err, 'Không gửi được tin nhắn thoại.'));
     }
@@ -91,8 +92,7 @@ export function Composer({
     if (!file) return;
     setError(null);
     try {
-      const uploaded = await upload([file]);
-      setFiles((f) => [...f, ...uploaded]);
+      await upload([file], (att) => setFiles((f) => [...f, att]));
     } catch (err) {
       setError(errorMessage(err, 'Không tải được tệp lên.'));
     }
@@ -132,7 +132,7 @@ export function Composer({
           ))}
         </ul>
       )}
-      <UploadStatus percent={percent} />
+      <UploadStatus percent={percent} onCancel={cancel} />
       {error && <ErrorNote>{error}</ErrorNote>}
       {/* Không bọc bằng <form>: PollDialog có <form> riêng, form lồng form làm lệch hydrate (React #418) và nút
           "Đăng bình chọn" không chạy. Gửi bằng nút Gửi, hoặc Enter ở màn rộng. */}

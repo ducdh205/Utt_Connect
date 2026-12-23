@@ -155,7 +155,7 @@ export function GroupFormDialog({
         busy={busy}
         busyLabel={group ? 'Đang lưu…' : 'Đang tạo…'}
         disabled={!form.name.trim()}
-        className="w-full shrink-0"
+        className="w-full"
       >
         {group ? 'Lưu' : 'Tạo nhóm'}
       </Button>

@@ -37,7 +37,7 @@ export function PostList({
   queryKey: unknown[];
   path: string;
   newCountPath?: string;
-  /** Bỏ trống: danh sách phụ (bài ghim, bài chờ duyệt), không có bài nào thì không hiện gì. */
+  /** Bỏ trống: danh sách phụ (bài ghim, bài của mình chờ duyệt), không có bài hay tải hỏng thì không hiện gì. */
   emptyText?: string;
   emptyHint?: string;
   emptyAction?: React.ReactNode;
@@ -102,7 +102,7 @@ export function PostList({
   return (
     <>
       {newCountPath && <NewPostsPill count={fresh.data?.count ?? 0} onShow={showNew} />}
-      {!isFetchNextPageError && (
+      {(emptyText || review) && !isFetchNextPageError && (
         <LoadState q={q} label={loadingLabel} message="Không tải được bài viết.">
           {emptyText && (
             <>

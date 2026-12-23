@@ -21,9 +21,7 @@ import { ErrorNote } from '@/components/ui/ErrorNote';
 import { UploadStatus } from '@/components/ui/UploadStatus';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/chat';
-import { useUpload } from '@/lib/upload';
-
-const IMAGE_TYPES = ['image/png', 'image/jpeg'];
+import { pickImages, useUpload } from '@/lib/upload';
 
 /** "Tạo bài viết": chủ đề, nội dung, tối đa 4 ảnh PNG/JPEG (chọn, kéo thả hoặc dán). */
 export function PostComposer({
@@ -48,7 +46,7 @@ export function PostComposer({
   const [images, setImages] = useState<AttachmentDto[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const { percent, upload } = useUpload();
+  const { percent, upload, cancel } = useUpload();
   const busy = sending || percent !== null;
   const [dragging, setDragging] = useState(false);
 
@@ -58,25 +56,18 @@ export function PostComposer({
 
   async function addImages(files: File[]) {
     if (busy) return;
-    const ok = files.filter((f) => IMAGE_TYPES.includes(f.type));
-    if (ok.length === 0) {
-      if (files.length) setError('Chỉ nhận ảnh PNG hoặc JPEG.');
-      return;
-    }
-    if (images.length + ok.length > POST_IMAGES_MAX) {
-      setError(`Mỗi bài tối đa ${POST_IMAGES_MAX} ảnh.`);
-      return;
-    }
-    setError(null);
+    const picked = pickImages(files, POST_IMAGES_MAX - images.length, `Mỗi bài tối đa ${POST_IMAGES_MAX} ảnh.`);
+    setError(picked.error);
+    if (picked.images.length === 0) return;
     try {
-      const uploaded = await upload(ok);
-      setImages((l) => [...l, ...uploaded]);
+      await upload(picked.images, (img) => setImages((l) => [...l, img]));
     } catch (err) {
       setError(errorMessage(err, 'Không tải được ảnh lên.'));
     }
   }
 
   function clear() {
+    cancel();
     setBody('');
     setImages([]);
     setError(null);
@@ -108,10 +99,13 @@ export function PostComposer({
     <ComposerDialog
       open={open}
       title="Tạo bài viết"
-      onClose={onClose}
+      onClose={() => {
+        cancel();
+        onClose();
+      }}
       dirty={!!body.trim() || images.length > 0}
       onDiscard={clear}
-      busy={busy}
+      busy={sending}
       onSubmit={(e) => void submit(e)}
     >
       <div className="flex items-center gap-2">
@@ -195,7 +189,7 @@ export function PostComposer({
           </ul>
         )}
       </div>
-      <UploadStatus percent={percent} />
+      <UploadStatus percent={percent} onCancel={cancel} />
       {error && <ErrorNote>{error}</ErrorNote>}
       <input
         ref={fileRef}

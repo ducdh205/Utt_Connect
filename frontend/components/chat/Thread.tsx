@@ -2,8 +2,10 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import type { ConversationDto, MessageDto } from '@utt/shared';
+import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
+import { isDenied, LoadState } from '@/components/ui/LoadState';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { conversationsKey, markReadOnServer, useConversation, useConversations, useMe, usePinned } from '@/lib/chat';
 import { getServerSnapshot, getSnapshot, subscribe } from '@/lib/outbox';
@@ -31,7 +33,8 @@ export function Thread({
   onClose?: () => void;
 }) {
   const qc = useQueryClient();
-  const { data, error, isLoading, loadOlder } = useConversation(id);
+  const { loadOlder, ...q } = useConversation(id);
+  const { data, error, isLoading } = q;
   const { data: conversations } = useConversations();
   const { data: me } = useMe();
   const [info, setInfo] = useState(false);
@@ -134,7 +137,18 @@ export function Thread({
               className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-3"
             >
               {isLoading && <p className="text-muted">Đang tải...</p>}
-              {error && <ErrorNote>{errorMessage(error, 'Không tải được tin nhắn.')}</ErrorNote>}
+              <LoadState
+                q={q}
+                label="Đang tải tin nhắn…"
+                message="Không tải được tin nhắn."
+                back={
+                  !dock && (
+                    <Link href="/chat" className="flex min-h-11 items-center font-semibold text-info hover:underline">
+                      Về danh sách tin nhắn
+                    </Link>
+                  )
+                }
+              />
               {pinError && <ErrorNote>{pinError}</ErrorNote>}
               {data?.olderCursor && <p className="text-center text-sm text-muted">Kéo lên để xem tin cũ hơn</p>}
               {data && messages.length === 0 && pending.length === 0 && conv && (
@@ -174,7 +188,9 @@ export function Thread({
                   : 'Chỉ giảng viên của lớp đăng được ở kênh này.'}
               </p>
             ) : (
-              <Composer conversationId={id} replyTo={replyTo} onClearReply={() => setReplyTo(null)} compact={dock} />
+              (data || !isDenied(error)) && (
+                <Composer conversationId={id} replyTo={replyTo} onClearReply={() => setReplyTo(null)} compact={dock} />
+              )
             )}
           </>
         )}

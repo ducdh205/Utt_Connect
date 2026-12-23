@@ -112,7 +112,7 @@ export function DocumentsPanel({
         ))}
       </ul>
 
-      {canUpload && <UploadDialog dialogRef={dialogRef} courseId={courseId} sectionId={sectionId} onUploaded={load} />}
+      {canUpload && <UploadDialog dialogRef={dialogRef} courseId={courseId} sectionId={sectionId} onSettled={load} />}
       <ConfirmDialog
         open={removing !== null}
         title="Gỡ tài liệu?"

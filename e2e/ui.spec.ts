@@ -461,3 +461,19 @@ test('tab của nhóm và của lớp đổi ngay dù mạng chậm, mũi tên h
   await expect(members).toHaveAttribute('aria-selected', 'true', { timeout: 500 });
   await expect(page).toHaveURL(/\?tab=members$/);
 });
+
+for (const size of ['100%', '200%'])
+  test(`hộp Tạo nhóm phải cuộn, chữ ${size}: nút không đè lên dòng giải thích`, async ({ page }) => {
+    await loginDemo(page);
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto('/groups');
+    await page.addStyleTag({ content: `html { font-size: ${size} }` });
+    await page.getByRole('button', { name: 'Tạo nhóm' }).click();
+    const form = page.getByRole('dialog', { name: 'Tạo nhóm' });
+    // Đo trong cùng một lúc vì hộp còn đang trượt lên.
+    const gap = await form.getByText('chờ trưởng hoặc phó nhóm duyệt').evaluate((hint) => {
+      const button = hint.closest('form')!.querySelector('button[type=submit]')!;
+      return button.getBoundingClientRect().top - hint.getBoundingClientRect().bottom;
+    });
+    expect(gap).toBeGreaterThanOrEqual(0);
+  });

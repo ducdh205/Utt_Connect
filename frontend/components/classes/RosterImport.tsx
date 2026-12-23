@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { UploadStatus } from '@/components/ui/UploadStatus';
-import { apiFetch, apiUpload, errorMessage } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
+import { useUpload } from '@/lib/upload';
 
 interface RosterRow {
   row: number;
@@ -41,20 +42,21 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [tab, setTab] = useState<Tab>('added');
   const [applying, setApplying] = useState(false);
-  const [percent, setPercent] = useState<number | null>(null);
+  const { percent, send, cancel } = useUpload();
   const busy = applying || percent !== null;
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirming, setConfirming] = useState(false);
 
   async function upload(file: File | undefined) {
     if (!file) return;
-    setPercent(0);
     setMessage(null);
     setPreview(null);
     try {
       const body = new FormData();
       body.append('file', file);
-      const result = await apiUpload<Preview>('/rosters/preview', body, setPercent);
+      const result = await send<Preview>('/rosters/preview', body);
+      // Mới xem trước, chưa đổi lớp nào: ngừng tải thì không có gì phải làm mới.
+      if (!result) return;
       setPreview({ ...result, added: [...result.added].sort((a, b) => a.row - b.row) });
       // Rút sinh viên là thao tác dễ nhầm nhất: mở sẵn tab Rút để giảng viên thấy ngay ai sẽ bị rút.
       setTab(
@@ -62,8 +64,6 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
       );
     } catch (e) {
       setMessage({ ok: false, text: errorMessage(e, 'Không tải được tệp lên.') });
-    } finally {
-      setPercent(null);
     }
   }
 
@@ -133,7 +133,7 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
         </a>
       </div>
 
-      <UploadStatus percent={percent} />
+      <UploadStatus percent={percent} onCancel={cancel} />
       {message &&
         (message.ok ? (
           <p role="status" className="text-brand">

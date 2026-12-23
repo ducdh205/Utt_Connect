@@ -79,7 +79,9 @@ const networkError = () => new ApiError(0, 'NETWORK', 'Không kết nối đư�
 /** Đổi phản hồi lỗi thành ApiError, xử lý luôn việc mất phiên (401) và bị từ chối (403, 404). */
 function responseError(url: string, status: number, text: string): ApiError {
   let code = 'INTERNAL';
-  let message = 'Đã xảy ra lỗi, hãy thử lại sau.';
+  // 413 là proxy chặn trước khi tới API nên không có câu tiếng Việt kèm theo.
+  let message =
+    status === 413 ? 'Tệp quá lớn, hãy chọn tệp nhỏ hơn 50 MB.' : 'Đã xảy ra lỗi, hãy thử lại sau.';
   try {
     const body = JSON.parse(text) as { code?: string; message?: string };
     if (body.code) code = body.code;
@@ -112,19 +114,47 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   return (await res.json()) as T;
 }
 
-/** Gửi tệp lên, báo phần trăm đã gửi. Dùng XMLHttpRequest vì fetch không cho biết tiến độ gửi; lỗi giống apiFetch. */
-export async function apiUpload<T>(path: string, body: FormData, onProgress?: (percent: number) => void): Promise<T> {
+/** Lâu chừng này mà lượt tải tệp không nhúc nhích thì coi như hỏng. */
+const UPLOAD_STALL_MS = 60_000;
+
+/**
+ * Gửi tệp lên, báo phần trăm đã gửi. Dùng XMLHttpRequest vì fetch không cho biết tiến độ gửi; lỗi giống apiFetch.
+ * Hủy bằng `signal`. Hủy hay quá giờ đều không chắc máy chủ chưa nhận xong tệp.
+ */
+export async function apiUpload<T>(
+  path: string,
+  body: FormData,
+  onProgress: (percent: number) => void,
+  signal: AbortSignal,
+): Promise<T> {
+  signal.throwIfAborted();
   const url = apiUrl(path);
   const xhr = new XMLHttpRequest();
-  await new Promise<void>((resolve, reject) => {
-    xhr.open('POST', url);
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) onProgress?.(Math.floor((e.loaded / e.total) * 100));
-    };
-    xhr.onload = () => resolve();
-    xhr.onerror = () => reject(networkError());
-    xhr.send(body);
-  });
+  const abort = () => xhr.abort();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const alive = () => {
+    clearTimeout(timer);
+    timer = setTimeout(abort, UPLOAD_STALL_MS);
+  };
+  try {
+    await new Promise<void>((resolve, reject) => {
+      xhr.open('POST', url);
+      xhr.upload.onprogress = (e) => {
+        alive();
+        if (e.lengthComputable) onProgress(Math.floor((e.loaded / e.total) * 100));
+      };
+      xhr.onload = () => resolve();
+      xhr.onerror = () => reject(networkError());
+      xhr.onabort = () =>
+        reject(new ApiError(0, 'TIMEOUT', 'Máy chủ không phản hồi. Hãy kiểm tra mạng và thử lại.'));
+      signal.addEventListener('abort', abort);
+      alive();
+      xhr.send(body);
+    });
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', abort);
+  }
   if (xhr.status < 200 || xhr.status >= 300) throw responseError(url, xhr.status, xhr.responseText);
   return JSON.parse(xhr.responseText) as T;
 }

@@ -4,7 +4,8 @@ import { type RefObject, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { UploadStatus } from '@/components/ui/UploadStatus';
-import { apiUpload, errorMessage } from '@/lib/api';
+import { errorMessage } from '@/lib/api';
+import { useUpload } from '@/lib/upload';
 
 const ACCEPT = '.pdf,.docx,.pptx,.xlsx,.png,.jpg,.jpeg';
 
@@ -13,16 +14,16 @@ export function UploadDialog({
   dialogRef,
   courseId,
   sectionId,
-  onUploaded,
+  onSettled,
 }: {
   dialogRef: RefObject<HTMLDialogElement | null>;
   courseId: string;
   sectionId?: string;
-  onUploaded: () => Promise<void>;
+  /** Lượt tải kết thúc, kể cả khi hỏng hay bị ngừng: tệp có thể đã được lưu nên phải tải lại danh sách. */
+  onSettled: () => Promise<void>;
 }) {
   const [error, setError] = useState<string | null>(null);
-  const [percent, setPercent] = useState<number | null>(null);
-  const uploading = percent !== null;
+  const { percent, send, cancel } = useUpload();
   const formRef = useRef<HTMLFormElement>(null);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -39,25 +40,28 @@ export function UploadDialog({
     body.set('visibility', String(data.get('visibility') ?? 'SECTION'));
     body.set('courseId', courseId);
     if (sectionId) body.set('sectionId', sectionId);
-    setPercent(0);
     setError(null);
     try {
-      await apiUpload('/documents', body, setPercent);
-      dialogRef.current?.close();
-      formRef.current?.reset();
-      await onUploaded();
+      if (await send('/documents', body)) {
+        dialogRef.current?.close();
+        formRef.current?.reset();
+      } else if (dialogRef.current?.open) {
+        setError('Đã ngừng tải. Nếu tệp đã gửi xong thì tài liệu vẫn được lưu, hãy xem lại danh sách trước khi tải lại.');
+      }
     } catch (err) {
       setError(errorMessage(err, 'Không tải được tệp lên.'));
-    } finally {
-      setPercent(null);
     }
+    await onSettled();
   }
 
   return (
     <dialog
       ref={dialogRef}
       aria-label="Tải tài liệu lên"
-      onClose={() => setError(null)}
+      onClose={() => {
+        cancel();
+        setError(null);
+      }}
       className="modal"
     >
       <form ref={formRef} onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
@@ -93,12 +97,12 @@ export function UploadDialog({
             Cả môn
           </label>
         </fieldset>
-        <UploadStatus percent={percent} />
+        <UploadStatus percent={percent} onCancel={cancel} />
         {error && <ErrorNote>{error}</ErrorNote>}
-        <Button type="submit" busy={uploading} busyLabel="Đang gửi…">
+        <Button type="submit" disabled={percent !== null}>
           Tải lên
         </Button>
-        <Button variant="outline" disabled={uploading} onClick={() => dialogRef.current?.close()}>
+        <Button variant="outline" onClick={() => dialogRef.current?.close()}>
           Hủy
         </Button>
       </form>

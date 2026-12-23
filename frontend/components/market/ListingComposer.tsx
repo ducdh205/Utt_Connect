@@ -17,7 +17,7 @@ import { UploadStatus } from '@/components/ui/UploadStatus';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { useModalDialog } from '@/lib/dialog';
 import { formatVnd, parseVnd } from '@/lib/format';
-import { useUpload } from '@/lib/upload';
+import { pickImages, useUpload } from '@/lib/upload';
 
 export interface CourseOption {
   id: string;
@@ -51,7 +51,7 @@ export function ListingComposer({
   const [photos, setPhotos] = useState<AttachmentDto[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const { percent, upload } = useUpload();
+  const { percent, upload, cancel } = useUpload();
   const busy = sending || percent !== null;
 
   const ref = useModalDialog(open, () => {
@@ -67,15 +67,11 @@ export function ListingComposer({
   async function pick(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
     e.target.value = '';
-    if (files.length === 0) return;
-    if (photos.length + files.length > LISTING_PHOTOS_MAX) {
-      setError(`Mỗi tin tối đa ${LISTING_PHOTOS_MAX} ảnh.`);
-      return;
-    }
-    setError(null);
+    const picked = pickImages(files, LISTING_PHOTOS_MAX - photos.length, `Mỗi tin tối đa ${LISTING_PHOTOS_MAX} ảnh.`);
+    setError(picked.error);
+    if (picked.images.length === 0) return;
     try {
-      const uploaded = await upload(files);
-      setPhotos((l) => [...l, ...uploaded]);
+      await upload(picked.images, (img) => setPhotos((l) => [...l, img]));
     } catch (err) {
       setError(errorMessage(err, 'Không tải được ảnh lên.'));
     }
@@ -127,9 +123,9 @@ export function ListingComposer({
     <dialog
       ref={ref}
       aria-label={listing ? 'Sửa tin bán' : 'Đăng tin bán'}
-      onClose={onClose}
-      onCancel={(e) => {
-        if (busy) e.preventDefault();
+      onClose={() => {
+        cancel();
+        onClose();
       }}
       className="modal modal-full"
     >
@@ -139,7 +135,7 @@ export function ListingComposer({
           <button
             type="button"
             aria-label="Đóng"
-            disabled={busy}
+            disabled={sending}
             onClick={() => ref.current?.close()}
             className="flex h-10 w-10 items-center justify-center rounded-full bg-hover text-muted"
           >
@@ -242,7 +238,7 @@ export function ListingComposer({
             ))}
           </ul>
         )}
-        <UploadStatus percent={percent} />
+        <UploadStatus percent={percent} onCancel={cancel} />
         {error && <ErrorNote>{error}</ErrorNote>}
         <input
           ref={fileRef}

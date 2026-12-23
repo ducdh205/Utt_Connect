@@ -230,3 +230,48 @@ test('ảnh trong bài mờ dần vào khi tải xong; ảnh đã có sẵn thì
   await page.getByTestId('bottom-nav').getByRole('link', { name: 'Bảng tin' }).click();
   await expect(img).toHaveCSS('opacity', '1');
 });
+
+test('các danh sách bài của nhóm cùng hỏng thì chỉ báo một lần; bài chờ duyệt ở mục quản trị vẫn báo riêng', async ({ page }) => {
+  await loginDemo(page);
+  const made = await page.request.post('/api/groups', { data: { name: `Nhóm lỗi ${Date.now()}`, visibility: 'PUBLIC' } });
+  const { id } = (await made.json()) as { id: string };
+  const posts = `**/api/groups/${id}/posts**`;
+  await page.goto(`/groups/${id}`);
+  await expect(page.getByText('Chưa có bài viết mới nào.')).toBeVisible();
+  await page.route(posts, (r) => r.fulfill({ status: 500, json: { code: 'INTERNAL', message: 'Máy chủ bận.' } }));
+  const failed = page.waitForResponse((r) => r.url().includes('/pinned'));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+  await failed;
+  await expect(page.getByText('Không cập nhật được.')).toHaveCount(1);
+
+  await page.reload();
+  await expect(retry(page).first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await expect(page.getByText('Không tải được bài viết.')).toHaveCount(1);
+  await page.getByRole('tab', { name: 'Quản lý' }).click();
+  await expect(page.getByRole('main').getByText('Không tải được bài viết.')).toHaveCount(1);
+});
+
+test('môn không có: lý do chỉ hiện một lần; hội thoại không xem được: có đường về danh sách, không có ô nhập', async ({ page }) => {
+  await loginDemo(page);
+  await page.goto('/courses/khong-co');
+  await expect(page.getByRole('main').getByRole('alert').first()).toContainText('Không tìm thấy');
+  await page.waitForLoadState('networkidle');
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Về danh sách lớp' })).toHaveCount(1);
+  await expect(page.getByRole('tab')).toHaveCount(0);
+
+  await page.goto('/chat/khong-co');
+  await expect(page.getByLabel('Nhập tin nhắn')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Về danh sách tin nhắn' }).click();
+  await expect(page).toHaveURL(/\/chat$/);
+});
+
+test('địa chỉ không có: báo bằng tiếng Việt, có đường về trang chủ', async ({ page }) => {
+  await loginDemo(page);
+  const res = await page.goto('/khong-co-trang-nay');
+  expect(res!.status()).toBe(404);
+  await expect(page.getByText('Không có trang này')).toBeVisible();
+  await page.getByRole('link', { name: 'Về trang chủ' }).click();
+  await expect(page.getByRole('heading', { name: 'Bảng tin' })).toBeVisible();
+});

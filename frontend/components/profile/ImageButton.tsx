@@ -1,12 +1,13 @@
 'use client';
 
-import { Camera } from 'lucide-react';
+import type { AttachmentDto } from '@utt/shared';
+import { Camera, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { announce } from '@/lib/announce';
 import { errorMessage } from '@/lib/api';
-import { useUpload } from '@/lib/upload';
+import { pickImages, useUpload } from '@/lib/upload';
 
-/** Nút máy ảnh tròn: chọn ảnh, tải lên rồi gọi `save` để đặt làm ảnh đại diện hoặc ảnh bìa. */
+/** Nút máy ảnh tròn: chọn ảnh, tải lên rồi gọi `save` để đặt làm ảnh đại diện hoặc ảnh bìa. Đang tải thì là nút ngừng. */
 export function ImageButton({
   kind,
   label,
@@ -22,18 +23,20 @@ export function ImageButton({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const { percent, upload } = useUpload();
+  const { percent, upload, cancel } = useUpload();
+  const uploading = percent !== null;
 
   async function pick(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+    const { images, error } = pickImages(Array.from(e.target.files ?? []), 1, 'Chỉ chọn một ảnh.');
     e.target.value = '';
-    if (!file) return;
+    onError(error);
+    if (images.length === 0) return;
     setBusy(true);
-    onError(null);
     announce('Đang tải ảnh lên…');
     try {
-      const [att] = await upload([file]);
-      await save(att.id);
+      const done: AttachmentDto[] = [];
+      await upload(images, (a) => done.push(a));
+      if (done[0]) await save(done[0].id);
     } catch (err) {
       onError(errorMessage(err, 'Không đổi được ảnh.'));
     } finally {
@@ -54,16 +57,16 @@ export function ImageButton({
       />
       <button
         type="button"
-        aria-label={label}
-        title={label}
-        disabled={busy}
-        onClick={() => input.current?.click()}
+        aria-label={uploading ? 'Ngừng tải' : label}
+        title={uploading ? 'Ngừng tải' : label}
+        disabled={busy && !uploading}
+        onClick={() => (uploading ? cancel() : input.current?.click())}
         className={`flex items-center gap-2 rounded-full bg-hover font-semibold text-ink ${kind === 'avatar' && !busy ? 'h-11 w-11 justify-center' : 'min-h-11 px-3'} ${className}`}
       >
-        <Camera size={20} aria-hidden />
+        {uploading ? <X size={20} aria-hidden /> : <Camera size={20} aria-hidden />}
         {busy ? (
           <span className="text-sm whitespace-nowrap">
-            {percent !== null && percent < 100 ? `${percent}%` : 'Đang xử lý…'}
+            {uploading && percent < 100 ? `${percent}%` : 'Đang xử lý…'}
           </span>
         ) : (
           kind === 'cover' && <span className="hidden sm:inline">Đổi ảnh bìa</span>
