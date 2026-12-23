@@ -1,13 +1,12 @@
 'use client';
 
 import { Search } from 'lucide-react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { TABS, type Tab, enc, SearchResults } from '@/components/search/SearchResults';
 import { useDebounced } from '@/lib/debounce';
 
 function SearchView() {
-  const router = useRouter();
   const params = useSearchParams();
   const [q, setQ] = useState(() => params.get('q') ?? '');
   const tab = (TABS.find((t) => t.id === params.get('tab'))?.id ?? 'all') as Tab;
@@ -21,7 +20,7 @@ function SearchView() {
   const go = (next: { q?: string; tab?: Tab }) => {
     const nq = next.q ?? q.trim();
     const nt = next.tab ?? tab;
-    router.replace(`/search?q=${enc(nq)}${nt === 'all' ? '' : `&tab=${nt}`}`, { scroll: false });
+    window.history.replaceState(null, '', `/search?q=${enc(nq)}${nt === 'all' ? '' : `&tab=${nt}`}`);
   };
 
   return (

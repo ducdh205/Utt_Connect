@@ -19,6 +19,8 @@ const config: Config = {
       ...tokens('t-study', 't-study-2', 't-life', 't-life-2', 't-qa', 't-qa-2', 't-event', 't-event-2', 't-other', 't-other-2'),
       ...tokens('cov1', 'cov1-2', 'cov2', 'cov2-2', 'cov3', 'cov3-2'),
       ...tokens('av1', 'av2', 'av3', 'av4', 'av5', 'av6'),
+      // Trang giới thiệu.
+      ...tokens('f-pink', 'f-green', 'f-blue', 'f-yellow', 'f-violet', 'sky1', 'sky2', 'sky3', 'sky4', 'sky5', 'on-sky'),
       // Lớp phủ và chữ trên ảnh: luôn đen/trắng.
       ...tokens('white', 'black'),
     },

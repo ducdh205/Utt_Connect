@@ -114,6 +114,10 @@ export default function LoginPage() {
           </a>
         </div>
       )}
+      {/* <a> thường: router có thể còn nhớ / là bảng tin của lần đăng nhập trước. */}
+      <a href="/" className="inline-flex min-h-11 items-center justify-center font-semibold text-info hover:underline">
+        Xem trang giới thiệu
+      </a>
     </section>
   );
 }

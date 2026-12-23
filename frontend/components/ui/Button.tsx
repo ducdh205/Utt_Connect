@@ -5,6 +5,20 @@ const VARIANTS = {
   danger: 'bg-bad text-surface',
 };
 
+/** Link trông như nút. Dùng thẻ <a> thường: mở trang mới hẳn, không qua bộ nhớ đệm của router. */
+export function ButtonLink({
+  variant = 'primary',
+  className = '',
+  ...rest
+}: { variant?: keyof typeof VARIANTS } & React.AnchorHTMLAttributes<HTMLAnchorElement>) {
+  return (
+    <a
+      {...rest}
+      className={`inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-center font-bold transition-transform duration-(--t-press) ease-out active:scale-[0.97] ${VARIANTS[variant]} ${className}`}
+    />
+  );
+}
+
 /**
  * Nút có trạng thái chờ. Chữ thường và chữ "Đang…" xếp chồng một ô lưới nên nút không đổi cỡ khi đổi chữ.
  * Truyền `busy` thì mới dựng phần chờ.

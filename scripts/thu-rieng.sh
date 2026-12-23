@@ -75,7 +75,8 @@ build() {
 
 open() {
   (cd "$F/backend" && setsid node dist/main.js > "$L/api.log" 2>&1 &)
-  (cd "$F/frontend" && NODE_ENV=production setsid npx next start -H 127.0.0.1 -p $WEB > "$L/web.log" 2>&1 &)
+  # -H 127.0.0.1 thì Next coi đích rewrite trong proxy.ts là máy khác, mở / sẽ quay vòng.
+  (cd "$F/frontend" && NODE_ENV=production setsid npx next start -H localhost -p $WEB > "$L/web.log" 2>&1 &)
   local u
   for u in api/health login; do
     for _ in $(seq 90); do curl -sf -m 5 -o /dev/null "http://localhost:$PROXY/$u" && continue 2; sleep 1; done

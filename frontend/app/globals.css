@@ -41,6 +41,19 @@
   --on-bar: var(--ink);
   --hero: #262262;
 
+  /* Trang giới thiệu: màu khối tính năng, màu trời năm mốc trong ngày và chữ trên trời. */
+  --f-pink: #ff9dbb;
+  --f-green: #6fdcae;
+  --f-blue: #8cc6ff;
+  --f-yellow: #ffd447;
+  --f-violet: #c3bdff;
+  --sky1: #dfe4fb;
+  --sky2: #cfe3f7;
+  --sky3: #fbe3bd;
+  --sky4: #f3b277;
+  --sky5: #262262;
+  --on-sky: #262262;
+
   /* Ô màu theo chủ đề bài viết; -2 là hình vẽ trong ô. */
   --t-study: #dcebfd;
   --t-study-2: #c6defa;
@@ -128,6 +141,13 @@ html[data-theme='dark'] {
 
   --hero: #1c1949;
 
+  --sky1: #1f2657;
+  --sky2: #1b3a5c;
+  --sky3: #1f4a5e;
+  --sky4: #5a2c40;
+  --sky5: #100e2e;
+  --on-sky: #fff;
+
   --t-study: #1c3350;
   --t-study-2: #24426a;
   --t-life: #472336;
@@ -151,7 +171,7 @@ body {
   color: var(--ink);
   /* Hai biến phông do app/layout.tsx khai báo. Phông Việt chỉ có chữ mang dấu, chữ còn lại rơi xuống phông Latin. */
   font-family: var(--font-vi), var(--font-latin), system-ui, sans-serif;
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.5;
 }
 
@@ -169,6 +189,16 @@ body {
 }
 
 @layer components {
+  /* Mảng màu lớn: nền tím đậm ở cả hai giao diện, nên logo, nút viền, chữ phụ và viền tiêu điểm đều đổi sang sáng. */
+  .on-hero {
+    --brand: #fff;
+    --on-brand: #262262;
+    --muted: #d9d7f2;
+    --info: #fff;
+    background: var(--hero);
+    color: var(--white);
+  }
+
   /*
    * Hộp thoại <dialog>: điện thoại trượt từ đáy lên, máy tính hiện giữa màn hình. Mở và đóng đều có chuyển động;
    * trình duyệt chưa có @starting-style thì hiện ngay. Đang đóng thì không nhận bấm nữa.

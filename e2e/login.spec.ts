@@ -22,9 +22,8 @@ async function submitLogin(page: Page, email: string, passcode: string) {
 }
 
 test.describe('đăng nhập', () => {
-  test('chưa đăng nhập vào / thì bị đưa về /login, có ô email, mã truy cập và dòng cảnh báo', async ({ page }) => {
-    await page.goto('/');
-    await expect(page).toHaveURL(/\/login$/);
+  test('trang /login có ô email, mã truy cập và dòng cảnh báo', async ({ page }) => {
+    await page.goto('/login');
     await expect(page.getByLabel('Email')).toBeVisible();
     await expect(page.getByLabel('Mã truy cập')).toBeVisible();
     await expect(page.getByText('Bản dùng thử: dữ liệu sẽ bị xóa, đừng nhập thông tin cá nhân thật.')).toBeVisible();
