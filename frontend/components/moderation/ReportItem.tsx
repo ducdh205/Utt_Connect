@@ -35,6 +35,8 @@ export function ReportItem({ report, others }: { report: ReportDto; others: Repo
             body: JSON.stringify({ note: note.trim() || undefined }),
           });
       }
+      // Bài có thể vừa bị ẩn: lần mở bảng tin sau tải lại.
+      void qc.invalidateQueries({ queryKey: ['feed'] });
       await qc.invalidateQueries({ queryKey: reportsKey });
       await qc.invalidateQueries({ queryKey: restrictionsKey });
     } catch (e) {

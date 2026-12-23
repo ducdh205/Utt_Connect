@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { TOPIC_LABELS, type PostDto, type ReactionDto, type ReactionKind } from '@utt/shared';
 import { MessageCircle, Pencil } from 'lucide-react';
 import Link from 'next/link';
@@ -9,6 +10,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Card } from '@/components/ui/Card';
 import { ImageGrid } from '@/components/ui/ImageGrid';
 import { apiFetch, errorMessage } from '@/lib/api';
+import { patchPost, removePost } from '@/lib/post-cache';
 import { formatDateTime, formatRelative } from '@/lib/time';
 import { CommentSection } from './CommentSection';
 import { PostEditDialog } from './PostEditDialog';
@@ -30,18 +32,20 @@ export function PostCard({
   post: PostDto;
   canDelete: boolean;
   viewerId?: string;
-  onDeleted: (id: string) => void;
+  /** Nơi gọi tự giữ danh sách riêng thì bỏ bài ở đây; bảng tin và trang cá nhân đã được cập nhật sẵn. */
+  onDeleted?: (id: string) => void;
   onError: (message: string) => void;
 }) {
+  const qc = useQueryClient();
   const [post, setPost] = useState(initial);
   const [editing, setEditing] = useState(false);
-  const [reaction, setReaction] = useState<Pick<ReactionDto, 'reactionCount' | 'myReaction' | 'topReactions'>>({
-    reactionCount: post.reactionCount,
-    myReaction: post.myReaction,
-    topReactions: post.topReactions,
-  });
-  const likes = reaction.reactionCount;
-  const [comments, setComments] = useState(post.commentCount);
+  const likes = post.reactionCount;
+  // Danh sách vừa có bản mới của bài này (tải lại, hoặc sửa ở nơi khác): hiện theo bản mới.
+  const [seen, setSeen] = useState(initial);
+  if (seen !== initial) {
+    setSeen(initial);
+    setPost(initial);
+  }
   const [showComments, setShowComments] = useState(!!initialComments);
   const [focusComment, setFocusComment] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -49,6 +53,17 @@ export function PostCard({
   const [expanded, setExpanded] = useState(!isLong);
   const mine = viewerId === post.author.id;
   const big = post.images.length === 0 && post.body.length <= 85 && !post.body.includes('\n');
+
+  /** Đổi bài đang hiện và ghi vào các danh sách đang nhớ. */
+  function update(change: (p: PostDto) => PostDto) {
+    setPost(change);
+    patchPost(qc, post.id, change);
+  }
+
+  function drop() {
+    onDeleted?.(post.id);
+    removePost(qc, post.id);
+  }
 
   /** kind = null: bỏ cảm xúc. */
   async function react(kind: ReactionKind | null) {
@@ -59,7 +74,7 @@ export function PostCard({
         `/posts/${post.id}/react`,
         kind ? { method: 'POST', body: JSON.stringify({ kind }) } : { method: 'DELETE' },
       );
-      setReaction(r);
+      update((p) => ({ ...p, ...r }));
     } catch (e) {
       onError(errorMessage(e, 'Không thả được cảm xúc.'));
     } finally {
@@ -70,7 +85,7 @@ export function PostCard({
   async function remove() {
     try {
       await apiFetch(`/posts/${post.id}`, { method: 'DELETE' });
-      onDeleted(post.id);
+      drop();
     } catch (e) {
       onError(errorMessage(e, 'Không xóa được bài viết.'));
     }
@@ -128,7 +143,7 @@ export function PostCard({
           }
           report={!mine}
           block={mine ? undefined : { userId: post.author.id, name: post.author.name }}
-          onBlocked={() => onDeleted(post.id)}
+          onBlocked={drop}
           remove={
             canDelete ? { confirm: 'Xóa bài viết này? Bài sẽ biến mất khỏi bảng tin.', onConfirm: remove } : undefined
           }
@@ -149,7 +164,7 @@ export function PostCard({
       {post.images.length > 0 && <ImageGrid images={post.images} alt="Ảnh trong bài viết" />}
       <div className="mx-4 flex items-center justify-between py-2 text-sm text-muted">
         <span className="flex items-center gap-1">
-          {likes > 0 && <ReactionSummary top={reaction.topReactions} />}
+          {likes > 0 && <ReactionSummary top={post.topReactions} />}
           <span
             data-testid="like-count"
             aria-label={`${likes} lượt bày tỏ cảm xúc`}
@@ -159,12 +174,12 @@ export function PostCard({
           </span>
         </span>
         <button type="button" onClick={() => setShowComments((v) => !v)} className="hover:underline">
-          <span data-testid="comment-count">{comments}</span> bình luận
+          <span data-testid="comment-count">{post.commentCount}</span> bình luận
         </button>
       </div>
       <footer className="mx-4 flex gap-1 border-t border-line py-1">
         <ReactionButton
-          mine={reaction.myReaction}
+          mine={post.myReaction}
           disabled={busy}
           className={action}
           onPick={(k) => void react(k)}
@@ -189,11 +204,15 @@ export function PostCard({
           open
           post={post}
           onClose={() => setEditing(false)}
-          onSaved={(p) => setPost((old) => ({ ...old, body: p.body, topic: p.topic, editedAt: p.editedAt }))}
+          onSaved={(p) => update((old) => ({ ...old, body: p.body, topic: p.topic, editedAt: p.editedAt }))}
         />
       )}
       {showComments && (
-        <CommentSection postId={post.id} autoFocus={focusComment} onCommented={() => setComments((n) => n + 1)} />
+        <CommentSection
+          postId={post.id}
+          autoFocus={focusComment}
+          onCommented={() => update((p) => ({ ...p, commentCount: p.commentCount + 1 }))}
+        />
       )}
     </Card>
   );

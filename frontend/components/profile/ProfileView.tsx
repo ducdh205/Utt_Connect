@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { BadgeChips } from '@/components/community/BadgeChips';
 import { useChatDock } from '@/components/chat/ChatDock';
 import { ComposerBox } from '@/components/feed/ComposerBox';
-import { PostList } from '@/components/feed/FeedView';
+import { PostList } from '@/components/feed/PostList';
 import { PostComposer } from '@/components/feed/PostComposer';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { Avatar } from '@/components/ui/Avatar';

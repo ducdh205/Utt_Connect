@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import {
   PAGE_KIND_LABELS,
   isStaff,
@@ -28,6 +29,7 @@ export function PageView({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'post' | 'event' | null>(null);
+  const qc = useQueryClient();
 
   const load = useCallback(async () => {
     try {
@@ -165,7 +167,10 @@ export function PageView({ id }: { id: string }) {
         open={dialog === 'post'}
         pageId={id}
         onClose={() => setDialog(null)}
-        onDone={() => void load()}
+        onDone={() => {
+          void load();
+          void qc.resetQueries({ queryKey: ['feed'] });
+        }}
       />
       <PageDialog
         kind="event"

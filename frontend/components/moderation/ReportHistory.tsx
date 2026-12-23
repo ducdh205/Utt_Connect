@@ -88,6 +88,7 @@ export function ReportHistory() {
             method: 'POST',
             body: JSON.stringify({ note: 'Bỏ ẩn: ẩn nhầm' }),
           });
+          void qc.invalidateQueries({ queryKey: ['feed'] });
           await qc.invalidateQueries({ queryKey: reportsKey });
         }}
       >

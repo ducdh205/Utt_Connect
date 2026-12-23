@@ -1,11 +1,12 @@
 'use client';
 
 /* eslint-disable @next/next/no-img-element */
+import type { PostImageDto } from '@utt/shared';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 /** Lưới ảnh tràn lề thẻ: 1 ảnh to; 2 ảnh hai cột; 3 ảnh = 1 to + 2 nhỏ; 4 ảnh 2×2. Bấm ảnh mở trình xem. */
-export function ImageGrid({ images, alt }: { images: { id: string; url: string }[]; alt: string }) {
+export function ImageGrid({ images, alt }: { images: PostImageDto[]; alt: string }) {
   const [viewing, setViewing] = useState<number | null>(null);
   const n = images.length;
   return (
@@ -23,6 +24,9 @@ export function ImageGrid({ images, alt }: { images: { id: string; url: string }
               src={img.url}
               alt={alt}
               loading="lazy"
+              // Ảnh đơn không có khung cố định: cho trình duyệt biết tỉ lệ để chừa chỗ trước khi tải xong.
+              width={img.width ?? undefined}
+              height={img.height ?? undefined}
               className={`w-full object-cover ${n === 1 ? 'max-h-[600px]' : n === 3 && i === 0 ? 'aspect-[2/1]' : 'aspect-square'}`}
             />
           </button>
