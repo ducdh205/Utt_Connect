@@ -90,10 +90,16 @@ export interface ListFeedInput extends PageOptions {
   pageId?: string;
 }
 
+export interface NewPostCountInput {
+  /** Id bài đang ở đầu danh sách; không có (danh sách trống) thì mọi bài đều là mới. */
+  after?: string;
+  topic?: string;
+}
+
 export const postInclude = (userId: string) =>
   ({
     page: { select: { id: true, name: true, kind: true } },
-    images: { orderBy: OLDEST_FIRST, select: { id: true } },
+    images: { orderBy: OLDEST_FIRST, select: { id: true, width: true, height: true } },
     reactions: { where: { userId }, select: { kind: true }, take: 1 },
     _count: { select: { reactions: true, comments: { where: { hiddenAt: null } } } },
   }) satisfies Prisma.PostInclude;

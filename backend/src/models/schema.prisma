@@ -383,6 +383,9 @@ model Attachment {
   name       String
   mime       String
   size       Int
+  /// Kích thước hiển thị của ảnh PNG/JPEG; null với tệp khác.
+  width      Int?
+  height     Int?
 
   message Message? @relation(fields: [messageId], references: [id], onDelete: Cascade)
   post    Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)

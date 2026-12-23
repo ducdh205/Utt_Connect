@@ -7,6 +7,7 @@ import type { Attachment, Prisma } from '../../generated/prisma/client';
 import { type UploadedFileInfo } from '../../middlewares/file-upload';
 import { PHOTO_MIMES, UNUSED_ATTACHMENT } from '../../models/chat.model';
 import { forbidden, invalid, notFound } from '../../utils/errors';
+import { imageSize } from '../../utils/image-size';
 import { contentDisposition, INLINE_MIMES, sniffMime, type FileContent } from '../../utils/mime';
 import { ChatAccessService } from './chat-access.service';
 
@@ -27,7 +28,14 @@ export class AttachmentsService {
     const storageKey = `chat/${userId}/${randomUUID()}`;
     await this.storage.put(storageKey, file.buffer, mime);
     return this.prisma.attachment.create({
-      data: { uploaderId: userId, storageKey, name, mime, size: file.buffer.length },
+      data: {
+        uploaderId: userId,
+        storageKey,
+        name,
+        mime,
+        size: file.buffer.length,
+        ...(PHOTO_MIMES.includes(mime) ? imageSize(file.buffer) : null),
+      },
       select: { id: true, name: true, mime: true, size: true },
     });
   }
@@ -72,10 +80,11 @@ export class AttachmentsService {
     return { url: `/api/attachments/${attachment.id}/content` };
   }
 
-  async open(userId: string, id: string): Promise<FileContent> {
-    const { storageKey, mime, size, name } = await this.findAccessible(userId, id);
+  /** `cacheable`: ảnh bài viết ai đăng nhập cũng xem được và không bao giờ đổi, nên trình duyệt giữ lại được. */
+  async open(userId: string, id: string): Promise<FileContent & { cacheable: boolean }> {
+    const { storageKey, mime, size, name, postId } = await this.findAccessible(userId, id);
     const disposition = contentDisposition(INLINE_MIMES.has(mime) ? 'inline' : 'attachment', name);
-    return { stream: await this.storage.getStream(storageKey), mime, size, disposition };
+    return { stream: await this.storage.getStream(storageKey), mime, size, disposition, cacheable: postId !== null };
   }
 
   /**

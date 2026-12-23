@@ -3,6 +3,7 @@ import {
   attachmentUrl,
   REACTION_KINDS,
   toSearch,
+  type NewPostCountDto,
   type Page,
   type PostDto,
   type ReactionKind,
@@ -18,6 +19,7 @@ import {
   topicSchema,
   type CreatePostInput,
   type ListFeedInput,
+  type NewPostCountInput,
   type PostRow,
 } from '../../models/feed.model';
 import { pickInOrder, unique } from '../../utils/collections';
@@ -26,6 +28,7 @@ import {
   clampLimit,
   cursorPage,
   NEWEST_FIRST,
+  newerThan,
   olderThanCursor,
   paginate,
   type PageOptions,
@@ -37,6 +40,8 @@ import { SafetyService } from '../moderation/safety.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ProfilesService } from '../users/profiles.service';
 import { UsersService } from '../users/users.service';
+
+const NEW_POSTS_MAX = 100;
 
 /** Bài viết trên bảng tin. "Xóa" và "ẩn" đều là ẩn mềm: ghi hiddenAt, không xóa dòng. */
 @Injectable()
@@ -108,6 +113,22 @@ export class PostsService {
       pageId: pageId || undefined,
     };
     return this.listPosts(viewerId, where, page);
+  }
+
+  /** Số bài mới hơn bài `after` (kể cả khi bài đó vừa bị ẩn), để báo "Có N bài viết mới"; đếm tối đa NEW_POSTS_MAX. */
+  async countNewPosts({ after, topic }: NewPostCountInput): Promise<NewPostCountDto> {
+    const top = after
+      ? await this.prisma.post.findUnique({ where: { id: after }, select: { createdAt: true, id: true } })
+      : null;
+    const count = await this.prisma.post.count({
+      where: {
+        hiddenAt: null,
+        topic: topic === undefined ? undefined : parseInput(topicSchema, topic),
+        AND: top ? newerThan(top) : {},
+      },
+      take: NEW_POSTS_MAX,
+    });
+    return { count };
   }
 
   /** Bài của một người trên trang cá nhân (không gồm bài thay mặt trang). Cùng quy tắc xem hồ sơ: chặn → 404, chính sách → 403. */
@@ -223,7 +244,7 @@ export class PostsService {
       page: r.page,
       departmentId: r.departmentId,
       body: r.body,
-      images: r.images.map((i) => ({ id: i.id, url: attachmentUrl(i.id) })),
+      images: r.images.map((i) => ({ id: i.id, url: attachmentUrl(i.id), width: i.width, height: i.height })),
       reactionCount: r._count.reactions,
       commentCount: r._count.comments,
       reactedByMe: r.reactions.length > 0,

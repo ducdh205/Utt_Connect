@@ -8,6 +8,14 @@ export interface PostAuthorDto {
   avatarUrl: string | null;
 }
 
+export interface PostImageDto {
+  id: string;
+  url: string;
+  /** Kích thước hiển thị (điểm ảnh); null nếu không đọc được hoặc ảnh tải lên trước khi có thông tin này. */
+  width: number | null;
+  height: number | null;
+}
+
 export interface PostDto {
   id: string;
   author: PostAuthorDto;
@@ -16,7 +24,7 @@ export interface PostDto {
   page: PageRefDto | null;
   departmentId: string | null;
   body: string;
-  images: { id: string; url: string }[];
+  images: PostImageDto[];
   reactionCount: number;
   commentCount: number;
   reactedByMe: boolean;
@@ -27,6 +35,11 @@ export interface PostDto {
   createdAt: string;
   /** Lần sửa gần nhất; null nếu chưa sửa. */
   editedAt: string | null;
+}
+
+/** Số bài mới hơn bài đang ở đầu danh sách; đếm tối đa 100. */
+export interface NewPostCountDto {
+  count: number;
 }
 
 export interface CommentDto {

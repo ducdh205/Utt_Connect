@@ -179,8 +179,9 @@ describe('feed: bảng tin', () => {
     const ok = await a1.post('/api/posts').send({ topic: 'STUDY', body: 'có ảnh', imageIds: [png, jpg] });
     expect(ok.status).toBe(201);
     expect(ok.body.images).toEqual([
-      { id: png, url: `/api/attachments/${png}/content` },
-      { id: jpg, url: `/api/attachments/${jpg}/content` },
+      { id: png, url: `/api/attachments/${png}/content`, width: 1, height: 1 },
+      // JPEG giả chỉ có phần đầu: không đọc được kích thước nhưng vẫn đăng được.
+      { id: jpg, url: `/api/attachments/${jpg}/content`, width: null, height: null },
     ]);
     const reuse = await a1.post('/api/posts').send({ topic: 'STUDY', body: 'dùng lại', imageIds: [png] });
     expect(reuse.status).toBe(422);
@@ -195,6 +196,65 @@ describe('feed: bảng tin', () => {
     expect((await a1.delete(`/api/posts/${ok.body.id}`)).status).toBe(200);
     expect((await a2.get(`/api/attachments/${png}/content`)).status).toBe(404);
     expect((await a1.get(`/api/attachments/${png}/content`)).status).toBe(404);
+  });
+
+  it('trình duyệt chỉ được giữ ảnh của bài viết; ảnh chưa đăng vẫn no-store', async () => {
+    await people();
+    const a1 = await loginAs(ctx, 'sv1@demo.test');
+    const png = await uploadImage(a1);
+    const draft = await a1.get(`/api/attachments/${png}/content`);
+    expect(draft.headers['cache-control']).toBe('private, no-store');
+
+    const post = await a1.post('/api/posts').send({ topic: 'STUDY', body: 'có ảnh', imageIds: [png] });
+    const view = await a1.get(`/api/attachments/${png}/content`);
+    expect(view.headers['cache-control']).toBe('private, max-age=86400, immutable');
+    expect(view.headers.vary).toContain('Cookie');
+
+    await a1.delete(`/api/posts/${post.body.id}`);
+    const gone = await a1.get(`/api/attachments/${png}/content`);
+    expect(gone.status).toBe(404);
+    expect(gone.headers['cache-control'] ?? '').not.toContain('max-age');
+  });
+
+  it('đếm bài mới hơn bài đang ở đầu danh sách', async () => {
+    const { sv1 } = await people();
+    const rows = await seedPosts(sv1.id, 4); // Bài 0 cũ nhất ... Bài 3 mới nhất
+    const agent = await loginAs(ctx, 'sv2@demo.test');
+    const count = async (query = '') => (await agent.get(`/api/feed/new-count${query}`)).body;
+
+    expect(await count(`?after=${rows[3].id}`)).toEqual({ count: 0 });
+    expect(await count(`?after=${rows[1].id}`)).toEqual({ count: 2 });
+    // Bảng tin đang trống, hoặc bài làm mốc không còn trong CSDL: mọi bài đều là mới.
+    expect(await count()).toEqual({ count: 4 });
+    expect(await count(`?after=${NIL}`)).toEqual({ count: 4 });
+
+    const event = await ctx.prisma.post.create({ data: { authorId: sv1.id, topic: 'EVENT', body: 'sự kiện' } });
+    expect(await count(`?after=${rows[3].id}`)).toEqual({ count: 1 });
+    expect(await count(`?after=${rows[3].id}&topic=STUDY`)).toEqual({ count: 0 });
+    expect(await count(`?after=${rows[3].id}&topic=EVENT`)).toEqual({ count: 1 });
+
+    // Bài đã ẩn không được đếm, nhưng vẫn làm mốc được.
+    await ctx.prisma.post.updateMany({ where: { id: { in: [event.id, rows[1].id] } }, data: { hiddenAt: new Date() } });
+    expect(await count(`?after=${rows[3].id}`)).toEqual({ count: 0 });
+    expect(await count(`?after=${rows[1].id}`)).toEqual({ count: 2 });
+
+    expect((await agent.get('/api/feed/new-count?topic=SAI')).status).toBe(422);
+    expect((await ctx.http().get('/api/feed/new-count')).status).toBe(401);
+  });
+
+  it('đếm bài mới: cùng createdAt thì xét theo id; đếm tối đa 100', async () => {
+    const { sv1 } = await people();
+    const at = new Date('2026-12-02T00:00:00Z');
+    await ctx.prisma.post.createMany({
+      data: Array.from({ length: 3 }, (_, i) => ({ authorId: sv1.id, topic: 'QA', body: `Cùng giờ ${i}`, createdAt: at })),
+    });
+    const listed = (await posts.listFeed(sv1.id, {})).items;
+    expect(await posts.countNewPosts({ after: listed[1].id })).toEqual({ count: 1 });
+
+    await ctx.prisma.post.createMany({
+      data: Array.from({ length: 120 }, (_, i) => ({ authorId: sv1.id, topic: 'QA', body: `Mới ${i}` })),
+    });
+    expect(await posts.countNewPosts({ after: listed[0].id })).toEqual({ count: 100 });
   });
 
   it('ẩn bài: chỉ MODERATOR/ADMIN; tác giả tự xóa bài mình; người khác → 403', async () => {

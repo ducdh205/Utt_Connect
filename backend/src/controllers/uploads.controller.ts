@@ -1,10 +1,13 @@
-import { Controller, Get, Header, Param, Post, Req, StreamableFile, UseInterceptors } from '@nestjs/common';
-import type { Request } from 'express';
+import { Controller, Get, Header, Param, Post, Req, Res, StreamableFile, UseInterceptors } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { CurrentUser } from '../middlewares/decorators';
 import { SingleFileUpload, type UploadedFileInfo } from '../middlewares/file-upload';
 import { type SessionUser } from '../services/auth/session.service';
 import { AttachmentsService } from '../services/chat/attachments.service';
 import { uuidParam } from '../utils/validation';
+
+/** Ảnh bài đã xóa có thể còn trong trình duyệt của người từng xem tối đa từng này giây. */
+const POST_IMAGE_MAX_AGE = 86_400;
 
 const UUID = uuidParam('Không tìm thấy tệp này.');
 
@@ -27,8 +30,16 @@ export class UploadsController {
   @Get('attachments/:id/content')
   @Header('X-Content-Type-Options', 'nosniff')
   @Header('Cache-Control', 'private, no-store')
-  async content(@CurrentUser() user: SessionUser, @Param('id', UUID) id: string) {
+  async content(
+    @CurrentUser() user: SessionUser,
+    @Param('id', UUID) id: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const file = await this.attachments.open(user.id, id);
+    if (file.cacheable) {
+      res.setHeader('Cache-Control', `private, max-age=${POST_IMAGE_MAX_AGE}, immutable`);
+      res.vary('Cookie'); // tài khoản khác trên cùng trình duyệt không dùng lại bản đã lưu
+    }
     return new StreamableFile(file.stream, { type: file.mime, disposition: file.disposition, length: file.size });
   }
 }
