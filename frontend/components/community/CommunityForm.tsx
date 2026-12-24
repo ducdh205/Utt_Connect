@@ -1,6 +1,7 @@
 'use client';
 
 /* eslint-disable @next/next/no-img-element */
+import { useQueryClient } from '@tanstack/react-query';
 import {
   COMMUNITY_BODY_MAX,
   COMMUNITY_KIND_LABELS,
@@ -27,7 +28,7 @@ import { ComposerDialog } from '@/components/ui/ComposerDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { UploadStatus } from '@/components/ui/UploadStatus';
 import { ApiError, apiFetch, errorMessage } from '@/lib/api';
-import { filtersPrice } from '@/lib/community';
+import { communityKeys, filtersPrice } from '@/lib/community';
 import { formatVnd } from '@/lib/format';
 import { vnDayKey } from '@/lib/time';
 import { pickImages, useUpload } from '@/lib/upload';
@@ -72,8 +73,16 @@ const formOf = (post?: CommunityPostDto) => ({
   photos: post?.photos.map((p, i) => ({ id: p.id, name: `Ảnh ${i + 1}` })) ?? [],
 });
 
-/** Bài mới soạn dở của từng mục. Chỉ trong bộ nhớ, như nháp tin nhắn: đăng xuất hay hết phiên đều tải lại trang. */
-const drafts = new Map<CommunityKind, ReturnType<typeof formOf>>();
+interface Draft {
+  kind: CommunityKind;
+  form: ReturnType<typeof formOf>;
+  /** Đang gửi: chưa biết có lên không, nên không mở ra để khỏi gửi hai lần. */
+  sending: boolean;
+  /** Đã gửi mà mất kết nối: bài có thể đã lên rồi. */
+  lost: boolean;
+}
+/** Bài mới soạn dở, mới nhất trước. Chỉ trong bộ nhớ, như nháp tin nhắn: đăng xuất hay hết phiên đều tải lại trang. */
+let drafts: Draft[] = [];
 
 /** Đăng bài vào mục `kind`, hoặc sửa bài khi có `post`. Ô nào hiện theo COMMUNITY_RULES. Chỉ gắn vào trang khi đang mở. */
 export function CommunityForm({
@@ -84,16 +93,27 @@ export function CommunityForm({
 }: {
   kind: CommunityKind;
   post?: CommunityPostDto;
+  /** Đóng mà không đăng, không lưu. */
   onClose: () => void;
   onSaved: (p: CommunityPostDto) => void;
 }) {
   const rule = COMMUNITY_RULES[kind];
   // Giữ bản lúc mở: bài tải lại phía sau thì chữ đang gõ không mất.
   const [initial] = useState(() => formOf(post));
-  const [form, setForm] = useState(() => (!post && drafts.get(kind)) || initial);
+  const [draft] = useState<Draft>(
+    () =>
+      (!post && drafts.find((d) => d.kind === kind && !d.sending)) || {
+        kind,
+        form: initial,
+        sending: false,
+        lost: false,
+      },
+  );
+  const [form, setForm] = useState(draft.form);
   const [errors, setErrors] = useState<Errors>({});
-  const [error, setError] = useState<React.ReactNode>(null);
+  const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const qc = useQueryClient();
   const { percent, upload, cancel } = useUpload();
   const fileRef = useRef<HTMLInputElement>(null);
   const sideHint = useId();
@@ -110,9 +130,12 @@ export function CommunityForm({
 
   // Rời trang bằng nút quay lại thì không ai hỏi: giữ lại để mở form ra là còn.
   useEffect(() => {
-    if (!post) drafts.set(kind, form);
-  }, [post, kind, form]);
-  const forget = () => void drafts.delete(kind);
+    if (post) return;
+    draft.form = form;
+    if (!dirty) forget();
+    else if (!drafts.includes(draft)) drafts.unshift(draft);
+  }, [form]);
+  const forget = () => void (drafts = drafts.filter((d) => d !== draft));
 
   function set(change: Partial<typeof form>) {
     setForm((f) => ({ ...f, ...change }));
@@ -165,36 +188,20 @@ export function CommunityForm({
     if (first) return box.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
     if (post && !dirty) return onClose();
     setSending(true);
+    draft.sending = true;
     try {
       const saved = await apiFetch<CommunityPostDto>(post ? `/community/posts/${post.id}` : '/community/posts', {
         method: post ? 'PATCH' : 'POST',
         body: JSON.stringify(post ? changes : { kind, ...changes }),
       });
-      if (!post) forget();
-      // Đã bấm nút quay lại trong lúc gửi: người dùng đang ở trang khác, đừng đổi gì của trang đó.
-      if (!box.isConnected) return;
-      onClose();
-      onSaved(saved);
+      forget();
+      // Đã bấm nút quay lại trong lúc gửi: chỉ tải lại danh sách cho đúng, ngoài ra đừng đổi gì của trang đang xem.
+      if (box.isConnected) onSaved(saved);
+      else void qc.invalidateQueries({ queryKey: communityKeys.all });
     } catch (err) {
-      // Câu trả lời không về tới thì bài mới có thể đã lên rồi.
-      const lost = !post && err instanceof ApiError && err.code === 'NETWORK';
-      setError(
-        lost ? (
-          <>
-            Mất kết nối. Hãy xem &quot;
-            <a
-              href="/community?view=mine"
-              target="_blank"
-              className="-my-2.5 inline-block py-2.5 font-semibold text-brand underline"
-            >
-              Bài của tôi
-            </a>
-            &quot; trước khi đăng lại, để không đăng trùng.
-          </>
-        ) : (
-          errorMessage(err, post ? 'Không lưu được bài.' : 'Không đăng được bài.')
-        ),
-      );
+      draft.sending = false;
+      if (!post && err instanceof ApiError && err.code === 'NETWORK') draft.lost = true;
+      else setError(errorMessage(err, post ? 'Không lưu được bài.' : 'Không đăng được bài.'));
       setSending(false);
     }
   }
@@ -413,6 +420,19 @@ export function CommunityForm({
       <UploadStatus percent={percent} onCancel={cancel} />
       <p className="text-sm text-muted">Ai xem bài cũng nhắn được cho bạn, kể cả khi bạn đang tắt nhận tin nhắn.</p>
       {error && <ErrorNote>{error}</ErrorNote>}
+      {draft.lost && !sending && (
+        <ErrorNote>
+          Mất kết nối. Hãy xem &quot;
+          <a
+            href="/community?view=mine"
+            target="_blank"
+            className="-my-2.5 inline-block py-2.5 font-semibold text-brand underline"
+          >
+            Bài của tôi
+          </a>
+          &quot; trước khi đăng lại, để không đăng trùng.
+        </ErrorNote>
+      )}
       <Button type="submit" busy={sending} busyLabel={post ? 'Đang lưu…' : 'Đang đăng…'} disabled={busy}>
         {post ? 'Lưu' : 'Đăng bài'}
       </Button>

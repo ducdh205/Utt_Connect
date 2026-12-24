@@ -980,6 +980,98 @@ for (const width of [375, 1280])
       await expect(composer(page).getByLabel('Nội dung')).toHaveValue('');
     });
 
+    test('đang gửi mà quay lại rồi mở form: không có bài đang gửi để gửi lần nữa; bài lên thì tự hiện, chữ mới gõ còn nguyên', async ({
+      page,
+    }) => {
+      await loginDemo(page);
+      const n = Date.now();
+      await page.goto('/menu');
+      await main(page).getByRole('link', { name: 'Cộng đồng' }).click();
+      await postButton(page).click();
+      const form = composer(page);
+      await form.getByLabel('Nội dung').fill(`Bài gửi chậm ${n}`);
+      let release = () => {};
+      const held = new Promise<void>((done) => (release = done));
+      await page.route('**/api/community/posts', async (r) => (await held, r.continue()));
+      const sent = submitNew(page);
+      await expect(form.getByRole('button', { name: 'Đang đăng…' })).toBeVisible();
+      await page.goBack();
+      await main(page).getByRole('link', { name: 'Cộng đồng' }).click();
+      await expect(cards(page).or(page.getByText('Chưa có bài nào')).first()).toBeVisible();
+      await postButton(page).click();
+      await expect(form.getByLabel('Nội dung')).toHaveValue('');
+      await form.getByLabel('Nội dung').fill(`Bài thứ hai ${n}`);
+      release();
+      await sent;
+      await expect(card(page, `Bài gửi chậm ${n}`)).toHaveCount(1);
+      await expect(form.getByLabel('Nội dung')).toHaveValue(`Bài thứ hai ${n}`);
+      await submitNew(page);
+      await expect(card(page, `Bài thứ hai ${n}`)).toHaveCount(1);
+      await expect(card(page, `Bài gửi chậm ${n}`)).toHaveCount(1);
+      await postButton(page).click();
+      await expect(form.getByLabel('Nội dung')).toHaveValue('');
+    });
+
+    test('mất kết nối sau khi đã quay lại: nháp trở về kèm câu nhắc, không đè chữ mới gõ; đồng ý bỏ thì hết', async ({
+      page,
+    }) => {
+      await loginDemo(page);
+      const n = Date.now();
+      page.on('dialog', (d) => void d.accept());
+      await page.goto('/menu');
+      const enter = async () => {
+        await main(page).getByRole('link', { name: 'Cộng đồng' }).click();
+        await postButton(page).click();
+      };
+      const form = composer(page);
+      const body = form.getByLabel('Nội dung');
+      const lost = form.getByRole('alert').filter({ hasText: 'Mất kết nối. Hãy xem "Bài của tôi"' });
+      await enter();
+      await body.fill(`Bài mất mạng ${n}`);
+      let release = () => {};
+      const held = new Promise<void>((done) => (release = done));
+      await page.route('**/api/community/posts', async (r) => (await held, r.abort()));
+      const failed = page.waitForEvent('requestfailed', (r) => r.method() === 'POST');
+      await form.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+      await expect(form.getByRole('button', { name: 'Đang đăng…' })).toBeVisible();
+      await page.goBack();
+      await enter();
+      await body.fill(`Bài mới gõ ${n}`);
+      release();
+      await failed;
+      await expect(body).toHaveValue(`Bài mới gõ ${n}`);
+      await expect(lost).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(form).toHaveCount(0);
+
+      // Bài gửi hỏng vẫn còn, và câu nhắc theo nó qua mỗi lần rời trang.
+      await postButton(page).click();
+      await expect(body).toHaveValue(`Bài mất mạng ${n}`);
+      await expect(lost).toBeVisible();
+      await page.goBack();
+      await enter();
+      await expect(body).toHaveValue(`Bài mất mạng ${n}`);
+      await expect(lost).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(form).toHaveCount(0);
+      await postButton(page).click();
+      await expect(body).toHaveValue('');
+      await expect(lost).toHaveCount(0);
+    });
+
+    test('đang sửa mà bài bị xóa ở nơi khác: đóng form thì thấy lý do, không còn nút bấm', async ({ page }) => {
+      await loginDemo(page);
+      const id = await addPost(page, { ...ROOM, title: `Phòng mất lúc sửa ${Date.now()}` });
+      await page.goto(`/community/${id}`);
+      await openMenu(page);
+      await page.getByRole('menuitem', { name: 'Sửa bài' }).click();
+      await expect(composer(page)).toBeVisible();
+      expect((await page.request.delete(`/api/community/posts/${id}`)).ok()).toBeTruthy();
+      await page.keyboard.press('Escape');
+      await expect(main(page).getByRole('alert')).toHaveText('Không tìm thấy bài đăng này.');
+      await expect(page.getByRole('button', { name: 'Đánh dấu đã xong' })).toHaveCount(0);
+    });
+
     test('ảnh trong bài soạn dở không dùng được nữa: lỗi hiện rõ, bỏ ảnh ra thì đăng được', async ({ page }) => {
       await loginDemo(page);
       const body = `Ảnh đã mất ${Date.now()}`;
@@ -1069,6 +1161,75 @@ for (const width of [375, 1280])
       await expect(card(page, title)).toHaveCount(0);
     });
   });
+
+for (const how of ['link', 'nút quay lại của trình duyệt']) {
+  const goBack = (page: Page) =>
+    how === 'link' ? page.getByRole('link', { name: 'Về Cộng đồng' }).click() : page.goBack();
+  const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
+
+  test(`375px, khung lọc đang mở, về bằng ${how}: khung còn mở, đúng chỗ đang xem; tải lại trang thì khung gập`, async ({
+    page,
+  }) => {
+    await loginDemo(page);
+    const n = Date.now();
+    for (let i = 0; i < 14; i++) await addPost(page, { ...ROOM, title: `Phòng lọc mở ${n} số ${i}.` });
+    await page.goto(`/community?kind=ROOM&q=${n}`);
+    await openFilters(page);
+    await expect(page.getByLabel('Bên đăng')).toBeVisible();
+    const opened = card(page, `Phòng lọc mở ${n} số 2.`);
+    await opened.scrollIntoViewIfNeeded();
+    const at = await scrollY(page);
+    expect(at).toBeGreaterThan(500);
+    await opened.click();
+    await expect(page.getByTestId('community-post')).toBeVisible();
+    await goBack(page);
+    await expect(opened).toBeInViewport();
+    await page.waitForLoadState('networkidle');
+    expect(Math.abs((await scrollY(page)) - at)).toBeLessThan(5);
+    await expect(page.getByLabel('Bên đăng')).toBeVisible();
+    await page.reload();
+    await expect(search(page)).toBeVisible();
+    await expect(page.getByLabel('Bên đăng')).toBeHidden();
+  });
+
+  test(`375px, chặn người đăng của bài ở sâu trong danh sách, về bằng ${how}: ở đầu trang`, async ({
+    page,
+    browser,
+  }) => {
+    await loginDemo(page);
+    const n = Date.now();
+    await page.goto('/community');
+    const other = await openAs(browser, page, 'sv2@demo.test');
+    const author = (await (await other.request.get('/api/me')).json()) as { id: string; name: string };
+    const title = `Phòng người bị chặn ${n}`;
+    const res = await other.request.post('/api/community/posts', { data: { ...ROOM, title } });
+    const { id } = (await res.json()) as { id: string };
+    try {
+      for (let i = 0; i < 26; i++) await addPost(page, { ...ROOM, title: `Phòng còn lại ${n} số ${i}.` });
+      page.on('dialog', (d) => void d.accept());
+      await page.goto(`/community?kind=ROOM&q=${n}`);
+      await expect(cards(page)).toHaveCount(20);
+      await cards(page).last().scrollIntoViewIfNeeded();
+      await card(page, title).click();
+      await openMenu(page);
+      await page.route('**/api/community/posts?**', async (r) => {
+        await new Promise((done) => setTimeout(done, 300));
+        await r.continue();
+      });
+      await page.getByRole('menuitem', { name: `Chặn ${author.name}` }).click();
+      await expect(main(page).getByRole('status')).toContainText('Đã chặn');
+      await goBack(page);
+      await expect(cards(page).first()).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      expect(await scrollY(page)).toBe(0);
+      await expect(card(page, title)).toHaveCount(0);
+    } finally {
+      await page.request.delete(`/api/blocks/${author.id}`);
+      await other.request.delete(`/api/community/posts/${id}`);
+      await other.context().close();
+    }
+  });
+}
 
 test('375×667: thấy trọn bài đầu tiên của Phòng trọ mà không cuộn; vùng bấm đủ 44px', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });

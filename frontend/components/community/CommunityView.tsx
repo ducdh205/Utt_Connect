@@ -46,6 +46,9 @@ function Collected({ view }: { view: keyof typeof VIEWS }) {
   );
 }
 
+/** Điện thoại: khung lọc đang mở. Nhớ qua lúc xem một bài, không thì về lại danh sách bị lệch chỗ. */
+let filtersWereOpen = false;
+
 function Browse() {
   const qc = useQueryClient();
   const filter = readFilter(useSearchParams());
@@ -54,7 +57,8 @@ function Browse() {
   /** Mục đang soạn bài. Mục đang xem đổi (nút quay lại) thì đóng form, bài soạn dở vẫn được nhớ. */
   const [composing, setComposing] = useState<CommunityKind | null>(null);
   if (composing && composing !== kind) setComposing(null);
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(filtersWereOpen);
+  const openFilters = (open: boolean) => setFiltersOpen((filtersWereOpen = open));
   const filtering = isFiltering(filter);
 
   const clear = (k: CommunityKind) => window.history.replaceState(null, '', filterUrl(noFilter(k)));
@@ -94,7 +98,7 @@ function Browse() {
           <CommunityFilters
             filter={filter}
             open={filtersOpen}
-            onOpen={setFiltersOpen}
+            onOpen={openFilters}
             onChange={(f) => window.history.replaceState(null, '', filterUrl(f))}
           />
           <CommunityList
@@ -140,6 +144,7 @@ function Browse() {
           kind={composing}
           onClose={() => setComposing(null)}
           onSaved={() => {
+            setComposing(null);
             clear(composing);
             void qc.resetQueries({ queryKey: communityKeys.all });
           }}

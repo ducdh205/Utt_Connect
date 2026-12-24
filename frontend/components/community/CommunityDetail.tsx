@@ -74,13 +74,15 @@ export function CommunityDetail({ id }: { id: string }) {
     void run(name, async () => (await apiFetch(`${path}/${action}`, { method }), refresh()), fallback);
 
   const spot = listOf(id);
+  // Vừa chặn thì danh sách tải lại từ đầu, chỗ cuộn cũ không còn đúng.
+  const place = replacedBy ? undefined : spot;
   const listUrl = spot?.url ?? (p ? filterUrl(noFilter(p.kind)) : '/community');
   const back = (
     <Link
       href={listUrl}
       // Có chỗ cũ thì danh sách tự cuộn về đó, router đừng cuộn lên đầu trang.
-      scroll={!spot}
-      onNavigate={() => returnTo(spot)}
+      scroll={!place}
+      onNavigate={() => returnTo(place)}
       className="flex min-h-11 items-center gap-1.5 self-start font-semibold text-brand"
     >
       <ArrowLeft size={20} aria-hidden />
@@ -241,8 +243,13 @@ export function CommunityDetail({ id }: { id: string }) {
         <CommunityForm
           kind={p.kind}
           post={p}
-          onClose={() => setEditing(false)}
+          onClose={() => {
+            setEditing(false);
+            // Bài có thể đã bị ẩn trong lúc sửa.
+            void q.refetch();
+          }}
           onSaved={(saved) => {
+            setEditing(false);
             qc.setQueryData(communityKeys.one(id), saved);
             void refresh();
           }}
