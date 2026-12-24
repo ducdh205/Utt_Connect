@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   attachmentUrl,
   needsApproval,
@@ -25,7 +25,7 @@ import {
 } from '../../models/feed.model';
 import { toGroupRef } from '../../models/group.model';
 import { pickInOrder, unique } from '../../utils/collections';
-import { conflict, forbidden, invalid, notFound } from '../../utils/errors';
+import { conflict, errorMessage, forbidden, invalid, notFound } from '../../utils/errors';
 import {
   clampLimit,
   cursorPage,
@@ -58,6 +58,8 @@ const editNeedsApproval = (r: PostRow): boolean =>
 /** Bài viết trên bảng tin. "Xóa" và "ẩn" đều là ẩn mềm: ghi hiddenAt, không xóa dòng. */
 @Injectable()
 export class PostsService {
+  private readonly logger = new Logger(PostsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly users: UsersService,
@@ -144,23 +146,28 @@ export class PostsService {
     return this.getPost(authorId, postId);
   }
 
-  /** Báo trưởng và phó nhóm có bài hoặc bản sửa cần duyệt. */
+  /** Báo trưởng và phó nhóm có bài hoặc bản sửa cần duyệt. Bài đã lưu xong nên lỗi ở đây chỉ ghi log. */
   async notifyReviewers(
     authorId: string,
     group: { id: string; name: string },
     body: string,
     title: (author: string, group: string) => string,
   ): Promise<void> {
-    const managers = await this.prisma.socialGroupMember.findMany({
-      where: { groupId: group.id, status: 'ACTIVE', role: { in: ['LEADER', 'DEPUTY'] } },
-      select: { userId: true },
-    });
-    const author = (await this.users.findById(authorId))?.name ?? 'Một người';
-    await this.notifications.notify(
-      managers.map((m) => m.userId),
-      'group.post_pending',
-      { title: title(author, group.name), body: excerpt(body), url: `/groups/${group.id}?tab=manage` },
-    );
+    try {
+      const managers = await this.prisma.socialGroupMember.findMany({
+        where: { groupId: group.id, status: 'ACTIVE', role: { in: ['LEADER', 'DEPUTY'] } },
+        select: { userId: true },
+      });
+      const author = (await this.users.findById(authorId))?.name ?? 'Một người';
+      await this.notifications.notify(
+        managers.map((m) => m.userId),
+        'group.post_pending',
+        { title: title(author, group.name), body: excerpt(body), url: `/groups/${group.id}?tab=manage` },
+        { groupId: group.id },
+      );
+    } catch (e) {
+      this.logger.error(`Không báo được bài chờ duyệt: ${errorMessage(e)}`);
+    }
   }
 
   /**
@@ -262,19 +269,27 @@ export class PostsService {
     opts: { title: (name: string) => string; body?: string; once?: boolean },
   ): Promise<void> {
     try {
-      const post = await this.prisma.post.findUnique({ where: { id: postId }, select: { authorId: true, body: true } });
+      const post = await this.prisma.post.findUnique({
+        where: { id: postId },
+        select: { authorId: true, body: true, groupId: true },
+      });
       if (!post || post.authorId === actorId) return;
       // Đã rời nhóm thì không được biết chuyện trong nhóm qua thông báo.
       if (!(await this.access.canSeePost(post.authorId, postId))) return;
       if (opts.once && (await this.wasNotified(post.authorId, type, postId, actorId))) return;
       const actor = await this.users.findById(actorId);
-      await this.notifications.notify([post.authorId], type, {
-        title: opts.title(actor?.name ?? 'Một người'),
-        body: opts.body ?? excerpt(post.body),
-        url: `/?post=${postId}`,
-        postId,
-        actorId,
-      });
+      await this.notifications.notify(
+        [post.authorId],
+        type,
+        {
+          title: opts.title(actor?.name ?? 'Một người'),
+          body: opts.body ?? excerpt(post.body),
+          url: `/?post=${postId}`,
+          postId,
+          actorId,
+        },
+        { groupId: post.groupId ?? undefined, actorId },
+      );
     } catch {
       // Thông báo là phụ: không chặn thích/bình luận.
     }

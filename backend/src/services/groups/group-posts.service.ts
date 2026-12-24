@@ -1,24 +1,31 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { attachmentUrl, GROUP_PINS_MAX, needsApproval, type GroupImageDto, type Page, type PostDto } from '@utt/shared';
 import { PrismaService } from '../../config/prisma.service';
 import { WAITING_POST, type CreatePostInput } from '../../models/feed.model';
 import { seenPostSchema } from '../../models/group.model';
-import { conflict, notFound } from '../../utils/errors';
+import { conflict, errorMessage, notFound } from '../../utils/errors';
 import { clampLimit, cursorPage, NEWEST_FIRST, olderThanCursor, type PageOptions } from '../../utils/pagination';
 import { excerpt } from '../../utils/text';
 import { parseInput } from '../../utils/validation';
 import { PostsService } from '../feed/posts.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { UsersService } from '../users/users.service';
 import { GroupAccessService } from './group-access.service';
+
+type NamedGroup = { id: string; name: string };
+type LivePost = { id: string; authorId: string; body: string };
 
 /** Bài trong hội nhóm: đăng, duyệt, ghim, ảnh. Bình luận, cảm xúc, sửa, xóa đi chung đường với bài thường. */
 @Injectable()
 export class GroupPostsService {
+  private readonly logger = new Logger(GroupPostsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: GroupAccessService,
     private readonly posts: PostsService,
     private readonly notifications: NotificationsService,
+    private readonly users: UsersService,
   ) {}
 
   /** Nhóm bật duyệt bài thì bài của thành viên thường phải chờ. */
@@ -28,6 +35,7 @@ export class GroupPostsService {
     const post = await this.posts.createPost(userId, input, { groupId, pending });
     if (pending)
       await this.posts.notifyReviewers(userId, group, post.body, (name, g) => `${name} gửi bài chờ duyệt trong ${g}`);
+    else await this.announce(group, { id: post.id, authorId: userId, body: post.body }).catch(this.logFailure);
     return post;
   }
 
@@ -82,16 +90,51 @@ export class GroupPostsService {
       const waiting = await this.prisma.post.count({ where: { id: postId, groupId, ...WAITING_POST } });
       throw conflict(waiting ? 'Bài vừa được sửa, hãy xem lại bản mới.' : 'Bài này không còn chờ duyệt.');
     }
-    // Tác giả đã rời nhóm thì không gửi nữa.
-    const author = await this.access.findGroup(post.authorId, groupId);
+    await this.tellAuthor(group, { ...post, body: seen.body }, approved, !!edited).catch(this.logFailure);
+    if (first && approved) await this.announce(group, post).catch(this.logFailure);
+  }
+
+  /** Bài đã lưu xong nên không báo được tin thì chỉ ghi log. */
+  private readonly logFailure = (e: unknown) => this.logger.error(`Không báo được tin của nhóm: ${errorMessage(e)}`);
+
+  /** Báo tác giả bài hoặc bản sửa được duyệt hay không. Tác giả đã rời nhóm thì không gửi nữa. */
+  private async tellAuthor(group: NamedGroup, post: LivePost, approved: boolean, edited: boolean): Promise<void> {
+    const author = await this.access.findGroup(post.authorId, group.id);
     if (!author?.isMember) return;
     const what = edited ? `Bản sửa bài của bạn trong ${group.name}` : `Bài của bạn trong ${group.name}`;
     const refused = edited ? 'không được duyệt, bài cũ vẫn giữ nguyên' : 'bị từ chối';
-    await this.notifications.notify([post.authorId], approved ? 'group.post_approved' : 'group.post_rejected', {
-      title: `${what} ${approved ? 'đã được duyệt' : refused}`,
-      body: excerpt(seen.body),
-      url: approved || edited ? `/?post=${postId}` : `/groups/${groupId}`,
+    await this.notifications.notify(
+      [post.authorId],
+      approved ? 'group.post_approved' : 'group.post_rejected',
+      {
+        title: `${what} ${approved ? 'đã được duyệt' : refused}`,
+        body: excerpt(post.body),
+        url: approved || edited ? `/?post=${post.id}` : `/groups/${group.id}`,
+      },
+      { groupId: group.id },
+    );
+  }
+
+  /** Bài vừa lên: báo thành viên đã chọn "Mọi bài mới", trừ người viết. */
+  private async announce(group: NamedGroup, post: LivePost): Promise<void> {
+    const members = await this.prisma.socialGroupMember.findMany({
+      where: { groupId: group.id, status: 'ACTIVE', notify: 'ALL', userId: { not: post.authorId } },
+      select: { userId: true },
     });
+    if (members.length === 0) return;
+    const author = (await this.users.findById(post.authorId))?.name ?? 'Một người';
+    await this.notifications.notify(
+      members.map((m) => m.userId),
+      'group.post_new',
+      {
+        title: `${author} đăng bài trong ${group.name}`,
+        body: excerpt(post.body),
+        url: `/?post=${post.id}`,
+        groupName: group.name,
+        count: 1,
+      },
+      { groupId: group.id, actorId: post.authorId },
+    );
   }
 
   async pin(actorId: string, groupId: string, postId: string): Promise<void> {

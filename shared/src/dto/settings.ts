@@ -1,3 +1,5 @@
+import type { GroupNotifyLevel } from './groups';
+
 /** Mức nhận thông báo, từ ồn nhất tới im lặng nhất. */
 export const NOTIFY_LEVELS = ['PUSH', 'APP', 'OFF'] as const;
 export type NotifyLevel = (typeof NOTIFY_LEVELS)[number];
@@ -6,10 +8,6 @@ export const NOTIFY_LEVEL_LABELS: Record<NotifyLevel, string> = {
   APP: 'Chỉ hiện trong ứng dụng',
   OFF: 'Tắt',
 };
-
-/** Mức im lặng hơn trong hai mức. */
-export const quieter = (a: NotifyLevel, b: NotifyLevel): NotifyLevel =>
-  NOTIFY_LEVELS.indexOf(a) > NOTIFY_LEVELS.indexOf(b) ? a : b;
 
 export const NOTIFY_CATEGORIES = ['CLASS', 'DEADLINE', 'COMMENT', 'REACTION', 'QA', 'GROUP', 'MESSAGE'] as const;
 export type NotifyCategory = (typeof NOTIFY_CATEGORIES)[number];
@@ -57,7 +55,7 @@ export const NOTIFY_RULES: Record<NotifyCategory, NotifyRule> = {
   },
   GROUP: {
     label: 'Hội nhóm',
-    hint: 'Lời mời, yêu cầu vào nhóm, bài chờ duyệt, bài được duyệt hoặc bị từ chối.',
+    hint: 'Lời mời, yêu cầu vào nhóm, bài chờ duyệt, bài được duyệt hoặc bị từ chối, bài mới của nhóm bạn đã bật.',
     levels: NOTIFY_LEVELS,
     types: ['group.'],
   },
@@ -80,4 +78,6 @@ export function categoryOf(type: string): NotifyCategory | null {
 /** `GET /me/notification-settings` */
 export interface NotifySettingsDto {
   levels: Record<NotifyCategory, NotifyLevel>;
+  /** Hội nhóm đang tham gia, xếp theo tên. */
+  groups: { id: string; name: string; level: GroupNotifyLevel; isManager: boolean }[];
 }

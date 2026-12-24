@@ -4,6 +4,7 @@ import {
   GROUP_DESCRIPTION_MAX,
   GROUP_MEMBER_STATUSES,
   GROUP_NAME_MAX,
+  GROUP_NOTIFY_LEVELS,
   GROUP_RULES_MAX,
   GROUP_VISIBILITIES,
   type SocialGroupRefDto,
@@ -48,6 +49,11 @@ export const seenPostSchema = z.object(
 
 export const memberStatusSchema = z.enum(GROUP_MEMBER_STATUSES, { error: 'Trạng thái thành viên không hợp lệ.' });
 export const memberRoleSchema = z.enum(['DEPUTY', 'MEMBER'], { error: 'Vai trò trong nhóm không hợp lệ.' });
+const NOTIFY_INVALID = 'Mức thông báo của nhóm không hợp lệ.';
+export const groupNotifySchema = z.object(
+  { level: z.enum(GROUP_NOTIFY_LEVELS, { error: NOTIFY_INVALID }) },
+  { error: NOTIFY_INVALID },
+);
 export const memberIdSchema = z.object(
   { userId: z.uuid({ error: 'Hãy chọn một người.' }) },
   { error: 'Hãy chọn một người.' },

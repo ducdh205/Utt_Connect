@@ -102,6 +102,12 @@ enum GroupRole {
   MEMBER
 }
 
+enum GroupNotifyLevel {
+  ALL
+  RELATED
+  OFF
+}
+
 enum GroupMemberStatus {
   ACTIVE
   REQUESTED
@@ -682,6 +688,7 @@ model SocialGroupMember {
   userId    String
   role      GroupRole         @default(MEMBER)
   status    GroupMemberStatus @default(ACTIVE)
+  notify    GroupNotifyLevel  @default(RELATED)
   joinedAt  DateTime?
 
   group SocialGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)

@@ -59,6 +59,12 @@ export class SocialGroupsController {
     return OK;
   }
 
+  /** Mức thông báo của nhóm này, chỉ cho người đang đăng nhập. */
+  @Patch(':id/notify')
+  setNotify(@CurrentUser() user: SessionUser, @Param('id', GROUP_ID) id: string, @Body() body: unknown) {
+    return this.members.setNotify(user.id, id, body);
+  }
+
   // ---------- thành viên ----------
 
   @Post(':id/join')

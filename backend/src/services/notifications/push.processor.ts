@@ -1,5 +1,4 @@
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
-import { categoryOf } from '@utt/shared';
 import type { Job, Worker } from 'bullmq';
 import { ENV, type Env } from '../../config/env';
 import { NOTIFICATIONS_QUEUE_NAME, startWorker, workersEnabled } from '../../config/queues';
@@ -32,8 +31,8 @@ export class PushProcessor implements OnApplicationBootstrap, OnModuleDestroy {
     if (job.name !== PUSH_JOB) return;
     const n = await this.notifications.getById(job.data.notificationId);
     if (!n || n.readAt) return;
-    // Người nhận có thể vừa hạ mức trong lúc job chờ.
-    const levels = await this.settings.levelsFor([job.data.userId], categoryOf(n.type));
+    // Người nhận có thể vừa hạ mức của loại này hoặc của nhóm trong lúc job chờ.
+    const levels = await this.settings.levelsFor([job.data.userId], n.type, n.payload.groupId as string | undefined);
     if (levels.get(job.data.userId) !== 'PUSH') return;
     await this.push.send(job.data.userId, {
       title: n.payload.title,

@@ -42,6 +42,7 @@ const TYPES: Record<string, string | null> = {
   'group.post_pending': 'GROUP',
   'group.post_approved': 'GROUP',
   'group.post_rejected': 'GROUP',
+  'group.post_new': 'GROUP',
   'group.role': null,
   'user.restricted': null,
   'user.unrestricted': null,
@@ -97,7 +98,7 @@ describe('chọn mức cho từng loại thông báo', () => {
   };
 
   it('chưa chỉnh gì: mọi loại đều báo ra màn hình, không lưu dòng nào', async () => {
-    expect((await a1.get(SETTINGS).expect(200)).body).toEqual({ levels: ALL_PUSH });
+    expect((await a1.get(SETTINGS).expect(200)).body).toEqual({ levels: ALL_PUSH, groups: [] });
     expect(await saved(sv1.id)).toEqual([]);
     for (const type of Object.keys(TYPES)) await notifications.notify([sv1.id], type, PAYLOAD);
     expect(await inApp(sv1.id)).toEqual(Object.keys(TYPES).sort());

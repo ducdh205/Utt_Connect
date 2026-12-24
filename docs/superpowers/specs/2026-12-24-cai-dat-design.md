@@ -68,7 +68,7 @@ Hiện trạng đọc từ mã:
 - Tin trong nhóm chat của lớp không đẩy, vì một lớp có thể nhắn hàng trăm tin một ngày.
 
 **Theo từng nhóm.** Mỗi hội nhóm đang tham gia chọn: **Mọi bài mới**, **Việc liên quan đến bạn** (duyệt bài, bình luận bài của bạn; mặc định, đúng như hiện nay), **Tắt**. Chỉnh được ở đây và ngay trong trang nhóm.
-- "Mọi bài mới" chỉ tính bài đã lên, không báo người viết và không báo bài của người đang chặn nhau với mình. Chưa đọc thông báo trước mà nhóm có thêm bài thì cộng dồn ("Nhóm X có 3 bài mới"), không đẩy thêm. **(tự quyết)**
+- "Mọi bài mới" chỉ tính bài đã lên, không báo người viết và không báo bài của người đang chặn nhau với mình. Chưa đọc thông báo trước mà nhóm có thêm bài thì cộng dồn ("CLB Guitar có 3 bài mới"), không đẩy thêm. **(tự quyết)**
 - "Tắt" thì không nhận gì từ nhóm đó, kể cả bình luận và cảm xúc dưới bài mình đăng trong nhóm.
 - Trưởng, phó nhóm chọn "Tắt" thì được nhắc: "Bạn sẽ không biết khi có người xin vào hoặc bài chờ duyệt". Vẫn cho chọn.
 - Loại và nhóm khác nhau thì theo mức im lặng hơn. Bình luận và cảm xúc trong nhóm so giữa loại Bình luận hoặc Cảm xúc với mức của nhóm. Loại Hội nhóm đang Tắt mà mở ô chọn của nhóm thì thấy ngay: "Bạn đang tắt thông báo Hội nhóm nên chưa nhận được", kèm nút bật lại.

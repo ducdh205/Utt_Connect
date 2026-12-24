@@ -1,4 +1,4 @@
-import { categoryOf, NOTIFY_CATEGORIES, NOTIFY_RULES, quieter } from '../src/dto/settings';
+import { categoryOf, NOTIFY_CATEGORIES, NOTIFY_RULES } from '../src/dto/settings';
 
 describe('mức thông báo theo loại', () => {
   it.each([
@@ -19,14 +19,6 @@ describe('mức thông báo theo loại', () => {
     ['x.section.archived', null],
     ['post.commented.x', null],
   ])('%s → %s', (type, category) => expect(categoryOf(type)).toBe(category));
-
-  it('lấy mức im lặng hơn', () => {
-    expect(quieter('PUSH', 'APP')).toBe('APP');
-    expect(quieter('APP', 'PUSH')).toBe('APP');
-    expect(quieter('OFF', 'APP')).toBe('OFF');
-    expect(quieter('PUSH', 'OFF')).toBe('OFF');
-    expect(quieter('PUSH', 'PUSH')).toBe('PUSH');
-  });
 
   it('việc của lớp và hạn nộp không tắt hẳn được, tin nhắn riêng không có mức chỉ hiện trong ứng dụng', () => {
     const levels = Object.fromEntries(NOTIFY_CATEGORIES.map((c) => [c, NOTIFY_RULES[c].levels]));
