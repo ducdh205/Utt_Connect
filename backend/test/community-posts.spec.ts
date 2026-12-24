@@ -435,6 +435,15 @@ describe('bài Cộng đồng: đăng, xem, sửa, xóa, liên hệ', () => {
       expect(log.map((l) => l.action).sort()).toEqual(['community_post.hide', 'community_post.unhide']);
     });
 
+    it('ký tự \\u0000 trong lý do hoặc mã nội dung → 422', async () => {
+      const { id } = await make('ROOM');
+      const send = (change: Input) =>
+        viewer.post('/api/reports').send({ targetType: 'CLASSIFIED', targetId: id, reason: 'Vi phạm', ...change });
+      expect((await send({ reason: 'a\u0000b' })).status).toBe(422);
+      expect((await send({ targetId: 'a\u0000b' })).status).toBe(422);
+      expect((await send({})).status).toBe(201);
+    });
+
     it('sai loại so với mục → 404; bài của mình → 422', async () => {
       const [tutor, room] = [await make('TUTOR'), await make('ROOM')];
       expect((await report('CLASSIFIED', tutor.id)).status).toBe(404);

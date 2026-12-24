@@ -1,4 +1,5 @@
 import { ParseUUIDPipe } from '@nestjs/common';
+import { toSearch } from '@utt/shared';
 import { z } from 'zod';
 import { invalid, notFound } from './errors';
 
@@ -20,12 +21,23 @@ export const trimmedText = (messages: { invalid: string; empty: string; tooLong:
     .transform((s) => s.normalize('NFC').trim())
     .pipe(z.string().min(1, messages.empty).max(max, messages.tooLong));
 
+/** Postgres không lưu, không so được chuỗi có ký tự này. */
+export const isStorable = (text: string) => !text.includes('\u0000');
+
+export const isBlank = (value: unknown) =>
+  value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
+
 /** Chuỗi bắt buộc của trường `label`, đã chuẩn hóa. */
 export function requireText(value: unknown, label: string, max: number): string {
   const text = typeof value === 'string' ? value.normalize('NFC').trim() : '';
   if (!text) throw invalid(`${label} không được để trống.`);
   if (text.length > max) throw invalid(`${label} tối đa ${max} ký tự.`);
-  // Postgres không lưu được ký tự này.
-  if (text.includes('\u0000')) throw invalid(`${label} có ký tự không hợp lệ.`);
+  if (!isStorable(text)) throw invalid(`${label} có ký tự không hợp lệ.`);
   return text;
 }
+
+const SEARCH_MAX = 100;
+
+/** Chữ tìm người dùng gõ, đã bỏ dấu; để trống thì chuỗi rỗng. */
+export const parseSearch = (value: unknown): string =>
+  isBlank(value) ? '' : toSearch(requireText(value, 'Từ tìm kiếm', SEARCH_MAX));

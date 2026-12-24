@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { COMMUNITY_KINDS, isStaff, type CommunityPostDto, type ConversationDto, type Page } from '@utt/shared';
+import { isStaff, type CommunityPostDto, type ConversationDto, type Page } from '@utt/shared';
 import { CLOCK, type Clock } from '../../config/clock';
 import { PrismaService } from '../../config/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
@@ -8,9 +8,11 @@ import {
   dayOf,
   fieldsOf,
   parseCommunityFields,
+  parseCommunityFilter,
   parseCourseId,
   parsePhotoIds,
-  requireOneOf,
+  requireCourseKind,
+  requireKind,
   toColumns,
   toCommunityPostDto,
   type CommunityFields,
@@ -28,8 +30,6 @@ import { SafetyService } from '../moderation/safety.service';
 import { UsersService } from '../users/users.service';
 import { CommunityAccessService } from './community-access.service';
 
-const KIND_LABEL = 'Mục';
-
 /** Bài Cộng đồng của cả sáu mục. Ô nào của mục nào nằm ở COMMUNITY_RULES. "Xóa" là ẩn mềm: ghi hiddenAt. */
 @Injectable()
 export class CommunityPostsService {
@@ -46,7 +46,7 @@ export class CommunityPostsService {
 
   async create(userId: string, input: CommunityPostInput): Promise<CommunityPostDto> {
     await this.safety.assertNotRestricted(userId, 'POST');
-    const kind = requireOneOf(input.kind, COMMUNITY_KINDS, KIND_LABEL);
+    const kind = requireKind(input.kind);
     const fields = parseCommunityFields(kind, input, this.today());
     const photoIds = parsePhotoIds(input.photoIds);
     await this.classes.findCourseId(fields.courseId);
@@ -68,8 +68,8 @@ export class CommunityPostsService {
     const limit = clampLimit(q.limit);
     const rows = await this.prisma.communityPost.findMany({
       where: {
-        ...(await this.access.visibleTo(userId)),
-        kind: requireOneOf(q.kind, COMMUNITY_KINDS, KIND_LABEL),
+        ...parseCommunityFilter(q),
+        ...(await this.access.listedFor(userId)),
         ...olderThanCursor(q.cursor),
       },
       orderBy: NEWEST_FIRST,
@@ -78,6 +78,15 @@ export class CommunityPostsService {
     });
     const { items, nextCursor } = cursorPage(rows, limit);
     return { items: await this.toDtos(userId, items), nextCursor };
+  }
+
+  /** Các môn đang có bài trong mục này, để chọn khi lọc. */
+  async courses(userId: string, kind: unknown) {
+    return this.prisma.course.findMany({
+      where: { communityPosts: { some: { kind: requireCourseKind(kind), ...(await this.access.listedFor(userId)) } } },
+      select: { id: true, code: true, name: true },
+      orderBy: { code: 'asc' },
+    });
   }
 
   /**

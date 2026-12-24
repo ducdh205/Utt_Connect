@@ -244,6 +244,7 @@ describe('market: chợ sinh viên', () => {
     await expect(listings.createListing(seller.id, { ...base, category: '' })).rejects.toMatchObject({ status: 422 });
     await expect(listings.createListing(seller.id, { ...base, category: 'Phương tiện' })).rejects.toMatchObject({ status: 422 });
     await expect(listings.createListing(seller.id, { ...base, courseId: NIL })).rejects.toMatchObject({ status: 422 });
+    await expect(listings.createListing(seller.id, { ...base, courseId: 'a\u0000b' })).rejects.toMatchObject({ status: 422 });
     await expect(listings.createListing(seller.id, { ...base, photoIds: [NIL] })).rejects.toMatchObject({ status: 422 });
     await expect(listings.createListing(seller.id, { ...base, price: 0 })).resolves.toMatchObject({ price: 0 });
     const agent = await loginAs(ctx, 'ban@demo.test');

@@ -23,6 +23,11 @@ export class CommunityAccessService {
     return { hiddenAt: null, authorId: { notIn: await this.safety.blockedWith(viewerId) } };
   }
 
+  /** Bài còn nằm trong danh sách chung: xem được và chưa xong. Bài đã xong thì chỉ còn mở bằng link. */
+  async listedFor(viewerId: string): Promise<Prisma.CommunityPostWhereInput> {
+    return { ...(await this.visibleTo(viewerId)), doneAt: null };
+  }
+
   async find(viewerId: string, id: string): Promise<CommunityRow | null> {
     return this.prisma.communityPost.findFirst({
       where: { id, ...(await this.visibleTo(viewerId)) },

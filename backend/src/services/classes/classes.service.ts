@@ -4,9 +4,14 @@ import { CLOCK, type Clock } from '../../config/clock';
 import { PrismaService } from '../../config/prisma.service';
 import { unique } from '../../utils/collections';
 import { conflict, forbidden, invalid, notFound } from '../../utils/errors';
+import { containsPattern } from '../../utils/text';
+import { isStorable, parseSearch } from '../../utils/validation';
 import { SafetyService } from '../moderation/safety.service';
 
 const ACTIVE = 'ACTIVE' as const;
+
+/** Số môn tối đa một lần tìm. */
+const COURSE_LIMIT = 20;
 
 const SECTION_SUMMARY = {
   course: { select: { id: true, code: true, name: true } },
@@ -104,10 +109,18 @@ export class ClassesService {
     return c;
   }
 
+  /** Tìm trong mọi môn theo mã hoặc tên, không dấu, xếp theo mã; `q` trống thì là các môn đầu tiên. */
+  async searchCourses(q: unknown): Promise<{ id: string; code: string; name: string }[]> {
+    return this.prisma.$queryRaw`
+      SELECT c."id", c."code", c."name" FROM "Course" c
+      WHERE replace(unaccent(lower(c."code" || ' ' || c."name")), 'đ', 'd') LIKE ${containsPattern(parseSearch(q))}
+      ORDER BY c."code" LIMIT ${COURSE_LIMIT}`;
+  }
+
   /** Mã môn người dùng chọn cho bài đăng; để trống thì null, không tồn tại thì 422. */
   async findCourseId(value: unknown): Promise<string | null> {
     if (value === undefined || value === null || value === '') return null;
-    if (typeof value !== 'string') throw invalid('Môn học không hợp lệ.');
+    if (typeof value !== 'string' || !isStorable(value)) throw invalid('Môn học không hợp lệ.');
     const course = await this.prisma.course.findUnique({ where: { id: value }, select: { id: true } });
     if (!course) throw invalid('Môn học không tồn tại.');
     return course.id;

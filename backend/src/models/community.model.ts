@@ -2,6 +2,7 @@ import {
   attachmentUrl,
   COMMUNITY_BODY_MAX,
   COMMUNITY_KIND_LABELS,
+  COMMUNITY_KINDS,
   COMMUNITY_PHOTOS_MAX,
   COMMUNITY_PLACE_MAX,
   COMMUNITY_PRICE_MAX,
@@ -24,8 +25,8 @@ import { z } from 'zod';
 import type { Prisma } from '../generated/prisma/client';
 import { invalid } from '../utils/errors';
 import { OLDEST_FIRST, type PageOptions } from '../utils/pagination';
-import { assertClean } from '../utils/text';
-import { parseInput, requireText } from '../utils/validation';
+import { assertClean, escapeLike } from '../utils/text';
+import { isBlank, parseInput, parseSearch, requireText } from '../utils/validation';
 
 export const communityInclude = {
   author: { select: { id: true, name: true } },
@@ -49,15 +50,18 @@ export interface CommunityFields {
 
 export type CommunityPostInput = Partial<Record<keyof CommunityFields | 'kind' | 'photoIds', unknown>>;
 
-export interface CommunityListInput extends PageOptions {
-  kind?: unknown;
-}
+export type CommunityFilterInput = Partial<
+  Record<'kind' | 'q' | 'side' | 'priceFrom' | 'priceTo' | 'courseId', unknown>
+>;
+export type CommunityListInput = CommunityFilterInput & PageOptions;
 
 /** `value` phải nằm trong danh sách cho phép. */
-export function requireOneOf<T extends string>(value: unknown, allowed: readonly T[], label: string): T {
+function requireOneOf<T extends string>(value: unknown, allowed: readonly T[], label: string): T {
   if (!(allowed as readonly unknown[]).includes(value)) throw invalid(`${label} không hợp lệ.`);
   return value as T;
 }
+
+export const requireKind = (value: unknown): CommunityKind => requireOneOf(value, COMMUNITY_KINDS, 'Mục');
 
 function requirePrice(value: unknown, label: string): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > COMMUNITY_PRICE_MAX)
@@ -73,12 +77,11 @@ function requirePastDay(value: unknown, label: string, today: string): string {
   return value;
 }
 
-const isBlank = (value: unknown) =>
-  value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
+const COURSE_LABEL = 'Môn học';
 
 /** Chỉ kiểm dạng; môn có thật hay không thì ClassesService.findCourseId trả lời. */
 export const parseCourseId = (value: unknown): string | null =>
-  isBlank(value) ? null : requireText(value, 'Môn học', 100);
+  isBlank(value) ? null : requireText(value, COURSE_LABEL, 100);
 
 /** Kiểm mọi ô theo COMMUNITY_RULES; sai thì 422 nêu tên ô. `today`: hôm nay theo giờ Việt Nam, dạng `YYYY-MM-DD`. */
 export function parseCommunityFields(kind: CommunityKind, input: CommunityPostInput, today: string): CommunityFields {
@@ -113,10 +116,56 @@ export function parseCommunityFields(kind: CommunityKind, input: CommunityPostIn
     requireOneOf(value, PAY_UNITS, label),
   );
   if (payUnit && price === null) throw invalid('Đã chọn đơn vị thì phải ghi số tiền.');
-  const courseId = read(input.courseId, rule.course ? 'Môn học' : null, false, parseCourseId);
+  const courseId = read(input.courseId, rule.course ? COURSE_LABEL : null, false, parseCourseId);
   const body = requireText(input.body, 'Nội dung', COMMUNITY_BODY_MAX);
   assertClean(title, place, body);
   return { side, title, body, courseId, price, payUnit, place, happenedOn };
+}
+
+/** Giá trên thanh địa chỉ. Khác giá của bài: là chuỗi, và nhận cả 0. */
+function requirePriceBound(value: unknown, label: string): number {
+  const price = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN;
+  if (!(price <= COMMUNITY_PRICE_MAX))
+    throw invalid(`${label} phải là số nguyên từ 0 đến ${COMMUNITY_PRICE_MAX.toLocaleString('vi-VN')} đồng.`);
+  return price;
+}
+
+const cannotFilter = (kind: CommunityKind, label: string) =>
+  invalid(`Mục ${COMMUNITY_KIND_LABELS[kind]} không lọc được theo ${label.toLowerCase()}.`);
+
+/** Mục phải là mục có môn học. */
+export function requireCourseKind(value: unknown): CommunityKind {
+  const kind = requireKind(value);
+  if (!COMMUNITY_RULES[kind].course) throw cannotFilter(kind, COURSE_LABEL);
+  return kind;
+}
+
+/** Điều kiện tìm và lọc. Tham số để trống thì bỏ qua; lọc theo ô mà mục không có thì 422. */
+export function parseCommunityFilter(input: CommunityFilterInput): Prisma.CommunityPostWhereInput {
+  const kind = requireKind(input.kind);
+  const rule = COMMUNITY_RULES[kind];
+  const read = <T>(value: unknown, label: string, allowed: boolean, parse: (value: unknown, label: string) => T) => {
+    if (isBlank(value)) return undefined;
+    if (!allowed) throw cannotFilter(kind, label);
+    return parse(value, label);
+  };
+  const side = read(input.side, COMMUNITY_SIDE_LABEL, !!rule.sides, (value, label) =>
+    requireOneOf(value, COMMUNITY_SIDES, label),
+  );
+  const courseId = read(input.courseId, COURSE_LABEL, rule.course, parseCourseId);
+  // Giá kèm đơn vị (giờ, ca, tháng) thì không so với nhau được.
+  const priced = !!rule.price && !rule.payUnit;
+  const gte = read(input.priceFrom, 'Giá từ', priced, requirePriceBound);
+  const lte = read(input.priceTo, 'Giá đến', priced, requirePriceBound);
+  if (gte !== undefined && lte !== undefined && gte > lte) throw invalid('Giá từ không được lớn hơn giá đến.');
+  const needle = parseSearch(input.q);
+  return {
+    kind,
+    side,
+    courseId,
+    price: { gte, lte },
+    search: { contains: escapeLike(needle) },
+  };
 }
 
 const PHOTOS_INVALID = 'Ảnh đính kèm không hợp lệ.';

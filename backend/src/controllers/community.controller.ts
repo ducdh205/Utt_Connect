@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { CurrentUser, PageQuery } from '../middlewares/decorators';
-import { type CommunityPostInput } from '../models/community.model';
+import { type CommunityFilterInput, type CommunityPostInput } from '../models/community.model';
 import { type SessionUser } from '../services/auth/session.service';
 import { CommunityPostsService } from '../services/community/community-posts.service';
 import { PointsService } from '../services/community/points.service';
@@ -33,8 +33,13 @@ export class CommunityController {
 
   /** `kind` bắt buộc: mỗi mục một danh sách. */
   @Get('posts')
-  list(@CurrentUser() user: SessionUser, @PageQuery() page: PageOptions, @Query('kind') kind: unknown) {
-    return this.posts.list(user.id, { ...page, kind });
+  list(@CurrentUser() user: SessionUser, @PageQuery() page: PageOptions, @Query() filter: CommunityFilterInput) {
+    return this.posts.list(user.id, { ...filter, ...page });
+  }
+
+  @Get('courses')
+  async courses(@CurrentUser() user: SessionUser, @Query('kind') kind: unknown) {
+    return { items: await this.posts.courses(user.id, kind) };
   }
 
   @Get('posts/:id')

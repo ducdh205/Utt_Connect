@@ -37,9 +37,10 @@ export function encodeCursor({ createdAt, id }: Anchor): string {
   return Buffer.from(`${createdAt.toISOString()}|${id}`, 'utf8').toString('base64url');
 }
 
+/** Năm 0000 thì JavaScript hiểu nhưng Postgres báo lỗi, nên coi là con trỏ hỏng. */
 export function decodeCursor(raw: string): Anchor {
   const text = Buffer.from(raw, 'base64url').toString('utf8');
-  const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)\|([0-9a-zA-Z-]{1,64})$/.exec(text);
+  const match = /^((?!0000)\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)\|([0-9a-zA-Z-]{1,64})$/.exec(text);
   const createdAt = new Date(match?.[1] ?? NaN);
   if (!match || Number.isNaN(createdAt.getTime())) throw invalid('Con trỏ phân trang không hợp lệ.');
   return { createdAt, id: match[2] };

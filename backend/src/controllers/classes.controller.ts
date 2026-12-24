@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   StreamableFile,
   UploadedFile,
   UseInterceptors,
@@ -114,6 +115,11 @@ export class SectionsController {
 @Controller('courses')
 export class CoursesController {
   constructor(private readonly classes: ClassesService) {}
+
+  @Get()
+  async search(@Query('q') q: unknown) {
+    return { items: await this.classes.searchCourses(q) };
+  }
 
   @Get(':id')
   detail(@Param('id', UUID) id: string) {
