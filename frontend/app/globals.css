@@ -173,6 +173,8 @@ body {
   font-family: var(--font-vi), var(--font-latin), system-ui, sans-serif;
   font-size: 1rem;
   line-height: 1.5;
+  /* Tên hay địa chỉ dài không dấu cách thì ngắt giữa chữ, không đẩy trang tràn ngang. */
+  overflow-wrap: break-word;
 }
 
 @layer base {

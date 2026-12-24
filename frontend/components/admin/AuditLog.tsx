@@ -32,6 +32,7 @@ function describeAudit(r: AuditLogDto): string {
     'report.context_view': 'Xem ngữ cảnh tin nhắn bị báo cáo',
     'roster.apply': 'Áp dụng danh sách lớp',
     'section.leader': 'Đổi lớp trưởng',
+    'group.disband': `Giải tán nhóm ${String(m.name ?? '')}`,
   };
   if (map[r.action]) return map[r.action];
   const [kind, verb] = r.action.split('.');
@@ -47,6 +48,7 @@ function describeAudit(r: AuditLogDto): string {
     classified: 'tin rao vặt',
     community_post: 'bài Cộng đồng',
     course_review: 'kinh nghiệm môn',
+    group: 'hội nhóm',
   };
   const verbs: Record<string, string> = { hide: 'Ẩn', unhide: 'Bỏ ẩn', remove: 'Gỡ' };
   return verbs[verb] && noun[kind] ? `${verbs[verb]} ${noun[kind]}` : r.action;

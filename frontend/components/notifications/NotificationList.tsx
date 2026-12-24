@@ -49,11 +49,12 @@ export function NotificationList({ onOpen, limit }: { onOpen?: () => void; limit
   const [unreadOnly, setUnreadOnly] = useState(false);
   const items = (q.data?.items ?? []).filter((n) => !unreadOnly || !n.readAt).slice(0, limit);
 
-  async function open(n: NotificationDto) {
-    if (!n.readAt) {
-      await apiFetch(`/notifications/${n.id}/read`, { method: 'POST' }).catch(() => undefined);
-      void qc.invalidateQueries({ queryKey: notificationsKey });
-    }
+  function open(n: NotificationDto) {
+    // Sang trang ngay, không chờ; `keepalive` để có đóng trang thì yêu cầu vẫn tới máy chủ.
+    if (!n.readAt)
+      void apiFetch(`/notifications/${n.id}/read`, { method: 'POST', keepalive: true })
+        .catch(() => undefined)
+        .then(() => qc.invalidateQueries({ queryKey: notificationsKey }));
     onOpen?.();
     router.push(n.payload.url || '/');
   }
@@ -89,7 +90,7 @@ export function NotificationList({ onOpen, limit }: { onOpen?: () => void; limit
               type="button"
               data-testid="notification-item"
               data-read={n.readAt ? 'true' : 'false'}
-              onClick={() => void open(n)}
+              onClick={() => open(n)}
               className={`flex min-h-11 w-full flex-wrap items-start gap-3 rounded-lg p-2 text-left hover:bg-hover ${n.readAt ? '' : 'bg-brand-soft/60'}`}
             >
               <span

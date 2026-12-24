@@ -131,7 +131,7 @@ export function ProfileView({ id }: { id: string }) {
                 <h1 className="max-w-full text-center text-3xl font-bold break-words text-ink lg:text-left">
                   {profile.name}
                 </h1>
-                <p className="text-center text-muted lg:text-left">
+                <p className="max-w-full text-center text-muted lg:text-left">
                   <span>{ROLE_LABELS[profile.role]}</span>
                   {profile.department && <span> · {profile.department.name}</span>}
                 </p>
@@ -216,7 +216,7 @@ export function ProfileView({ id }: { id: string }) {
             )}
             <ul className="flex flex-col gap-2 text-ink">
               {profile.department && (
-                <li className="flex items-center gap-2">
+                <li className="flex items-center gap-2 wrap-anywhere">
                   <GraduationCap size={20} aria-hidden className="text-muted" />
                   {profile.department.name}
                 </li>

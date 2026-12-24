@@ -80,14 +80,14 @@ export function Thread({
   const isGroup = conv ? conv.type !== 'DIRECT' : true;
   const lastMineId = [...messages].reverse().find((m) => m.sender.id === me?.id)?.id;
 
-  async function togglePin(m: MessageDto) {
+  const togglePin = useCallback(async (m: MessageDto) => {
     setPinError(null);
     try {
       await apiFetch(`/messages/${m.id}/pin`, { method: 'POST', body: JSON.stringify({ pinned: !m.pinnedAt }) });
     } catch (e) {
       setPinError(errorMessage(e, 'Không ghim được tin nhắn.'));
     }
-  }
+  }, []);
 
   // Đo bằng chiều cao của danh sách, vì scrollHeight tính cả phần đang bị hiệu ứng đẩy xuống.
   const stickToEnd = useCallback(() => {
@@ -254,7 +254,8 @@ export function Thread({
                 <div ref={composer}>
                   <Composer
                     conversationId={id}
-                    replyTo={replyTo}
+                    // Tin đang trả lời bị thu hồi hoặc bị ẩn thì bỏ, không giữ chữ của nó.
+                    replyTo={!data || (replyTo && byId.has(replyTo.id)) ? replyTo : null}
                     onClearReply={() => setReplyTo(null)}
                     // Đang đọc phía trên mà gửi thì về cuối, để thấy tin vừa gửi.
                     onSend={() => (stickBottom.current = true)}

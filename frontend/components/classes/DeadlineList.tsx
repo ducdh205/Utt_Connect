@@ -19,7 +19,7 @@ export function DeadlineItem({ d, showClass }: { d: DeadlineDto; showClass: bool
         {showClass && (
           <Link
             href={`/classes/${d.sectionId}?tab=deadlines`}
-            className="flex min-h-11 items-center break-words text-info underline"
+            className="flex min-h-11 items-center wrap-anywhere text-info underline"
           >
             {d.courseName} · Lớp {d.sectionCode}
           </Link>

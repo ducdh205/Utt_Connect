@@ -11,6 +11,7 @@ import { ErrorNote } from '@/components/ui/ErrorNote';
 import { LoadState } from '@/components/ui/LoadState';
 import { RowSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch, errorMessage } from '@/lib/api';
+import { useAutoHeight } from '@/lib/auto-height';
 import { useMe } from '@/lib/chat';
 import { formatRelative } from '@/lib/time';
 
@@ -18,11 +19,14 @@ import { formatRelative } from '@/lib/time';
 export function CommentSection({
   postId,
   onCommented,
+  onError = errorMessage,
   autoFocus,
   readOnly,
 }: {
   postId: string;
   onCommented: () => void;
+  /** Câu báo khi gửi hỏng; bài tải lại quyền trong đó nếu cần. */
+  onError?: (e: unknown, fallback: string) => string | Promise<string>;
   autoFocus?: boolean;
   /** Chỉ đọc: người ngoài xem bài của nhóm công khai. */
   readOnly?: boolean;
@@ -33,6 +37,8 @@ export function CommentSection({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
+
+  useAutoHeight(input, text);
 
   useEffect(() => {
     if (autoFocus) input.current?.focus();
@@ -58,7 +64,7 @@ export function CommentSection({
       onCommented();
       await qc.resetQueries({ queryKey: ['comments', postId] });
     } catch (err) {
-      setError(errorMessage(err, 'Không gửi được bình luận.'));
+      setError(await onError(err, 'Không gửi được bình luận.'));
     } finally {
       setBusy(false);
     }
@@ -115,9 +121,10 @@ export function CommentSection({
       </ul>
       {error && <ErrorNote>{error}</ErrorNote>}
       {!readOnly && (
-        <form onSubmit={(e) => void submit(e)} className="flex items-start gap-2">
+        <form onSubmit={(e) => void submit(e)} className="flex flex-wrap items-start gap-2">
           {me && <Avatar name={me.name} id={me.id} src={me.avatarUrl} size="sm" />}
-          <div className="flex min-w-0 flex-1 items-end rounded-[20px] bg-hover pr-1 focus-within:ring-2 focus-within:ring-info">
+          {/* Chữ phóng to: ô nhập xuống dưới ảnh đại diện, nút gửi xuống dưới ô nhập, để ô nhập luôn đủ rộng. */}
+          <div className="flex min-w-0 flex-1 basis-52 flex-wrap items-end justify-end rounded-[20px] bg-hover pr-1 focus-within:ring-2 focus-within:ring-info">
             <textarea
               ref={input}
               value={text}
@@ -132,13 +139,13 @@ export function CommentSection({
               rows={1}
               aria-label="Viết bình luận"
               placeholder="Viết bình luận..."
-              className="max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-base text-ink focus:outline-none focus-visible:outline-none"
+              className="max-h-40 min-h-11 min-w-0 flex-1 basis-40 resize-none bg-transparent px-3 py-2 text-base text-ink placeholder-shown:overflow-hidden placeholder-shown:whitespace-nowrap focus:outline-none focus-visible:outline-none"
             />
             <button
               type="submit"
               aria-label="Gửi bình luận"
-              disabled={busy || !text.trim()}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-brand disabled:text-muted disabled:opacity-60"
+              aria-disabled={busy || !text.trim()}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-brand aria-disabled:text-muted aria-disabled:opacity-60"
             >
               <SendHorizontal size={20} aria-hidden />
             </button>

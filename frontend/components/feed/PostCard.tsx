@@ -12,6 +12,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { ImageGrid } from '@/components/ui/ImageGrid';
 import { ApiError, apiFetch, errorMessage } from '@/lib/api';
+import { intoView } from '@/lib/focus';
 import { refreshGroup, refreshGroupInfo, useGroup } from '@/lib/groups';
 import { patchPost, removePost } from '@/lib/post-cache';
 import { formatDateTime, formatRelative } from '@/lib/time';
@@ -22,8 +23,6 @@ import { ReactionButton, ReactionSummary } from './ReactionButton';
 
 const LONG_CHARS = 400;
 const LONG_LINES = 6;
-/** Bài dài hơn màn hình: lỗi vừa hiện phải nằm trong tầm mắt. */
-const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
 
 export function PostCard({
   post: initial,
@@ -82,6 +81,27 @@ export function PostCard({
     patchPost(qc, post.id, change);
   }
 
+  /**
+   * Câu báo lỗi. Bài trong nhóm mà bị từ chối hoặc không tìm thấy thì xem lại bài trước: có thể vừa rời hoặc bị cấm
+   * khỏi nhóm. Bài không còn xem được thì lời báo thay chỗ thẻ; không tải lại danh sách bài, vì lời báo sẽ mất theo.
+   */
+  async function explain(e: unknown, fallback: string): Promise<string> {
+    if (!post.group || !(e instanceof ApiError) || (e.status !== 403 && e.status !== 404)) return errorMessage(e, fallback);
+    let now: PostDto;
+    try {
+      now = await apiFetch<PostDto>(`/posts/${post.id}`);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        setReplacedBy('Bài này không còn xem được: đã bị xóa, hoặc bạn không còn ở trong nhóm.');
+        void refreshGroupInfo(qc, post.group.id);
+      }
+      return e.message;
+    }
+    void refreshGroup(qc, post.group.id);
+    update(() => now);
+    return now.canInteract ? e.message : 'Bạn không còn ở trong nhóm này nên không bình luận hay bày tỏ cảm xúc được.';
+  }
+
   /** Làm một việc với bài; lỗi hiện ngay tại thẻ và mất đi khi thao tác lại. Việc có hộp hỏi lại thì hộp tự báo lỗi. */
   async function run(work: () => Promise<void>, fallback: string) {
     setBusy(true);
@@ -89,7 +109,7 @@ export function PostCard({
     try {
       await work();
     } catch (e) {
-      setError(errorMessage(e, fallback));
+      setError(await explain(e, fallback));
     } finally {
       setBusy(false);
     }
@@ -372,6 +392,7 @@ export function PostCard({
           readOnly={!post.canInteract}
           autoFocus={focusComment}
           onCommented={() => update((p) => ({ ...p, commentCount: p.commentCount + 1 }))}
+          onError={explain}
         />
       )}
       {showComments && !waiting && !post.canInteract && post.group && <JoinToComment groupId={post.group.id} />}

@@ -36,7 +36,10 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       void qc.invalidateQueries({ queryKey: conversationsKey });
     };
     const onUpdated = (u: MessageUpdatedPayload) => {
-      if (u.hidden) removeFromThread(qc, u.conversationId, u.id);
+      if (u.hidden) {
+        removeFromThread(qc, u.conversationId, u.id);
+        void qc.invalidateQueries({ queryKey: ['search', 'messages'] });
+      }
       if (u.pinnedAt !== undefined) {
         patchInThread(qc, u.conversationId, u.id, { pinnedAt: u.pinnedAt });
         void qc.invalidateQueries({ queryKey: pinnedKey(u.conversationId) });
@@ -55,6 +58,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     const onConnect = () => {
       void qc.invalidateQueries({ queryKey: notificationsKey });
       void qc.invalidateQueries({ queryKey: conversationsKey });
+      // Tin ghim có thể vừa bị thu hồi lúc mất mạng.
+      void qc.invalidateQueries({ queryKey: ['pinned'] });
       void syncAllThreads(qc);
     };
     socket.on(SOCKET_EVENTS.serverToClient.messageNew, onNew);

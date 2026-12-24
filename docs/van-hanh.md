@@ -113,7 +113,8 @@ Cần Docker đang chạy (kiểm thử API dùng Postgres thật, DB `uttconnec
 npm test            # Jest: gói shared và API (chạy --runInBand)
 npm run e2e         # Playwright toàn bộ (cần demo đang chạy hoặc để Playwright tự bật API/web)
 npm run e2e -- demo # chỉ kịch bản 7 bước, chạy ở 1280px và 375px
-npm run shots       # ảnh chụp 375px vào e2e/screenshots/
+npm run e2e -- smooth # đo độ mượt; chạy riêng, lúc máy không làm việc gì khác
+npm run shots       # ảnh các trang chính vào e2e/screenshots/: 375 và 1280px, sáng và tối
 ```
 
 **Không bao giờ chạy `npm run e2e` vào stack đang có người dùng thử**: các kịch bản e2e ghi thẳng vào CSDL demo (bước 7 lưu trữ lớp KTE1205-01, tua đồng hồ, các bước khác thêm tin, nhóm, danh sách lớp). Chạy `npm run demo:reset` sau mỗi lần chạy e2e để dữ liệu demo sạch.

@@ -164,7 +164,7 @@ export function CommunityDetail({ id }: { id: string }) {
         <p className="text-sm break-words text-muted">
           <Link
             href={`/u/${p.author.id}`}
-            className="inline-flex min-h-11 items-center font-semibold text-brand underline"
+            className="inline-block max-w-full py-3 font-semibold text-brand underline"
           >
             {p.author.name}
           </Link>

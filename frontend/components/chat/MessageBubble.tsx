@@ -2,7 +2,7 @@
 
 import type { MessageDto } from '@utt/shared';
 import { Forward, Pin } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Avatar } from '@/components/ui/Avatar';
 import { formatDateTime, formatTime } from '@/lib/time';
 import { Attachments } from './Attachments';
@@ -41,7 +41,8 @@ export function bubbleClass(mine: boolean, g: GroupPos): string {
   return `max-w-[min(80%,30rem)] min-w-0 rounded-[20px] px-[14px] py-2 wrap-anywhere whitespace-pre-wrap ${corners} ${color}`;
 }
 
-export function MessageBubble({
+/** `memo`: gửi hay nhận một tin thì chỉ vẽ tin đó, không vẽ lại cả hội thoại. */
+export const MessageBubble = memo(function MessageBubble({
   message,
   mine,
   showSender,
@@ -147,4 +148,4 @@ export function MessageBubble({
       {mine && showStatus && !message.pollId && <ReadStatus message={message} />}
     </div>
   );
-}
+});
