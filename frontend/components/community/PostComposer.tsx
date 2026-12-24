@@ -1,12 +1,11 @@
 'use client';
 
 import {
-  CLASSIFIED_KIND_LABELS,
-  CLASSIFIED_TITLE_MAX,
   COMMUNITY_BODY_MAX,
-  STUDY_KIND_LABELS,
-  type ClassifiedKind,
-  type StudyKind,
+  COMMUNITY_KIND_LABELS,
+  COMMUNITY_RULES,
+  COMMUNITY_SIDE_LABEL,
+  COMMUNITY_SIDES,
 } from '@utt/shared';
 import { X } from 'lucide-react';
 import { useState } from 'react';
@@ -15,34 +14,23 @@ import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { useModalDialog } from '@/lib/dialog';
 
-export interface CourseOption {
-  id: string;
-  code: string;
-  name: string;
-}
-
-export type ComposerKind = { type: 'study'; kind: StudyKind } | { type: 'classified'; kind: ClassifiedKind };
-
-/** Đăng bài trong <dialog> gốc: bài bạn học, gia sư (nội dung, môn tùy chọn) hoặc rao vặt (tiêu đề, nội dung). */
+/** Đăng bài Bạn học, Gia sư trong <dialog> gốc. Bản tạm: CommunityForm sẽ thay, đăng được cả sáu mục. */
 export function PostComposer({
   open,
-  target,
-  courses,
+  kind,
   onClose,
   onCreated,
 }: {
   open: boolean;
-  target: ComposerKind;
-  courses: CourseOption[];
+  kind: 'STUDY_BUDDY' | 'TUTOR';
   onClose: () => void;
   onCreated: () => void;
 }) {
-  const [title, setTitle] = useState('');
+  const [side, setSide] = useState('');
   const [body, setBody] = useState('');
-  const [courseId, setCourseId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const label = target.type === 'study' ? STUDY_KIND_LABELS[target.kind] : CLASSIFIED_KIND_LABELS[target.kind];
+  const { sides } = COMMUNITY_RULES[kind];
 
   const ref = useModalDialog(open);
 
@@ -52,20 +40,9 @@ export function PostComposer({
     setBusy(true);
     setError(null);
     try {
-      if (target.type === 'study') {
-        await apiFetch('/community/study-posts', {
-          method: 'POST',
-          body: JSON.stringify({ kind: target.kind, body, courseId: courseId || undefined }),
-        });
-      } else {
-        await apiFetch('/community/classifieds', {
-          method: 'POST',
-          body: JSON.stringify({ kind: target.kind, title, body }),
-        });
-      }
-      setTitle('');
+      await apiFetch('/community/posts', { method: 'POST', body: JSON.stringify({ kind, body, side }) });
+      setSide('');
       setBody('');
-      setCourseId('');
       onCreated();
       ref.current?.close();
     } catch (err) {
@@ -75,14 +52,9 @@ export function PostComposer({
     }
   }
 
-  const heading = `Đăng bài: ${label}`;
+  const heading = `Đăng bài: ${COMMUNITY_KIND_LABELS[kind]}`;
   return (
-    <dialog
-      ref={ref}
-      aria-label={heading}
-      onClose={onClose}
-      className="modal modal-full"
-    >
+    <dialog ref={ref} aria-label={heading} onClose={onClose} className="modal modal-full">
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <p className="text-xl font-bold text-ink">{heading}</p>
@@ -91,21 +63,27 @@ export function PostComposer({
             aria-label="Đóng"
             disabled={busy}
             onClick={() => ref.current?.close()}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-hover text-muted"
+            className="flex size-[44px] items-center justify-center rounded-full bg-hover text-muted"
           >
             <X size={22} aria-hidden />
           </button>
         </div>
-        {target.type === 'classified' && (
+        {sides && (
           <label className="flex flex-col gap-1">
-            <span className="font-bold">Tiêu đề</span>
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              maxLength={CLASSIFIED_TITLE_MAX}
+            <span className="font-bold">{COMMUNITY_SIDE_LABEL}</span>
+            <select
+              value={side}
+              onChange={(e) => setSide(e.target.value)}
               required
               className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
-            />
+            >
+              <option value="">Chọn một bên</option>
+              {COMMUNITY_SIDES.map((s) => (
+                <option key={s} value={s}>
+                  {sides[s]}
+                </option>
+              ))}
+            </select>
           </label>
         )}
         <label className="flex flex-col gap-1">
@@ -119,31 +97,8 @@ export function PostComposer({
             className="rounded-lg border border-field bg-surface p-3 text-base"
           />
         </label>
-        {target.type === 'study' && (
-          <label className="flex flex-col gap-1">
-            <span className="font-bold">Môn học (tùy chọn)</span>
-            <select
-              value={courseId}
-              onChange={(e) => setCourseId(e.target.value)}
-              className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
-            >
-              <option value="">Không thuộc môn nào</option>
-              {courses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.code} - {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
         {error && <ErrorNote>{error}</ErrorNote>}
-        <Button
-          type="submit"
-          busy={busy}
-          busyLabel="Đang đăng…"
-          disabled={!body.trim() || (target.type === 'classified' && !title.trim())}
-          className="self-end"
-        >
+        <Button type="submit" busy={busy} busyLabel="Đang đăng…" disabled={!body.trim()} className="self-end">
           Đăng bài
         </Button>
       </form>

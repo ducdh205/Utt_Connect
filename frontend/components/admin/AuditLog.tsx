@@ -45,6 +45,7 @@ function describeAudit(r: AuditLogDto): string {
     answer: 'câu trả lời',
     study_post: 'bài bạn học',
     classified: 'tin rao vặt',
+    community_post: 'bài Cộng đồng',
     course_review: 'kinh nghiệm môn',
   };
   const verbs: Record<string, string> = { hide: 'Ẩn', unhide: 'Bỏ ẩn', remove: 'Gỡ' };

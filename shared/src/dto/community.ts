@@ -1,20 +1,6 @@
 import type { PostImageDto } from './feed';
 
-export const STUDY_KINDS = ['STUDY_BUDDY', 'TUTOR'] as const;
-export type StudyKind = (typeof STUDY_KINDS)[number];
-export const CLASSIFIED_KINDS = ['ROOM', 'ROOMMATE', 'LOST_FOUND', 'JOB'] as const;
-export type ClassifiedKind = (typeof CLASSIFIED_KINDS)[number];
-
-export const STUDY_KIND_LABELS: Record<StudyKind, string> = { STUDY_BUDDY: 'Bạn học', TUTOR: 'Gia sư' };
-export const CLASSIFIED_KIND_LABELS: Record<ClassifiedKind, string> = {
-  ROOM: 'Phòng trọ',
-  ROOMMATE: 'Ở ghép',
-  LOST_FOUND: 'Đồ thất lạc',
-  JOB: 'Việc làm',
-};
-
 export const COMMUNITY_BODY_MAX = 2000;
-export const CLASSIFIED_TITLE_MAX = 120;
 
 export const COMMUNITY_KINDS = ['STUDY_BUDDY', 'TUTOR', 'ROOM', 'ROOMMATE', 'LOST_FOUND', 'JOB'] as const;
 export type CommunityKind = (typeof COMMUNITY_KINDS)[number];
@@ -143,27 +129,6 @@ export interface BadgesDto {
 export interface CommunityAuthorDto {
   id: string;
   name: string;
-}
-
-export interface StudyPostDto {
-  id: string;
-  author: CommunityAuthorDto;
-  kind: StudyKind;
-  courseId: string | null;
-  course: { id: string; code: string; name: string } | null;
-  body: string;
-  createdAt: string;
-  mine: boolean;
-}
-
-export interface ClassifiedDto {
-  id: string;
-  author: CommunityAuthorDto;
-  kind: ClassifiedKind;
-  title: string;
-  body: string;
-  createdAt: string;
-  mine: boolean;
 }
 
 export interface CommunityPostDto {
