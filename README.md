@@ -59,7 +59,7 @@ backend/test/      kiểm thử
 | `learning` | Hỏi đáp, kinh nghiệm môn học |
 | `ai` | Trợ lý AI trả lời dựa trên tài liệu |
 | `market` | Chợ sinh viên |
-| `community` | Tìm bạn học, gia sư, rao vặt, điểm đóng góp |
+| `community` | Cộng đồng: đăng, tìm, lọc, lưu bài ở sáu mục (bạn học, gia sư, phòng trọ, ở ghép, đồ thất lạc, việc làm); điểm đóng góp. `community-access.service.ts` là nơi duy nhất quyết định ai xem được bài |
 | `moderation` | Báo cáo, chặn, hạn chế, nhật ký |
 | `notifications` | Thông báo trong ứng dụng và thông báo đẩy |
 | `demo` | Tua đồng hồ, chỉ có ở bản demo |
