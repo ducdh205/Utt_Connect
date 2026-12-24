@@ -1,7 +1,20 @@
+'use client';
+
+import { useLayoutEffect, useRef } from 'react';
 import { Button } from './Button';
 
 /** Tiến độ tải tệp lên và nút ngừng; `percent` null là không tải. Trình đọc màn hình chỉ nghe câu, không nghe từng phần trăm. */
 export function UploadStatus({ percent, onCancel }: { percent: number | null; onCancel: () => void }) {
+  const busy = percent !== null;
+  /** Nút đã bắt đầu lượt tải; nút này bị khóa trong lúc tải. */
+  const starter = useRef<Element>(null);
+  const stopped = useRef(false);
+  useLayoutEffect(() => {
+    if (busy) starter.current = document.activeElement;
+    // "Ngừng tải" vừa biến mất: trả tiêu điểm, không để rơi về đầu trang.
+    else if (stopped.current && starter.current instanceof HTMLElement) starter.current.focus();
+    stopped.current = false;
+  }, [busy]);
   const sending = percent !== null && percent < 100;
   const text = sending ? 'Đang tải lên…' : 'Đang xử lý…';
   return (
@@ -25,7 +38,10 @@ export function UploadStatus({ percent, onCancel }: { percent: number | null; on
         )}
       </div>
       {percent !== null && (
-        <Button variant="quiet" onClick={onCancel}>
+        <Button variant="quiet" onClick={() => {
+            stopped.current = true;
+            onCancel();
+          }}>
           Ngừng tải
         </Button>
       )}

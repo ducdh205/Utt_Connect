@@ -72,10 +72,11 @@ export function step({ width, height, blocks }: Sim, dt: number): void {
 /** Đẩy hai khối đang chồng ra khỏi nhau và đổi vận tốc theo hướng chạm; `spin`: tính cả ma sát làm quay. */
 function collide(p: Block, q: Block, spin: boolean) {
   const dx = q.x - p.x;
-  const dy = q.y - p.y;
+  // Hai tâm trùng khít thì vẫn phải có một hướng để đẩy ra.
+  const dy = q.y - p.y || 0.01;
   const d = Math.hypot(dx, dy);
   const overlap = p.r + q.r - d;
-  if (overlap <= 0 || d === 0) return;
+  if (overlap <= 0) return;
   const nx = dx / d;
   const ny = dy / d;
   p.x -= (nx * overlap) / 2;

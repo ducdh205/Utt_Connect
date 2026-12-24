@@ -1,13 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { isStaff } from '@utt/shared';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { PushToggle } from '@/components/settings/PushToggle';
 import { ThemePicker } from '@/components/settings/ThemePicker';
-import { logout as endSession } from '@/lib/session';
+import { logout } from '@/lib/session';
 import { BlockedList } from '@/components/settings/BlockedList';
 
 type Policy = 'EVERYONE' | 'CLASSMATES' | 'NOBODY';
@@ -46,7 +45,6 @@ function PolicySelect({ label, value, onChange }: { label: string; value: Policy
 }
 
 export default function SettingsPage() {
-  const router = useRouter();
   const [me, setMe] = useState<Me | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -74,11 +72,6 @@ export default function SettingsPage() {
     } catch (err) {
       setMessage({ ok: false, text: errorMessage(err, 'Không lưu được cài đặt.') });
     }
-  }
-
-  async function logout() {
-    await endSession();
-    router.replace('/login');
   }
 
   return (
@@ -171,7 +164,7 @@ export default function SettingsPage() {
       <BlockedList />
       <button
         type="button"
-        onClick={logout}
+        onClick={() => void logout()}
         className="flex min-h-11 w-full items-center justify-center rounded-lg border border-brand bg-surface px-4 text-base font-bold text-brand"
       >
         Đăng xuất

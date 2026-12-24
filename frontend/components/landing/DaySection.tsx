@@ -68,7 +68,7 @@ function Scene({ at, live, className = '' }: { at: number; live?: boolean; class
         <p
           key={DAY[at].time}
           data-testid={live ? 'day-clock' : undefined}
-          className={`text-4xl font-extrabold tracking-tight tabular-nums lg:text-6xl ${at === NIGHT ? 'text-white' : 'text-on-sky'} ${live ? 'fade-in' : ''}`}
+          className={`text-4xl font-extrabold tracking-tight tabular-nums lg:text-6xl ${at === NIGHT ? 'text-white' : 'text-on-sky'} ${live ? 'fade-in [animation-delay:200ms]' : ''}`}
         >
           {DAY[at].time}
         </p>

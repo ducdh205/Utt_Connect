@@ -56,6 +56,7 @@ function startFalling(stage: HTMLElement, group: HTMLElement): () => void {
     frame = requestAnimationFrame(tick);
   }
 
+  /** Tính tiếp. Bỏ vị trí cũ: khối vừa được thả hay bấm chưa kịp dời thì không phải là đã nằm yên. */
   function wake() {
     previous = [];
     if (frame) return;
@@ -70,7 +71,7 @@ function startFalling(stage: HTMLElement, group: HTMLElement): () => void {
     if (width < 6 * r) {
       sim = undefined;
       for (const b of buttons) b.style.transform = '';
-    } else if (sim) {
+    } else if (sim && width >= sim.width) {
       for (const b of sim.blocks) {
         b.x *= width / sim.width;
         b.y += height - sim.height;
@@ -78,8 +79,9 @@ function startFalling(stage: HTMLElement, group: HTMLElement): () => void {
       }
       Object.assign(sim, { width, height });
     } else {
+      // Mới mở, hoặc khung hẹp lại: ép cả đống vào chỗ hẹp thì khối kẹt chồng lên nhau, nên xếp lại rồi cho rơi.
       sim = createSim(width, height, r, buttons.length);
-      // Mạng chậm, lưới đã hiện ra rồi: rơi từ chỗ đang đứng.
+      // Lưới đã hiện ra rồi (mạng chậm, khung hẹp lại): rơi từ chỗ trong lưới.
       if (getComputedStyle(group).opacity !== '0') {
         sim.blocks.forEach((b, i) => Object.assign(b, homes[i], { vx: 0, a: 0 }));
       }
@@ -133,7 +135,11 @@ function startFalling(stage: HTMLElement, group: HTMLElement): () => void {
     },
     { signal },
   );
-  for (const type of ['pointerup', 'pointercancel']) group.addEventListener(type, () => (held = undefined), { signal });
+  const release = () => {
+    held = undefined;
+    wake();
+  };
+  for (const type of ['pointerup', 'pointercancel']) group.addEventListener(type, release, { signal });
 
   const resize = new ResizeObserver(measure);
   for (const el of [stage, group, buttons[0]]) resize.observe(el);
@@ -200,7 +206,7 @@ export function BlockStage() {
                 // Màn hình thấp: dòng giới thiệu có thể đang nằm trên mép.
                 caption.current?.scrollIntoView({ block: 'nearest' });
               }}
-              className="relative grid aspect-square w-[max(5rem,min(30%,11rem,24svh))] touch-pan-y place-items-center rounded-full text-on-brand will-change-transform select-none"
+              className="relative grid aspect-square w-[max(5rem,min(30%,11rem,24svh))] touch-pan-y place-items-center rounded-full text-on-brand will-change-transform select-none focus-visible:z-1"
             >
               <svg viewBox="0 0 100 100" aria-hidden className="absolute inset-0 h-full w-full">
                 <clipPath id={`${id}${i}`}>

@@ -246,6 +246,44 @@ test('chuột kéo được khối, thả ra không tính là bấm', async ({ p
   await expect(page.getByText('Chạm vào từng khối')).toBeVisible();
 });
 
+test('thu cửa sổ còn một nửa: khối xếp lại, không khối nào đè khối nào', async ({ page }) => {
+  test.setTimeout(90_000);
+  for (const [width, height] of [
+    [1920, 1080],
+    [1366, 768],
+    [1280, 800],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await settled(page);
+    await page.setViewportSize({ width: width / 2, height });
+    await page.waitForTimeout(500);
+    await settled(page);
+    await expectWhole(page);
+  }
+});
+
+test('giữ yên khối trên cao rồi thả: lần nào cũng rơi xuống', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.clock.install({ time: 0 });
+  await page.goto('/');
+  await expect.poll(() => places(page)).not.toBe('');
+  // Tự chạy đồng hồ để thả đúng từng khung hình một, vì phép kiểm "đã yên" chỉ chạy mỗi 30 khung.
+  await page.clock.pauseAt(60_000);
+  await page.clock.runFor(8000);
+  for (let i = 0; i < 30; i++) {
+    const { x, y, width, height } = (await block(page, 'Lớp học').boundingBox())!;
+    await page.mouse.move(x + width / 2, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + width / 2, 300);
+    await page.clock.runFor(1600 + i * 16);
+    await page.mouse.up();
+    await page.clock.runFor(1600);
+    const now = (await block(page, 'Lớp học').boundingBox())!;
+    expect(now.y + now.height / 2, `lần ${i + 1}`).toBeGreaterThan(350);
+  }
+});
+
 test('375px: ngón tay vuốt bắt đầu trên khối thì trang vẫn cuộn', async ({ page }) => {
   await page.goto('/');
   await settled(page);
@@ -288,6 +326,8 @@ test('bàn phím: Tab đi qua chín khối đúng thứ tự, thấy viền, Ent
     await page.keyboard.press('Tab');
     await expect(block(page, name)).toBeFocused();
     expect(await block(page, name).evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
+    // Nằm trên khối bên cạnh để viền không bị che.
+    await expect(block(page, name)).toHaveCSS('z-index', '1');
   }
   await page.keyboard.press('Enter');
   await expect(page.locator('header [aria-live=polite]')).toContainText('Hội nhóm: tìm người cùng sở thích');
@@ -371,6 +411,43 @@ for (const theme of ['light', 'dark'])
         expect(await contrast(page, '[data-testid=day-clock]'), `giờ ở mốc ${i}`).toBeGreaterThanOrEqual(4.5);
       }
     });
+
+test('trời sáng sang tối và ngược lại: chữ đổi màu dứt khoát lúc trời đổi được nửa chừng', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('utt-theme', 'light'));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await expect(page.getByTestId('day-clock')).toHaveText('07:00');
+  const go = async (i: number) => {
+    await page.locator('#ngay article').nth(i).locator('h3 + p').evaluate((el) => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
+    await page.mouse.wheel(0, 60);
+  };
+  await go(3);
+  await expect(page.getByTestId('day-clock')).toHaveText('16:30');
+  await page.waitForTimeout(1200);
+  for (const [to, time] of [[4, '21:00'], [3, '16:30']] as const) {
+    // Màu của từng dòng chữ và độ hiện của trời tối ở từng khung hình.
+    await page.evaluate(() => {
+      const log: { night: number; colors: string[] }[] = ((window as unknown as { log: unknown }).log = []);
+      const parts = [...document.querySelectorAll('#ngay article:nth-of-type(4) > div:first-child > *, #ngay h2')];
+      const sky = document.querySelector('#ngay > div [data-sky="4"]')!;
+      const step = () => {
+        log.push({ night: Number(getComputedStyle(sky).opacity), colors: parts.map((e) => getComputedStyle(e).color) });
+        requestAnimationFrame(step);
+      };
+      step();
+    });
+    await go(to);
+    await expect(page.getByTestId('day-clock')).toHaveText(time);
+    await page.waitForTimeout(1200);
+    const log = await page.evaluate(() => (window as unknown as { log: { night: number; colors: string[] }[] }).log);
+    for (const part of log[0].colors.keys()) {
+      const flips = log.filter((f, i) => i && f.colors[part] !== log[i - 1].colors[part]);
+      expect(flips, `${time}, dòng ${part}`).toHaveLength(1);
+      expect(flips[0].night).toBeGreaterThan(0.25);
+      expect(flips[0].night).toBeLessThan(0.75);
+    }
+  }
+});
 
 test('chuyển sang cảnh đổi màu trời không làm trang xô lệch', async ({ page }) => {
   await page.addInitScript(() => {

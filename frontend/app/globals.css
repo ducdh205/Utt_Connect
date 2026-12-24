@@ -325,11 +325,12 @@ body {
 
   /* Máy tính: chữ mục "Một ngày" nằm thẳng trên nền trời; data-night là lúc trời tối. */
   @media (width >= 64rem) {
-    .day-text,
-    .day-text * {
-      transition: color 500ms;
-    }
     .day-text {
+      /* Trời đổi dần trong 700ms; chữ đổi hẳn ở giữa chừng, vì đổi dần cùng nhau thì có lúc chữ và nền cùng màu. */
+      transition:
+        --ink 0s 350ms allow-discrete,
+        --muted 0s 350ms allow-discrete,
+        --info 0s 350ms allow-discrete;
       --muted: #45445e;
       --info: #3a339c;
       color: var(--ink);
@@ -460,6 +461,59 @@ body {
   70% {
     transform: translateX(26px);
   }
+}
+
+/* Chuyển trang thật (thẻ <a>) giữa trang giới thiệu và đăng nhập: trang mờ sang nhau, chấm cam ở tiêu đề bay tới chỗ mới. */
+h1 .accent-dot {
+  view-transition-name: dau-nang;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+::view-transition-group(dau-nang) {
+  z-index: 1;
+  animation-duration: 620ms;
+  animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1);
+}
+
+/* Lớp loang khi đăng nhập xong, dựng ở lib/bloom.ts. Trang sau tới chậm quá 2 giây thì hiện chữ. */
+.bloom {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bloom i {
+  position: absolute;
+  border-radius: 12px;
+  background: var(--accent);
+}
+.bloom i + i {
+  border-radius: 50%;
+}
+.bloom p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--on-accent);
+  animation: fade-in 300ms 2s backwards;
+}
+
+/* Vùng cuộn dọc: mép nào còn nội dung thì có bóng. Hai lớp đầu cuộn theo nội dung nên che bóng khi đã tới mép. */
+.scroll-more {
+  --shade: color-mix(in srgb, var(--ink) 16%, transparent);
+  background:
+    linear-gradient(var(--surface) 40%, transparent) top / 100% 40px local,
+    linear-gradient(transparent, var(--surface) 60%) bottom / 100% 40px local,
+    linear-gradient(var(--shade), transparent) top / 100% 14px scroll,
+    linear-gradient(transparent, var(--shade)) bottom / 100% 14px scroll;
+  background-repeat: no-repeat;
 }
 
 /* Ẩn thanh cuộn cho hàng chip cuộn ngang. */

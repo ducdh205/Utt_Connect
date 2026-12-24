@@ -26,3 +26,11 @@ for (const [width, height, radius] of [
     expect(isResting(sim, before)).toBe(true);
   });
 }
+
+test('hai khối trùng tâm vẫn tách được ra', () => {
+  const sim = createSim(400, 400, 50, 2);
+  for (const b of sim.blocks) Object.assign(b, { x: 200, y: 300, vx: 0, vy: 0 });
+  for (let i = 0; i < 600; i++) step(sim, 1 / 120);
+  const [a, b] = sim.blocks;
+  expect(a.r + b.r - Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(2);
+});

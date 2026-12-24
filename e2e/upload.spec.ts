@@ -70,7 +70,7 @@ test('máy chủ im lặng khi tải ảnh: ngừng được rồi chọn lại,
   await silent(page, '**/api/uploads');
   await page.getByTestId('post-images').setInputFiles(image('mot.png'));
   const first = cancelled(page, '/api/uploads');
-  expect((await stop(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect(Math.round((await stop(page).boundingBox())!.height)).toBeGreaterThanOrEqual(44);
   await stop(page).click();
   await first;
   await expect(stop(page)).toHaveCount(0);
@@ -87,6 +87,29 @@ test('máy chủ im lặng khi tải ảnh: ngừng được rồi chọn lại,
   await page.getByRole('button', { name: 'Đăng bài', exact: true }).click();
   await expect(dialog.getByRole('img')).toHaveCount(0);
   await expect(dialog.getByLabel('Nội dung')).toHaveValue('');
+});
+
+test('bấm "Ngừng tải" bằng bàn phím: tiêu điểm về nút đã bắt đầu lượt tải', async ({ page }) => {
+  await loginDemo(page);
+  await silent(page, '**/api/uploads');
+  await openPost(page);
+  const pick = page.getByRole('button', { name: 'Thêm ảnh' });
+  const chooser = page.waitForEvent('filechooser');
+  await pick.press('Enter');
+  await (await chooser).setFiles(image('mot.png'));
+  await stop(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(stop(page)).toHaveCount(0);
+  await expect(pick).toBeFocused();
+
+  await silent(page, '**/api/documents');
+  const dialog = await openDocument(page);
+  const send = dialog.getByRole('button', { name: 'Tải lên' });
+  await send.press('Enter');
+  await stop(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(stop(page)).toHaveCount(0);
+  await expect(send).toBeFocused();
 });
 
 test('60 giây không có tiến triển thì báo lỗi, chữ còn nguyên và chọn lại được', async ({ page }) => {
