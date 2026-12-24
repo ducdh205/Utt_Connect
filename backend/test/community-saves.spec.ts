@@ -185,6 +185,20 @@ describe('đã xong, lưu và bài của tôi ở Cộng đồng', () => {
       expect((await row(id)).doneAt).toBeNull();
     });
 
+    it('mở lại đúng lúc bài bị ẩn → 404, vẫn là đã xong', async () => {
+      const id = await make();
+      await done(id);
+      const [status] = await whileLocked(
+        ctx.prisma,
+        'CommunityPost',
+        id,
+        [() => reopen(id).then((r) => r.status)],
+        (tx) => tx.communityPost.update({ where: { id }, data: { hiddenAt: ctx.clock.now() } }),
+      );
+      expect(status).toBe(404);
+      expect((await row(id)).doneAt).not.toBeNull();
+    });
+
     it.each(['xong trước', 'sửa trước'])('đánh dấu xong và sửa cùng lúc (%s): còn cả hai', async (order) => {
       const id = await make();
       const starts = [

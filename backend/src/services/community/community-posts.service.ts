@@ -20,7 +20,7 @@ import {
   type CommunityPostInput,
   type CommunityRow,
 } from '../../models/community.model';
-import { conflict, invalid, notFound } from '../../utils/errors';
+import { conflict, invalid } from '../../utils/errors';
 import { clampLimit, cursorPage, NEWEST_FIRST, olderThanCursor, type PageOptions } from '../../utils/pagination';
 import { VN_OFFSET_MS } from '../../utils/time';
 import { AttachmentsService } from '../chat/attachments.service';
@@ -126,7 +126,7 @@ export class CommunityPostsService {
   async markDone(userId: string, id: string): Promise<CommunityPostDto> {
     await this.access.requireOwn(userId, id);
     await this.prisma.communityPost.updateMany({
-      where: { id, ...(await this.access.listedFor(userId)) },
+      where: { id, hiddenAt: null, doneAt: null },
       data: { doneAt: this.clock.now() },
     });
     return this.get(userId, id);
@@ -137,7 +137,7 @@ export class CommunityPostsService {
     await this.access.requireOwn(userId, id);
     await this.safety.assertNotRestricted(userId, 'POST');
     await this.prisma.communityPost.updateMany({
-      where: { id, ...(await this.access.visibleTo(userId)) },
+      where: { id, hiddenAt: null },
       data: { doneAt: null },
     });
     return this.get(userId, id);
@@ -163,8 +163,6 @@ export class CommunityPostsService {
   async contact(userId: string, id: string): Promise<ConversationDto> {
     const { authorId, doneAt } = await this.access.requireVisible(userId, id);
     if (doneAt && authorId !== userId) throw conflict('Bài này đã xong.');
-    if ((await this.users.findById(authorId))?.status !== 'ACTIVE')
-      throw notFound('Người đăng hiện không dùng được tài khoản, nên bạn chưa nhắn được.');
     return this.conversations.contactAuthor(userId, authorId);
   }
 

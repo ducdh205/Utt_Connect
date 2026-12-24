@@ -18,9 +18,16 @@ export class CommunityAccessService {
     private readonly users: UsersService,
   ) {}
 
-  /** Bài chưa bị ẩn và tác giả không chặn nhau với người xem, dù người xem là kiểm duyệt viên. */
+  /**
+   * Bài chưa bị ẩn, tác giả không bị khóa tài khoản và không chặn nhau với người xem, dù người xem là kiểm duyệt viên.
+   * Chỉ dùng để đọc. Lệnh ghi thì xét cột của chính bài, để Postgres chắc chắn kiểm lại sau khi đợi khóa dòng.
+   */
   async visibleTo(viewerId: string): Promise<Prisma.CommunityPostWhereInput> {
-    return { hiddenAt: null, authorId: { notIn: await this.safety.blockedWith(viewerId) } };
+    return {
+      hiddenAt: null,
+      authorId: { notIn: await this.safety.blockedWith(viewerId) },
+      author: { status: { not: 'LOCKED' } },
+    };
   }
 
   /** Bài còn nằm trong danh sách chung: xem được và chưa xong. Bài đã xong thì chỉ còn mở bằng link. */
@@ -48,8 +55,8 @@ export class CommunityAccessService {
   }
 
   /**
-   * Ai xem được bài thì xem được ảnh. Thêm kiểm duyệt viên khi bài từng bị báo cáo, kể cả lúc bài đang ẩn hay chặn nhau,
-   * để xét được ảnh ở trang Kiểm duyệt.
+   * Ai xem được bài thì xem được ảnh. Thêm kiểm duyệt viên khi bài từng bị báo cáo, kể cả lúc bài đang ẩn, chặn nhau hay
+   * tác giả bị khóa, để xét được ảnh ở trang Kiểm duyệt.
    */
   async canSeePhoto(viewerId: string, postId: string): Promise<boolean> {
     if (await this.find(viewerId, postId)) return true;

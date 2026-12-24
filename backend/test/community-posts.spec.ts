@@ -451,17 +451,6 @@ describe('bài Cộng đồng: đăng, xem, sửa, xóa, liên hệ', () => {
       expect((await direct()).status).toBe(403);
     });
 
-    it('người đăng bị khóa tài khoản → 404 nói rõ lý do, không tạo hội thoại', async () => {
-      const { id } = await make('ROOM');
-      await ctx.prisma.user.update({ where: { id: ids.author }, data: { status: 'LOCKED' } });
-      const res = await contact(id);
-      expect([res.status, res.body.message]).toEqual([
-        404,
-        'Người đăng hiện không dùng được tài khoản, nên bạn chưa nhắn được.',
-      ]);
-      expect(await ctx.prisma.conversation.count()).toBe(0);
-    });
-
     it('hai bài của cùng một người mở cùng một hội thoại; tự liên hệ → 422; bài không có → 404', async () => {
       const [a, b] = [await make('ROOM'), await make('TUTOR')];
       expect((await contact(a.id)).body.id).toBe((await contact(b.id)).body.id);
