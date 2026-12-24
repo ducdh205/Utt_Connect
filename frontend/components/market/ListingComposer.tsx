@@ -166,9 +166,7 @@ export function ListingComposer({
             <span data-testid="price-preview" className="text-sm text-muted">
               {parsed === null
                 ? 'Chưa hiểu giá này — thử 50000, 50.000 hoặc 50k.'
-                : parsed === 0
-                  ? 'Cho tặng miễn phí'
-                  : `= ${formatVnd(parsed)}`}
+                : `${parsed ? '= ' : ''}${formatVnd(parsed)}`}
             </span>
           )}
         </label>

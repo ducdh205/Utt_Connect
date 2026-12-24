@@ -51,6 +51,8 @@ export function Thread({
   const stickBottom = useRef(true);
   /** Vị trí cuộn lần trước, để biết người dùng có cuộn lên không. */
   const lastTop = useRef(0);
+  /** Khoảng cách tới đáy lần trước. */
+  const lastEnd = useRef(0);
   const loadingOlder = useRef(false);
   /** Lúc bắt đầu tải tin cũ: con trỏ khi đó và chiều cao danh sách. */
   const older = useRef<{ cursor: string; height: number }>(null);
@@ -107,6 +109,11 @@ export function Thread({
     stickToEnd();
   }, [messages.length, pending.length, minimized, stickToEnd, data?.olderCursor]);
 
+  // Mở lại cửa sổ nổi khi đang đọc phía trên: khung cuộn được dựng mới nên phải trả về chỗ đang đọc.
+  useLayoutEffect(() => {
+    if (!minimized && !stickBottom.current && scroller.current) scroller.current.scrollTop = lastTop.current;
+  }, [minimized]);
+
   // Ảnh tải xong, ô nhập cao lên, khung đổi cỡ: đang ở cuối thì vẫn ở cuối.
   useEffect(() => {
     const ro = new ResizeObserver(stickToEnd);
@@ -120,10 +127,13 @@ export function Thread({
     const el = scroller.current;
     const height = list.current?.offsetHeight;
     if (!el || !height) return;
-    // Ảnh vừa về cũng làm xa đáy, nên chỉ thôi bám khi người dùng cuộn lên.
-    if (height - el.scrollTop - el.clientHeight < 80) stickBottom.current = true;
+    // Cuộn lên dù chỉ vài px là thôi bám, về lại sát đáy thì bám tiếp. Ảnh vừa về làm danh sách cao lên, trình duyệt tự
+    // dời chỗ cuộn theo nhưng khoảng cách tới đáy không ngắn đi, nên không tính là về đáy.
+    const end = height - el.scrollTop - el.clientHeight;
+    if (end <= 1 || (end < 80 && end < lastEnd.current - 1)) stickBottom.current = true;
     else if (el.scrollTop < lastTop.current) stickBottom.current = false;
     lastTop.current = el.scrollTop;
+    lastEnd.current = end;
     if (el.scrollTop < 60 && data?.olderCursor && !loadingOlder.current) {
       loadingOlder.current = true;
       older.current = { cursor: data.olderCursor, height };

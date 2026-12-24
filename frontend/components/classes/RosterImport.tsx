@@ -63,6 +63,10 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
       const result = await send<Preview>('/rosters/preview', body);
       // Mới xem trước, chưa đổi lớp nào: ngừng tải thì không có gì phải làm mới.
       if (!result) return;
+      if (!result.sections.length && !result.errors.length) {
+        setMessage({ ok: false, text: 'Tệp chưa có sinh viên nào.' });
+        return;
+      }
       setPreview({ ...result, added: [...result.added].sort((a, b) => a.row - b.row) });
       // Rút sinh viên là thao tác dễ nhầm nhất: mở sẵn tab Rút để giảng viên thấy ngay ai sẽ bị rút.
       setTab(
@@ -235,6 +239,10 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
             )}
           </div>
 
+          {/* Không thêm, không rút ai thì vẫn áp dụng được: máy chủ còn điền mã SV cho tài khoản chưa có mã. */}
+          {counts.added + counts.removed === 0 && (
+            <p className="font-semibold text-ink">Không có sinh viên nào được thêm hay rút.</p>
+          )}
           <Button busy={applying} disabled={busy} onClick={apply} className="lg:self-start">
             {counts.removed > 0 ? `Áp dụng (rút ${counts.removed} sinh viên)` : 'Áp dụng'}
           </Button>

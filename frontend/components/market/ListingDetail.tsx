@@ -14,11 +14,14 @@ import { ErrorNote } from '@/components/ui/ErrorNote';
 import { LoadState } from '@/components/ui/LoadState';
 import { CardSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch, errorMessage } from '@/lib/api';
-import { saveDraft, useMe } from '@/lib/chat';
+import { getDraft, saveDraft, useMe } from '@/lib/chat';
 import { ListingComposer } from './ListingComposer';
 import { formatVnd } from '@/lib/format';
 import { formatRelative } from '@/lib/time';
 import { SellDialog } from './SellDialog';
+
+/** Câu chào điền sẵn mà người mua chưa sửa chữ nào. */
+const GREETING = /^Chào bạn, mình quan tâm ".*" \(.*\)\. Món này còn không bạn\?$/;
 
 export function ListingDetail({ id }: { id: string }) {
   const router = useRouter();
@@ -44,7 +47,8 @@ export function ListingDetail({ id }: { id: string }) {
     try {
       const conv = await apiFetch<ConversationDto>(`/market/listings/${id}/contact`, { method: 'POST' });
       const text = l && `Chào bạn, mình quan tâm "${l.title}" (${formatVnd(l.price)}). Món này còn không bạn?`;
-      if (text) saveDraft(conv.id, { text });
+      const typed = getDraft(conv.id).text;
+      if (text && (!typed.trim() || GREETING.test(typed))) saveDraft(conv.id, { text });
       router.push(`/chat/${conv.id}`);
     } catch (e) {
       setNote(errorMessage(e, 'Không mở được cuộc trò chuyện.'));
@@ -115,7 +119,7 @@ export function ListingDetail({ id }: { id: string }) {
         </div>
       )}
       <div className="flex items-start justify-between gap-2">
-        <h1 className="text-2xl font-bold break-words text-brand">{l.title}</h1>
+        <h1 className="min-w-0 text-2xl font-bold break-words text-brand">{l.title}</h1>
         {me && !isSeller && (
           <SafetyMenu
             className="-mt-2 -mr-2 shrink-0"
@@ -167,17 +171,17 @@ export function ListingDetail({ id }: { id: string }) {
       {note && <ErrorNote>{note}</ErrorNote>}
 
       {!isSeller && l.status === 'OPEN' && (
-        <p className="flex items-start gap-2 rounded-lg bg-hover p-3 text-sm text-muted">
-          <ShieldCheck size={18} aria-hidden className="mt-0.5 shrink-0 text-info" />
-          Hẹn gặp ở nơi đông người trong trường (thư viện, căng tin), xem kỹ hàng rồi mới trả tiền. Không chuyển khoản
-          đặt cọc trước cho người lạ.
-        </p>
-      )}
-      {!isSeller && (
-        <Button disabled={busy} onClick={() => void contact()}>
-          <MessageCircle size={20} aria-hidden />
-          Nhắn người bán
-        </Button>
+        <>
+          <p className="flex items-start gap-2 rounded-lg bg-hover p-3 text-sm text-muted">
+            <ShieldCheck size={18} aria-hidden className="mt-0.5 shrink-0 text-info" />
+            Hẹn gặp ở nơi đông người trong trường (thư viện, căng tin), xem kỹ hàng rồi mới trả tiền. Không chuyển khoản
+            đặt cọc trước cho người lạ.
+          </p>
+          <Button disabled={busy} onClick={() => void contact()}>
+            <MessageCircle size={20} aria-hidden />
+            Nhắn người bán
+          </Button>
+        </>
       )}
       {isSeller && l.status === 'OPEN' && <Button onClick={() => setSelling(true)}>Đánh dấu đã bán</Button>}
       {isSeller && l.status === 'SOLD' && l.reviewStars === null && (
@@ -199,7 +203,7 @@ export function ListingDetail({ id }: { id: string }) {
                 key={n}
                 type="button"
                 aria-label={`${n} sao`}
-                disabled={busy}
+                aria-disabled={busy}
                 onClick={() => void review(n)}
                 className="flex size-[44px] items-center justify-center"
               >

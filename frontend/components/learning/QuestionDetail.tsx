@@ -29,7 +29,8 @@ export function QuestionDetail({ id }: { id: string }) {
   const q = query.data;
   const [error, setError] = useState<string | null>(null);
   const [body, setBody] = useState('');
-  const [busy, setBusy] = useState(false);
+  /** Việc đang chờ: gửi câu trả lời, hoặc id câu trả lời đang được chọn. */
+  const [busy, setBusy] = useState<string | null>(null);
   const mod = useModeration();
 
   const refresh = () => qc.invalidateQueries({ queryKey: qaKey });
@@ -37,7 +38,7 @@ export function QuestionDetail({ id }: { id: string }) {
   async function send(e: React.FormEvent) {
     e.preventDefault();
     if (busy || !body.trim()) return;
-    setBusy(true);
+    setBusy('send');
     setError(null);
     try {
       await apiFetch(`/questions/${id}/answers`, { method: 'POST', body: JSON.stringify({ body }) });
@@ -46,12 +47,12 @@ export function QuestionDetail({ id }: { id: string }) {
     } catch (err) {
       setError(errorMessage(err, 'Không gửi được câu trả lời.'));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   async function accept(answerId: string) {
-    setBusy(true);
+    setBusy(answerId);
     setError(null);
     try {
       await apiFetch(`/answers/${answerId}/accept`, { method: 'POST' });
@@ -59,7 +60,7 @@ export function QuestionDetail({ id }: { id: string }) {
     } catch (err) {
       setError(errorMessage(err, 'Không chọn được câu trả lời.'));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -109,7 +110,14 @@ export function QuestionDetail({ id }: { id: string }) {
                   {a.author.name} · {formatDate(a.createdAt)}
                 </p>
                 {q.canAccept && !a.accepted && (
-                  <Button variant="outline" disabled={busy} onClick={() => void accept(a.id)} className="mt-2">
+                  <Button
+                    variant="outline"
+                    busy={busy === a.id}
+                    busyLabel="Đang chọn…"
+                    disabled={!!busy}
+                    onClick={() => void accept(a.id)}
+                    className="mt-2"
+                  >
                     Chọn là đáp án
                   </Button>
                 )}
@@ -131,9 +139,9 @@ export function QuestionDetail({ id }: { id: string }) {
             {error && <ErrorNote>{error}</ErrorNote>}
             <Button
               type="submit"
-              busy={busy}
+              busy={busy === 'send'}
               busyLabel="Đang gửi…"
-              disabled={!body.trim()}
+              disabled={!!busy || !body.trim()}
               className="lg:self-end"
             >
               Gửi trả lời

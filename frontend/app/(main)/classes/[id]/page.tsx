@@ -19,7 +19,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { isDenied, LoadState } from '@/components/ui/LoadState';
 import { CardSkeleton, RowSkeleton, TextSkeleton } from '@/components/ui/Skeleton';
-import { SlideIn } from '@/components/ui/SlideIn';
+import { TabPanels } from '@/components/ui/TabPanels';
 import { Tabs } from '@/components/ui/Tabs';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { useConversations, useMe } from '@/lib/chat';
@@ -143,56 +143,58 @@ function SectionView() {
 
       {section && (
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
-          <SlideIn id={tab} index={TABS.findIndex((t) => t.value === tab)}>
-            <div role="tabpanel" id="tabpanel" aria-labelledby={`tab-${tab}`} className="flex flex-col gap-4">
-              {tab === 'announcements' && (
-                <>
-                  <h2 className="text-lg font-bold text-brand">Thông báo của lớp</h2>
-                  {annConv ? (
-                    <AnnouncementsTab
-                      conversationId={annConv.id}
-                      isLecturer={isLecturer}
-                      canPost={isLecturer && open}
-                      meId={me?.id}
-                    />
-                  ) : (
-                    chats.data && <EmptyState title="Bạn không thuộc kênh thông báo của lớp này." />
-                  )}
-                </>
-              )}
-              {tab === 'deadlines' && <DeadlinesTab sectionId={id} canCreate={canManage} />}
-              {tab === 'chat' && (
-                <>
-                  <h2 className="text-lg font-bold text-brand">Trò chuyện</h2>
-                  {chatConv ? (
-                    <Link
-                      href={`/chat/${chatConv.id}`}
-                      className="flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 font-bold text-on-accent"
-                      data-testid="open-chat"
-                    >
-                      Mở nhóm chat của lớp
-                    </Link>
-                  ) : (
-                    chats.data && <EmptyState title="Bạn không thuộc nhóm chat của lớp này." />
-                  )}
-                </>
-              )}
-              {(tab === 'announcements' || tab === 'chat') && !chats.data && (
-                <LoadState q={chats} label="Đang tải…" message="Không tải được hội thoại của lớp.">
-                  <Card className="p-4">
-                    <TextSkeleton lines={3} />
-                  </Card>
-                </LoadState>
-              )}
-              {tab === 'documents' && (
-                <DocumentsPanel courseId={section.course.id} sectionId={id} canUpload={open} />
-              )}
-              {tab === 'members' && detail && <MembersTab sectionId={id} members={detail.members} canManage={canManage} />}
-              {tab === 'groups' && (
-                <GroupsTab sectionId={id} canManage={canManage || (isLeader && open)} members={detail?.members ?? []} />
-              )}
-            </div>
-          </SlideIn>
+          <TabPanels tabs={TABS} value={tab}>
+            {(shown) => (
+              <>
+                {shown === 'announcements' && (
+                  <>
+                    <h2 className="text-lg font-bold text-brand">Thông báo của lớp</h2>
+                    {annConv ? (
+                      <AnnouncementsTab
+                        conversationId={annConv.id}
+                        isLecturer={isLecturer}
+                        canPost={isLecturer && open}
+                        meId={me?.id}
+                      />
+                    ) : (
+                      chats.data && <EmptyState title="Bạn không thuộc kênh thông báo của lớp này." />
+                    )}
+                  </>
+                )}
+                {shown === 'deadlines' && <DeadlinesTab sectionId={id} canCreate={canManage} />}
+                {shown === 'chat' && (
+                  <>
+                    <h2 className="text-lg font-bold text-brand">Trò chuyện</h2>
+                    {chatConv ? (
+                      <Link
+                        href={`/chat/${chatConv.id}`}
+                        className="flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 font-bold text-on-accent"
+                        data-testid="open-chat"
+                      >
+                        Mở nhóm chat của lớp
+                      </Link>
+                    ) : (
+                      chats.data && <EmptyState title="Bạn không thuộc nhóm chat của lớp này." />
+                    )}
+                  </>
+                )}
+                {(shown === 'announcements' || shown === 'chat') && !chats.data && (
+                  <LoadState q={chats} label="Đang tải…" message="Không tải được hội thoại của lớp.">
+                    <Card className="p-4">
+                      <TextSkeleton lines={3} />
+                    </Card>
+                  </LoadState>
+                )}
+                {shown === 'documents' && (
+                  <DocumentsPanel courseId={section.course.id} sectionId={id} canUpload={open} />
+                )}
+                {shown === 'members' && detail && <MembersTab sectionId={id} members={detail.members} canManage={canManage} />}
+                {shown === 'groups' && (
+                  <GroupsTab sectionId={id} canManage={canManage || (isLeader && open)} members={detail?.members ?? []} />
+                )}
+              </>
+            )}
+          </TabPanels>
           <Card as="aside" aria-label="Hạn gần nhất" className="hidden flex-col gap-3 p-4 xl:flex">
             <h2 className="font-bold text-ink">Hạn gần nhất</h2>
             <NextDue q={deadlines} sectionId={id} />

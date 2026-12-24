@@ -21,13 +21,14 @@ export function ButtonLink({
 
 /**
  * Nút có trạng thái chờ. Chữ thường và chữ "Đang…" xếp chồng một ô lưới nên nút không đổi cỡ khi đổi chữ.
- * Truyền `busy` thì mới dựng phần chờ.
+ * Truyền `busy` thì mới dựng phần chờ. Lúc bị khóa vẫn giữ tiêu điểm (aria-disabled), chỉ không nhận bấm hay gửi form.
  */
 export function Button({
   variant = 'primary',
   busy,
   busyLabel = 'Đang xử lý…',
   disabled,
+  onClick,
   className = '',
   children,
   ...rest
@@ -36,14 +37,16 @@ export function Button({
   busy?: boolean;
   busyLabel?: string;
 } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  const off = disabled || busy;
   const face = 'col-start-1 row-start-1 flex items-center justify-center gap-2';
   return (
     <button
       type="button"
       {...rest}
-      disabled={disabled || busy}
+      aria-disabled={off || undefined}
+      onClick={off ? (e) => e.preventDefault() : onClick}
       aria-busy={busy || undefined}
-      className={`grid min-h-11 place-items-center rounded-lg px-4 font-bold transition-transform duration-(--t-press) ease-out enabled:active:scale-[0.97] ${VARIANTS[variant]} ${busy ? '' : 'disabled:opacity-50'} ${className}`}
+      className={`grid min-h-11 place-items-center rounded-lg px-4 font-bold transition-transform duration-(--t-press) ease-out not-aria-disabled:active:scale-[0.97] ${VARIANTS[variant]} ${busy ? '' : 'aria-disabled:opacity-50'} ${className}`}
     >
       <span className={`${face} ${busy ? 'invisible' : ''}`}>{children}</span>
       {busy !== undefined && (

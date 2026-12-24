@@ -1,7 +1,7 @@
 'use client';
 
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { REVIEW_BODY_MAX, type ReviewPage, type ReviewStatusDto } from '@utt/shared';
+import { type InfiniteData, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { REVIEW_BODY_MAX, type CourseReviewDto, type ReviewPage, type ReviewStatusDto } from '@utt/shared';
 import { useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { Button } from '@/components/ui/Button';
@@ -44,6 +44,20 @@ export function ExperiencePanel({ courseId }: { courseId: string }) {
   const [saved, setSaved] = useState(false);
   const mod = useModeration();
 
+  /** Hiện ngay bài vừa lưu, để tải lại có hỏng thì vẫn thấy. */
+  function show(mine: CourseReviewDto) {
+    qc.setQueryData<ReviewStatusDto>([...key, 'status'], (old) => old && { ...old, mine });
+    qc.setQueryData<InfiniteData<ReviewPage>>([...key, 'list'], (old) => {
+      if (!old) return old;
+      const known = old.pages.some((p) => p.items.some((r) => r.id === mine.id));
+      const pages = old.pages.map((p, i) => ({
+        ...p,
+        items: known ? p.items.map((r) => (r.id === mine.id ? mine : r)) : i ? p.items : [mine, ...p.items],
+      }));
+      return { ...old, pages };
+    });
+  }
+
   /** Bài của mình vừa lưu hoặc vừa xóa: tải lại rồi bỏ phần sửa dở. */
   async function reload() {
     await qc.invalidateQueries({ queryKey: key });
@@ -61,7 +75,11 @@ export function ExperiencePanel({ courseId }: { courseId: string }) {
     setError(null);
     setSaved(false);
     try {
-      await apiFetch(`/courses/${courseId}/reviews`, { method: 'POST', body: JSON.stringify({ body, difficulty }) });
+      const mine = await apiFetch<CourseReviewDto>(`/courses/${courseId}/reviews`, {
+        method: 'POST',
+        body: JSON.stringify({ body, difficulty }),
+      });
+      show(mine);
       await reload();
       setSaved(true);
     } catch (err) {

@@ -870,3 +870,80 @@ test('bình chọn có lựa chọn dài ở 375px: chữ không chạm viền n
   expect(label!.y - button!.y).toBeGreaterThanOrEqual(8);
   expect(button!.y + button!.height - label!.y - label!.height).toBeGreaterThanOrEqual(8);
 });
+
+test('cửa sổ nổi: đang đọc phía trên, thu nhỏ rồi mở lại vẫn ở chỗ đang đọc; đang ở cuối thì vẫn ở cuối', async ({ page, browser }) => {
+  const { ctx } = await longThread(page, browser);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Đoạn chat/ }).click();
+  await page.getByRole('dialog', { name: /^Đoạn chat/ }).getByRole('listitem').first().getByRole('button').click();
+  const dock = page.getByTestId('chat-dock');
+  await expect(dock.getByTestId('message').last()).toBeInViewport();
+  await page.waitForTimeout(500);
+  const box = () =>
+    dock.getByTestId('message').first().evaluate((el) => {
+      const s = el.closest('[class*=overflow-y-auto]')!;
+      return { top: Math.round(s.scrollTop), end: Math.round(s.scrollHeight - s.scrollTop - s.clientHeight) };
+    });
+  const again = async () => {
+    await dock.getByRole('button', { name: /^Thu nhỏ/ }).click();
+    await expect(dock.getByTestId('message')).toHaveCount(0);
+    await dock.getByRole('button', { name: 'Mở rộng cửa sổ chat' }).click();
+    await page.waitForTimeout(300);
+  };
+  await dock.getByTestId('message').last().hover();
+  await page.mouse.wheel(0, -600);
+  await page.waitForTimeout(400);
+  const { top, end } = await box();
+  expect(end).toBeGreaterThan(300);
+  for (let i = 0; i < 2; i++) {
+    await again();
+    expect(Math.abs((await box()).top - top), `lần ${i + 1}`).toBeLessThan(3);
+  }
+  const at = (await dock.boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.wheel(0, 5000);
+  await expect.poll(async () => (await box()).end).toBeLessThan(2);
+  await again();
+  expect((await box()).end).toBeLessThan(2);
+  await ctx.close();
+});
+
+test('ảnh đang về mà cuộn lên rất chậm: không bị kéo về cuối; cuộn về sát cuối thì bám lại', async ({ page }) => {
+  await loginDemo(page, 'sv1@demo.test');
+  const conv = await sectionConv(page);
+  const tag = `cuon-cham-${Date.now()}`;
+  for (let i = 0; i < 6; i++) {
+    const up = await page.request.post('/api/uploads', { multipart: { file: { name: `c${i}.png`, mimeType: 'image/png', buffer: PNG } } });
+    await post(page, conv.id, `${tag}-${i}.`, { attachmentIds: [((await up.json()) as { id: string }).id] });
+  }
+  await post(page, conv.id, `${tag}-dai. ${'Dòng dài để có chỗ cuộn. '.repeat(60)}`);
+  let n = 0;
+  await page.route('**/api/attachments/*/content', async (r) => {
+    await new Promise((ok) => setTimeout(ok, 1500 + 250 * n++));
+    await r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="220"/>' });
+  });
+  await page.goto(`/chat/${conv.id}`);
+  await expect(message(page, `${tag}-dai.`)).toBeVisible();
+  const list = scrollerOf(page);
+  await list.hover();
+  // Mỗi lần 6px, lúc ảnh đang về: vẫn chưa ra khỏi vùng 80px sát cuối.
+  for (let i = 0; i < 8; i++) {
+    await page.mouse.wheel(0, -6);
+    await page.waitForTimeout(60);
+  }
+  const left = await message(page, `${tag}-dai.`).evaluate((el) => Math.round(el.getBoundingClientRect().bottom));
+  await expect
+    .poll(() => list.locator('img[alt^=c]').evaluateAll((l) => l.length >= 6 && l.every((i) => (i as HTMLImageElement).naturalWidth > 0)), { timeout: 15_000 })
+    .toBe(true);
+  await page.waitForTimeout(300);
+  expect(await toEnd(page)).toBeGreaterThan(20);
+  const now = await message(page, `${tag}-dai.`).evaluate((el) => Math.round(el.getBoundingClientRect().bottom));
+  expect(Math.abs(now - left)).toBeLessThan(3);
+
+  await page.mouse.wheel(0, 30);
+  await page.waitForTimeout(200);
+  await post(page, conv.id, `${tag}-moi.`);
+  await expect(message(page, `${tag}-moi.`)).toBeInViewport();
+  await expect.poll(() => toEnd(page)).toBe(0);
+});

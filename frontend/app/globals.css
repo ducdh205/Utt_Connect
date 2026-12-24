@@ -176,6 +176,14 @@ body {
 }
 
 @layer base {
+  /* Bằng chỗ thanh trên và lề đầu trang: mở trang mới khi đang cuộn dở thì Next biết đầu trang bị che mà cuộn về đầu. */
+  html {
+    scroll-padding-top: calc(56px + 1rem);
+  }
+  /* Vùng được đưa tiêu điểm về khi nút vừa dùng biến mất (lib/focus.ts): không viền cả một vùng lớn. */
+  [tabindex='-1']:focus-visible {
+    outline: none;
+  }
   /* Lớp focus:outline-none thắng được; ô nào tắt viền này thì khung bao phải tự báo tiêu điểm. */
   :focus-visible {
     outline: 3px solid var(--info);

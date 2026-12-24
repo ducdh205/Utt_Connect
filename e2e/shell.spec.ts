@@ -295,3 +295,42 @@ test('admin ở 1024×600: các mục quản trị nằm cuối menu trái và c
   for (const label of ['Tìm kiếm', 'Cài đặt', 'Kiểm duyệt', 'Quản trị'])
     await expect(page.getByRole('main').getByRole('link', { name: label, exact: true })).toBeVisible();
 });
+
+test('cuộn một chút rồi sang trang khác: trang mới bắt đầu từ đầu trang; Back thì về đúng chỗ cũ', async ({ page }) => {
+  await loginDemo(page);
+  await page.goto('/market');
+  await expect(page.getByTestId('listings').getByTestId('listing').first()).toBeVisible();
+  await page.waitForTimeout(500);
+  const top = () => page.evaluate(() => Math.round(scrollY));
+  for (const y of [10, 40, 71]) {
+    await page.evaluate((to) => scrollTo(0, to), y);
+    await page.getByTestId('bottom-nav').getByRole('link', { name: 'Lịch' }).click();
+    await expect(page.getByRole('heading', { name: 'Lịch hạn nộp' })).toBeVisible();
+    await expect.poll(top, `cuộn ${y}px`).toBe(0);
+    await page.goBack();
+    await expect(page.getByTestId('listings').getByTestId('listing').first()).toBeVisible();
+    await expect.poll(top, `Back sau khi cuộn ${y}px`).toBe(y);
+  }
+});
+
+test('chọn "Theo thiết bị": máy đổi sáng tối thì trang nào cũng đổi theo ngay; đã chọn "Sáng" thì không', async ({ page }) => {
+  const root = page.locator('html');
+  const bar = page.locator('meta[name=theme-color]');
+  await page.emulateMedia({ colorScheme: 'light' });
+  for (const path of ['/login', '/classes']) {
+    if (path !== '/login') await loginDemo(page);
+    await page.goto(path);
+    await expect(root).toHaveAttribute('data-theme', 'light');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(root, path).toHaveAttribute('data-theme', 'dark');
+    await expect(bar).toHaveAttribute('content', '#1b1a28');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(root).toHaveAttribute('data-theme', 'light');
+  }
+  await page.goto('/settings');
+  await page.getByRole('radio', { name: 'Sáng' }).click();
+  await page.getByTestId('bottom-nav').getByRole('link', { name: 'Lịch' }).click();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForTimeout(300);
+  await expect(root).toHaveAttribute('data-theme', 'light');
+});

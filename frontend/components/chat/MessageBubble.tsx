@@ -1,10 +1,11 @@
 'use client';
 
-import { attachmentUrl, type MessageDto } from '@utt/shared';
-import { Forward, Paperclip, Pin } from 'lucide-react';
+import type { MessageDto } from '@utt/shared';
+import { Forward, Pin } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '@/components/ui/Avatar';
 import { formatDateTime, formatTime } from '@/lib/time';
+import { Attachments } from './Attachments';
 import { MessageEditBox } from './MessageEditBox';
 import { MessageMenu } from './MessageMenu';
 import { PollCard } from './PollCard';
@@ -29,10 +30,6 @@ interface BubbleProps {
   /** Dòng "đã gửi ✓" dưới tin cuối cùng của mình. */
   showStatus?: boolean;
 }
-
-const isImage = (mime: string) => mime.startsWith('image/');
-
-const isAudio = (mime: string) => mime.startsWith('audio/');
 
 /** Khung bong bóng: góc dưới phía người gửi nhỏ lại, tin sau trong cụm thì cả góc trên. */
 export function bubbleClass(mine: boolean, g: GroupPos): string {
@@ -133,33 +130,7 @@ export function MessageBubble({
               </span>
             )}
             <span className="sr-only">{formatTime(message.createdAt)}</span>
-            {message.attachments.map((a) =>
-              isAudio(a.mime) ? (
-                <audio
-                  key={a.id}
-                  controls
-                  preload="metadata"
-                  src={attachmentUrl(a.id)}
-                  aria-label="Tin nhắn thoại"
-                  className="mt-1 block h-10 w-60 max-w-full"
-                />
-              ) : isImage(a.mime) ? (
-                <a key={a.id} href={attachmentUrl(a.id)} target="_blank" rel="noreferrer" className="mt-1 block">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={attachmentUrl(a.id)} alt={a.name} className="max-h-60 rounded-lg" />
-                </a>
-              ) : (
-                <a
-                  key={a.id}
-                  href={attachmentUrl(a.id)}
-                  download={a.name}
-                  className="mt-1 flex min-h-11 items-center gap-2 underline"
-                >
-                  <Paperclip size={18} aria-hidden className="shrink-0" />
-                  <span className="truncate">{a.name}</span>
-                </a>
-              ),
-            )}
+            <Attachments items={message.attachments} />
           </div>
         )}
         {!mine && menu}

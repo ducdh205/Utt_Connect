@@ -3,7 +3,7 @@
 import { MessageSquarePlus } from 'lucide-react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import type { QuestionDto, QuestionPage } from '@utt/shared';
-import { useState } from 'react';
+import { Activity, useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -36,6 +36,9 @@ export function QaPanel({ courseId, openQuestionId }: { courseId: string; openQu
   const listed = q.data?.pages.flatMap((p) => p.items).filter((x) => x.id !== openQuestionId);
   const items: QuestionDto[] = [...(linked.data ? [linked.data] : []), ...(listed ?? [])];
   const [openId, setOpenId] = useState<string | null>(openQuestionId ?? null);
+  /** Các câu đã mở: đóng lại chỉ ẩn đi, câu trả lời đang gõ còn nguyên. */
+  const [opened, setOpened] = useState(new Set([openId]));
+  if (!opened.has(openId)) setOpened(new Set([...opened, openId]));
   const [asking, setAsking] = useState(false);
   const mod = useModeration();
 
@@ -102,7 +105,11 @@ export function QaPanel({ courseId, openQuestionId }: { courseId: string; openQu
                 }
               />
             </div>
-            {openId === item.id && <QuestionDetail id={item.id} />}
+            {opened.has(item.id) && (
+              <Activity mode={openId === item.id ? 'visible' : 'hidden'}>
+                <QuestionDetail id={item.id} />
+              </Activity>
+            )}
           </Card>
         ))}
       </ul>

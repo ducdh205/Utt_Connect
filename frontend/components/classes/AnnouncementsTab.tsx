@@ -2,6 +2,8 @@
 
 import type { MessageDto, ReadersDto } from '@utt/shared';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Attachments } from '@/components/chat/Attachments';
+import { PollCard } from '@/components/chat/PollCard';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -82,6 +84,8 @@ export function AnnouncementsTab({
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
+  /** Mã của bản đang gửi, chưa đăng được thì gửi lại bằng đúng mã này để máy chủ không tạo bản thứ hai. */
+  const clientId = useRef('');
   const lastRead = useRef<string | null>(null);
 
   // Tin mới nhất ở trên cùng của danh sách hiển thị.
@@ -93,18 +97,24 @@ export function AnnouncementsTab({
     markReadOnServer(qc, conversationId, newestOther.id);
   }, [newestOther, meId, conversationId, qc]);
 
+  function edit(value: string) {
+    setText(value);
+    clientId.current = '';
+  }
+
   async function post(e: FormEvent) {
     e.preventDefault();
     if (!text.trim() || busy) return;
     setBusy(true);
     setPostError(null);
+    clientId.current ||= crypto.randomUUID();
     try {
       const m = await apiFetch<MessageDto>(`/conversations/${conversationId}/messages`, {
         method: 'POST',
-        body: JSON.stringify({ clientId: crypto.randomUUID(), body: text }),
+        body: JSON.stringify({ clientId: clientId.current, body: text }),
       });
       addToThread(qc, m);
-      setText('');
+      edit('');
     } catch (err) {
       setPostError(errorMessage(err, 'Không đăng được thông báo.'));
     } finally {
@@ -120,7 +130,7 @@ export function AnnouncementsTab({
             <span>Đăng thông báo cho cả lớp</span>
             <textarea
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => edit(e.target.value)}
               rows={3}
               maxLength={4000}
               className="min-h-11 w-full rounded-lg border border-field bg-surface px-3 py-2 text-base text-ink"
@@ -148,7 +158,12 @@ export function AnnouncementsTab({
                 <p className="text-sm text-muted">{formatRelative(m.createdAt)}</p>
               </div>
             </div>
-            <p className="break-words whitespace-pre-wrap text-ink">{m.body}</p>
+            {m.pollId ? (
+              <PollCard pollId={m.pollId} />
+            ) : (
+              m.body && <p className="break-words whitespace-pre-wrap text-ink">{m.body}</p>
+            )}
+            <Attachments items={m.attachments} />
             {isLecturer && <Readers conversationId={conversationId} messageId={m.id} />}
           </Card>
         ))}

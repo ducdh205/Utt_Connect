@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
-import { loginDemo } from './helpers';
+import { expectFocusKept, loginDemo } from './helpers';
 
 const PHONE = { width: 375, height: 800 };
 const LAPTOP = { width: 1280, height: 800 };
@@ -536,4 +536,51 @@ test('lưu bài sửa, thả cảm xúc bằng bàn phím: tiêu điểm ở l�
   await expect(mine).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(like).toBeFocused();
+});
+
+test('"Thử lại" xong thì tiêu điểm về vùng nội dung, trang nào cũng vậy; đang thử thì ở lại nút', async ({ page }) => {
+  await loginDemo(page);
+  const { items } = (await (await page.request.get('/api/sections')).json()) as { items: { id: string; course: { id: string } }[] };
+  const [{ id, course }] = items;
+  for (const [path, api] of [
+    ['/', /\/api\/feed/],
+    ['/classes', /\/api\/sections$/],
+    [`/classes/${id}`, /\/api\/sections\/[^/]+$/],
+    [`/classes/${id}?tab=documents`, /\/documents/],
+    [`/courses/${course.id}?tab=qa`, /\/questions/],
+    ['/calendar', /\/api\/deadlines$/],
+    ['/market', /\/api\/market\/listings\?/],
+    ['/groups', /\/api\/groups/],
+    ['/notifications', /\/api\/notifications/],
+  ] as const) {
+    let broken = true;
+    const handler = async (r: Route) => {
+      await new Promise((ok) => setTimeout(ok, 300));
+      if (broken) await r.fulfill({ status: 500, json: { code: 'INTERNAL', message: 'lỗi thử' } });
+      else await r.continue();
+    };
+    await page.route(api, handler);
+    await page.goto(path);
+    const retry = page.getByRole('main').getByRole('button', { name: /^(Thử lại|Đang thử lại…)$/ });
+    await expect(retry.first(), path).toBeVisible();
+    broken = false;
+    await retry.first().press('Enter');
+    await expect(page.getByRole('button', { name: 'Đang thử lại…' }).first()).toBeFocused();
+    await expect(retry).toHaveCount(0);
+    await page.waitForTimeout(300);
+    await expectFocusKept(page, path);
+    await page.unroute(api, handler);
+  }
+});
+
+test('bấm vào chỗ trống rồi nút vừa dùng biến mất: không tự kéo tiêu điểm hay cuộn trang', async ({ page }) => {
+  await loginDemo(page);
+  await page.goto('/settings');
+  await page.getByRole('radio').first().focus();
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.waitForTimeout(100);
+  await page.getByRole('radio').first().evaluate((el) => el.remove());
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
 });

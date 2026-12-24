@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { loginDemo } from './helpers';
+import { expectFocusKept, loginDemo } from './helpers';
 
 test('giảng viên tạo hạn nộp, /calendar hiện theo tuần và ngày', async ({ page }) => {
   await loginDemo(page, 'gv1@demo.test');
@@ -269,4 +269,134 @@ test('điện thoại: bấm thẻ lớp thì bìa nở thành đầu trang, qua
   await page.waitForTimeout(600);
   await page.getByRole('link', { name: 'Về danh sách lớp' }).click();
   await expect.poll(ran).toEqual(['chạy', 'chạy']);
+});
+
+/** Lớp đầu tiên gv1 dạy và kênh Thông báo của lớp đó. */
+async function taught(page: Page) {
+  await loginDemo(page, 'gv1@demo.test');
+  const [{ id }] = await sections(page);
+  const { items } = (await (await page.request.get('/api/conversations?limit=100')).json()) as {
+    items: { id: string; type: string; sectionId: string }[];
+  };
+  return { id, channel: items.find((c) => c.type === 'ANNOUNCEMENT' && c.sectionId === id)!.id };
+}
+
+test('tab Thông báo: tin có ảnh, tệp, ghi âm và bình chọn đều hiện đủ', async ({ page }) => {
+  const { id, channel } = await taught(page);
+  const tag = `Có tệp ${Date.now()}`;
+  const file = { size: 10, url: '' };
+  await page.route(/\/api\/conversations\/[^/]+\/messages\?/, async (r) => {
+    const res = await r.fetch();
+    const json = (await res.json()) as { items: { body: string; attachments: object[] }[] };
+    const m = json.items.find((x) => x.body === tag)!;
+    m.body = '';
+    m.attachments = [
+      { ...file, id: 'a1', name: 'so-do.png', mime: 'image/png' },
+      { ...file, id: 'a2', name: 'de-cuong.pdf', mime: 'application/pdf' },
+      { ...file, id: 'a3', name: 'loi-dan.webm', mime: 'audio/webm' },
+    ];
+    await r.fulfill({ response: res, json });
+  });
+  await page.request.post(`/api/conversations/${channel}/messages`, { data: { clientId: crypto.randomUUID(), body: tag } });
+  const poll = await page.request.post(`/api/conversations/${channel}/polls`, {
+    data: { question: `Học bù hôm nào ${tag}?`, options: ['Thứ Bảy', 'Chủ nhật'] },
+  });
+  expect(poll.ok()).toBeTruthy();
+  await page.goto(`/classes/${id}`);
+  const items = page.getByTestId('announcement');
+  await expect(items.first().getByRole('button', { name: /Thứ Bảy/ })).toBeVisible();
+  await items.first().getByRole('button', { name: /Chủ nhật/ }).click();
+  await expect(items.first().getByRole('button', { name: /Chủ nhật/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(items.nth(1).getByRole('img', { name: 'so-do.png' })).toBeAttached();
+  await expect(items.nth(1).getByRole('link', { name: 'de-cuong.pdf' })).toBeVisible();
+  await expect(items.nth(1).getByLabel('Tin nhắn thoại')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+test('trang lớp: sang tab khác rồi quay lại, thông báo và hạn nộp đang gõ còn nguyên', async ({ page }) => {
+  const { id } = await taught(page);
+  await page.goto(`/classes/${id}`);
+  const tab = (name: string) => page.getByRole('tab', { name }).click();
+  await page.getByLabel('Đăng thông báo cho cả lớp').fill('Mai nghỉ học');
+  await tab('Hạn nộp');
+  await page.getByLabel('Tiêu đề').fill('Bài 3');
+  await page.getByLabel('Loại').selectOption('EXAM');
+  await page.getByLabel('Hạn (giờ Việt Nam)').fill('2030-01-02T10:00');
+  await tab('Thông báo');
+  await expect(page.getByLabel('Đăng thông báo cho cả lớp')).toHaveValue('Mai nghỉ học');
+  await expect(page.getByLabel('Tiêu đề')).toBeHidden();
+  await tab('Hạn nộp');
+  await expect(page.getByLabel('Tiêu đề')).toHaveValue('Bài 3');
+  await expect(page.getByLabel('Loại')).toHaveValue('EXAM');
+  await expect(page.getByLabel('Hạn (giờ Việt Nam)')).toHaveValue('2030-01-02T10:00');
+  await expect(page.locator('#tabpanel')).toHaveCount(1);
+});
+
+test('đăng thông báo bị đứt rồi bấm lại: gửi cùng một mã nên không ra hai bản; sửa chữ thì là bản mới', async ({ page }) => {
+  const { id } = await taught(page);
+  const ids: string[] = [];
+  await page.route(/\/api\/conversations\/[^/]+\/messages$/, (r) => {
+    ids.push((r.request().postDataJSON() as { clientId: string }).clientId);
+    return ids.length < 4 ? r.abort() : r.continue();
+  });
+  await page.goto(`/classes/${id}`);
+  const box = page.getByLabel('Đăng thông báo cho cả lớp');
+  const post = async (times: number) => {
+    await page.getByRole('button', { name: 'Đăng thông báo' }).click();
+    await expect.poll(() => ids.length).toBe(times);
+    await expect(page.getByRole('button', { name: 'Đang đăng…' })).toHaveCount(0);
+  };
+  await box.fill('Bản một');
+  await post(1);
+  await post(2);
+  expect(ids[1]).toBe(ids[0]);
+  await box.fill('Bản hai');
+  await post(3);
+  expect(ids[2]).not.toBe(ids[0]);
+  await post(4);
+  expect(ids[3]).toBe(ids[2]);
+  await expect(box).toHaveValue('');
+  await box.fill('Bản hai');
+  await post(5);
+  expect(ids[4]).not.toBe(ids[3]);
+});
+
+test('trang lớp: tạo hạn, lưu nhóm, kết thúc và mở lại môn thì tiêu điểm không rơi về đầu trang', async ({ page }) => {
+  const { id } = await taught(page);
+  let status = 'ACTIVE';
+  await page.route(/\/api\/sections\/[^/]+$/, async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, json: { ...((await res.json()) as object), status, closingAt: new Date().toISOString() } });
+  });
+  await page.route(/\/sections\/[^/]+\/(close|reopen)$/, (r) => {
+    status = r.request().url().endsWith('close') ? 'CLOSING' : 'ACTIVE';
+    return r.fulfill({ json: {} });
+  });
+  await page.route(/\/groups\/random$/, (r) => r.fulfill({ json: { items: [{ name: 'Nhóm 1', userIds: [] }] } }));
+  await page.route(/\/groups$/, (r) => r.fulfill({ json: { items: [] } }));
+  await page.goto(`/classes/${id}?tab=deadlines`);
+  await page.getByLabel('Tiêu đề').fill('Hạn thử tiêu điểm');
+  await page.getByLabel('Hạn (giờ Việt Nam)').fill('2030-01-02T10:00');
+  await page.getByRole('button', { name: 'Tạo hạn nộp' }).press('Enter');
+  await expect(page.getByLabel('Tiêu đề')).toHaveValue('');
+  await page.waitForTimeout(300);
+  await expectFocusKept(page, 'tạo hạn');
+
+  await page.getByRole('tab', { name: 'Nhóm' }).click();
+  await page.getByRole('button', { name: 'Chia ngẫu nhiên' }).press('Enter');
+  await page.getByRole('button', { name: 'Lưu các nhóm' }).press('Enter');
+  await expect(page.getByTestId('group-proposal')).toHaveCount(0);
+  await page.waitForTimeout(300);
+  await expectFocusKept(page, 'lưu nhóm');
+
+  await page.getByRole('button', { name: 'Kết thúc môn' }).press('Enter');
+  await page.getByRole('dialog').getByRole('button', { name: 'Kết thúc môn' }).press('Enter');
+  await expect(page.getByRole('button', { name: 'Mở lại' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.waitForTimeout(300);
+  await expectFocusKept(page, 'kết thúc môn');
+  await page.getByRole('button', { name: 'Mở lại' }).press('Enter');
+  await expect(page.getByRole('button', { name: 'Kết thúc môn' })).toBeVisible();
+  await page.waitForTimeout(300);
+  await expectFocusKept(page, 'mở lại môn');
 });

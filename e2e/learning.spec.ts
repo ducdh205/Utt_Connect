@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { loginDemo } from './helpers';
+import { expectFocusKept, loginDemo } from './helpers';
 
 async function firstCourseId(page: import('@playwright/test').Page) {
   const { items } = (await (await page.request.get('/api/sections')).json()) as { items: { id: string; course: { id: string } }[] };
@@ -141,4 +141,96 @@ test('chữ phóng to 200% ở 375px: trang môn học, lịch, tài liệu và 
   const mine = (await page.getByText('Chỉ tin của tôi').boundingBox())!;
   const apart = mine.x + mine.width <= plus.x || mine.y + mine.height <= plus.y || mine.y >= plus.y + plus.height;
   expect(apart).toBe(true);
+});
+
+test('môn học: sang tab khác hay mở câu khác thì câu trả lời, câu hỏi, kinh nghiệm đang gõ còn nguyên', async ({ page }) => {
+  await loginDemo(page, 'sv1@demo.test');
+  const courseId = await firstCourseId(page);
+  const made: string[] = [];
+  for (const n of [1, 2]) {
+    const res = await page.request.post(`/api/courses/${courseId}/questions`, { data: { title: `Giữ chữ ${n} ${Date.now()}`, body: 'x' } });
+    made.push(((await res.json()) as { id: string }).id);
+  }
+  await page.route('**/reviews/status', (r) => r.fulfill({ json: { completed: true, mine: null } }));
+  // Mở từ thông báo: địa chỉ có mã câu hỏi.
+  await page.goto(`/courses/${courseId}?tab=qa&q=${made[0]}`);
+  const item = (n: number) => page.getByTestId('question-item').filter({ hasText: `Giữ chữ ${n}` }).first();
+  const answer = (n: number) => item(n).getByLabel('Câu trả lời của bạn');
+  const open = (n: number) => item(n).getByRole('button', { name: /Giữ chữ/ }).first().click();
+  await answer(1).fill('Trả lời dở một');
+  await open(2);
+  await answer(2).fill('Trả lời dở hai');
+  await expect(answer(1)).toBeHidden();
+  await open(1);
+  await expect(answer(1)).toHaveValue('Trả lời dở một');
+  await page.getByTestId('ask-open').click();
+  await page.getByRole('dialog').getByLabel('Tiêu đề').fill('Câu hỏi dở');
+  await page.getByRole('dialog').getByRole('button', { name: 'Hủy' }).click();
+
+  await page.getByRole('tab', { name: 'Kinh nghiệm' }).click();
+  await page.getByLabel('Kinh nghiệm học môn này').fill('Kinh nghiệm dở');
+  await page.getByRole('tab', { name: 'Hỏi đáp' }).click();
+  await expect(answer(1)).toHaveValue('Trả lời dở một');
+  await open(2);
+  await expect(answer(2)).toHaveValue('Trả lời dở hai');
+  await page.getByTestId('ask-open').click();
+  await expect(page.getByRole('dialog').getByLabel('Tiêu đề')).toHaveValue('Câu hỏi dở');
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Kinh nghiệm' }).click();
+  await expect(page.getByLabel('Kinh nghiệm học môn này')).toHaveValue('Kinh nghiệm dở');
+});
+
+test('chọn đáp án: chỉ nút đó báo đang chờ; gửi trả lời và chọn xong thì tiêu điểm không rơi về đầu trang', async ({ page }) => {
+  await loginDemo(page, 'sv1@demo.test');
+  const courseId = await firstCourseId(page);
+  const res = await page.request.post(`/api/courses/${courseId}/questions`, { data: { title: `Đáp án ${Date.now()}`, body: 'x' } });
+  const { id } = (await res.json()) as { id: string };
+  await page.goto(`/courses/${courseId}?tab=qa&q=${id}`);
+  const item = page.getByTestId('question-item').first();
+  await item.getByLabel('Câu trả lời của bạn').fill('Xem ví dụ 3');
+  await item.getByRole('button', { name: 'Gửi trả lời' }).press('Enter');
+  await expect(item.getByTestId('answer-item')).toHaveCount(1);
+  await expect(item.getByLabel('Câu trả lời của bạn')).toHaveValue('');
+  await page.waitForTimeout(300);
+  await expectFocusKept(page, 'gửi trả lời');
+
+  let release = () => {};
+  const held = new Promise<void>((ok) => (release = ok));
+  await page.route('**/accept', async (r) => {
+    await held;
+    await r.continue();
+  });
+  await item.getByRole('button', { name: 'Chọn là đáp án' }).press('Enter');
+  await expect(item.getByRole('button', { name: 'Đang chọn…' })).toBeVisible();
+  await expect(item.getByRole('button', { name: 'Đang gửi…' })).toHaveCount(0);
+  release();
+  await expect(item.getByText('Đáp án được chọn')).toBeVisible();
+  await page.waitForTimeout(300);
+  await expectFocusKept(page, 'chọn đáp án');
+});
+
+test('lưu kinh nghiệm xong mà tải lại hỏng: ô viết và danh sách vẫn là bài vừa lưu', async ({ page }) => {
+  await loginDemo(page, 'sv1@demo.test');
+  const courseId = await firstCourseId(page);
+  const old = { id: 'r1', courseId, body: 'Bài cũ', difficulty: 2, author: { id: 'u', name: 'Tôi' }, createdAt: new Date().toISOString() };
+  let broken = false;
+  await page.route(/\/reviews(\/status|\?.*)?$/, (r) => {
+    if (r.request().method() === 'POST') {
+      broken = true;
+      return r.fulfill({ json: { ...old, ...(r.request().postDataJSON() as object) } });
+    }
+    if (broken) return r.fulfill({ status: 500, json: { code: 'INTERNAL', message: 'lỗi thử' } });
+    return r.fulfill({ json: r.request().url().endsWith('/status') ? { completed: true, mine: old } : { items: [old], nextCursor: null } });
+  });
+  await page.goto(`/courses/${courseId}?tab=experience`);
+  const box = page.getByLabel('Kinh nghiệm học môn này');
+  await expect(box).toHaveValue('Bài cũ');
+  await box.fill('Bài mới viết');
+  await page.getByRole('radio', { name: '4 - khó' }).check({ force: true });
+  await page.getByRole('button', { name: 'Cập nhật' }).click();
+  await expect(page.getByText('Đã lưu kinh nghiệm của bạn.')).toBeVisible();
+  await expect(box).toHaveValue('Bài mới viết');
+  await expect(page.getByRole('radio', { name: '4 - khó' })).toBeChecked();
+  await expect(page.getByTestId('review-item')).toHaveCount(1);
+  await expect(page.getByTestId('review-item')).toContainText('Bài mới viết');
 });

@@ -12,7 +12,7 @@ import { QaPanel } from '@/components/learning/QaPanel';
 import { Card } from '@/components/ui/Card';
 import { loadFailed, LoadState } from '@/components/ui/LoadState';
 import { TextSkeleton } from '@/components/ui/Skeleton';
-import { SlideIn } from '@/components/ui/SlideIn';
+import { TabPanels } from '@/components/ui/TabPanels';
 import { Tabs } from '@/components/ui/Tabs';
 import { apiFetch } from '@/lib/api';
 
@@ -64,22 +64,27 @@ function CourseView() {
               panelId="tabpanel"
               items={[...TABS]}
               value={tab}
-              onChange={(t) => window.history.replaceState(null, '', `/courses/${id}?tab=${t}`)}
+              onChange={(t) => {
+                // Giữ `q`: câu mở từ thông báo vẫn là câu đó khi quay lại tab Hỏi đáp.
+                const next = new URLSearchParams(search);
+                next.set('tab', t);
+                window.history.replaceState(null, '', `/courses/${id}?${next}`);
+              }}
             />
           </Card>
-          <SlideIn id={tab} index={TABS.findIndex((t) => t.value === tab)}>
-            <div role="tabpanel" id="tabpanel" aria-labelledby={`tab-${tab}`} className="flex flex-col gap-4">
-              {tab === 'documents' ? (
+          <TabPanels tabs={TABS} value={tab}>
+            {(shown) =>
+              shown === 'documents' ? (
                 <DocumentsPanel courseId={id} />
-              ) : tab === 'qa' ? (
+              ) : shown === 'qa' ? (
                 <QaPanel key={openQuestionId} courseId={id} openQuestionId={openQuestionId} />
-              ) : tab === 'experience' ? (
+              ) : shown === 'experience' ? (
                 <ExperiencePanel courseId={id} />
               ) : (
                 <AssistantPanel courseId={id} />
-              )}
-            </div>
-          </SlideIn>
+              )
+            }
+          </TabPanels>
         </>
       )}
     </section>

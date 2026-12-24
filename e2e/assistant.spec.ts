@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { loginDemo } from './helpers';
+import { expectFocusKept, loginDemo } from './helpers';
 
 function pdfWithText(text: string): Buffer {
   const stream = `BT /F1 12 Tf 20 100 Td (${text}) Tj ET`;
@@ -78,4 +78,38 @@ test('trợ lý lỗi: câu vừa gõ và các câu trả lời trước còn ng
     await expect(box).toHaveValue(`Câu hỏng ${kind}`);
     await expect(page.getByTestId('assistant-answer')).toHaveCount(1);
   }
+});
+
+test('trợ lý: đang hỏi mà sang tab khác, quay lại vẫn đủ câu trả lời và chữ đang gõ; hỏi xong tiêu điểm còn ở đó', async ({ page }) => {
+  await loginDemo(page, 'sv1@demo.test');
+  const { items } = (await (await page.request.get('/api/sections')).json()) as { items: { course: { id: string } }[] };
+  let release = () => {};
+  let held = Promise.resolve();
+  await page.route('**/ai/ask', async (r) => {
+    await held;
+    await r.fulfill({ json: { answer: `Đáp: ${(r.request().postDataJSON() as { question: string }).question}`, sources: [] } });
+  });
+  await page.goto(`/courses/${items[0].course.id}?tab=assistant`);
+  const box = page.getByLabel('Câu hỏi của bạn');
+  const ask = page.getByRole('button', { name: 'Hỏi', exact: true });
+  await box.fill('Câu một');
+  await ask.press('Enter');
+  await expect(page.getByText('Đáp: Câu một')).toBeVisible();
+  await page.waitForTimeout(300);
+  await expectFocusKept(page, 'hỏi trợ lý');
+
+  held = new Promise<void>((ok) => (release = ok));
+  await box.fill('Câu hai');
+  await ask.press('Enter');
+  await expect(page.getByRole('button', { name: 'Đang tìm…' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Kinh nghiệm' }).click();
+  release();
+  await page.waitForTimeout(500);
+  await page.getByRole('tab', { name: 'Trợ lý' }).click();
+  await expect(page.getByText('Đáp: Câu một')).toBeVisible();
+  await expect(page.getByText('Đáp: Câu hai')).toBeVisible();
+  await box.fill('Câu ba đang gõ');
+  await page.getByRole('tab', { name: 'Kinh nghiệm' }).click();
+  await page.getByRole('tab', { name: 'Trợ lý' }).click();
+  await expect(box).toHaveValue('Câu ba đang gõ');
 });

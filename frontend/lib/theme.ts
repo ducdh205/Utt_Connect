@@ -24,17 +24,10 @@ function read(): ThemeChoice {
   }
 }
 
-/** Lựa chọn giao diện của máy này (lưu ở trình duyệt); "Theo thiết bị" đổi theo hệ điều hành ngay khi hệ điều hành đổi. */
+/** Lựa chọn giao diện của máy này (lưu ở trình duyệt). THEME_BOOT_SCRIPT lo phần đổi theo máy khi chọn "Theo thiết bị". */
 export function useTheme(): [ThemeChoice, (c: ThemeChoice) => void] {
   const [choice, setChoice] = useState<ThemeChoice>('system');
   useEffect(() => setChoice(read()), []);
-  useEffect(() => {
-    if (choice !== 'system') return;
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = () => apply('system');
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, [choice]);
   return [
     choice,
     (c) => {

@@ -1,7 +1,7 @@
 const vnd = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
 
-/** Giá hiển thị theo đồng Việt Nam, ví dụ "50.000 ₫". */
-export const formatVnd = (n: number) => vnd.format(n);
+/** Giá hiển thị theo đồng Việt Nam, ví dụ "50.000 ₫"; giá 0 là cho tặng. */
+export const formatVnd = (n: number) => (n === 0 ? 'Cho tặng miễn phí' : vnd.format(n));
 
 /**
  * Đọc giá người dùng gõ theo thói quen: "35000", "35.000", "35,000", "35 000 đ", "35k", "1,5tr".

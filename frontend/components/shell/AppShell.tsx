@@ -5,6 +5,7 @@ import { ChatDockProvider } from '@/components/chat/ChatDock';
 import { QuickChat } from '@/components/chat/QuickChat';
 import { SlideIn } from '@/components/ui/SlideIn';
 import { useDialogRules } from '@/lib/dialog';
+import { useKeepFocus } from '@/lib/focus';
 import { BottomNav } from './BottomNav';
 import { isActive, navIndex } from './nav-items';
 import { RightRail } from './RightRail';
@@ -31,6 +32,7 @@ const FADE_ONLY = /^\/((chat|market|community)(\/|$)|(classes|u)\/)/;
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   useDialogRules();
+  useKeepFocus();
   return (
     <ChatDockProvider>
       <div className="min-h-dvh bg-canvas lg:flex">

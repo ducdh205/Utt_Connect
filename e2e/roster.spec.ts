@@ -36,6 +36,20 @@ test.describe('nhập danh sách lớp', () => {
     await expect(page.getByRole('heading', { name: 'Nhập danh sách' })).toHaveCount(0);
   });
 
+  test('tệp chỉ có tiêu đề, hoặc không thêm rút ai, thì nói rõ', async ({ page }) => {
+    await loginDemo(page, 'admin@demo.test');
+    await page.goto('/admin');
+    await page.locator('input[type=file]').setInputFiles(join(__dirname, 'fixtures', 'roster-chi-tieu-de.xlsx'));
+    await expect(page.locator('p[role=alert]')).toHaveText('Tệp chưa có sinh viên nào.');
+    await expect(page.getByTestId('roster-summary')).toHaveCount(0);
+    await page.locator('input[type=file]').setInputFiles(FIXTURE);
+    await expect(page.getByTestId('roster-summary')).toHaveText('Tệp có 8 lớp');
+    await expect(page.getByText('Không có sinh viên nào được thêm hay rút.')).toBeVisible();
+    await expect(page.locator('p[role=alert]')).toHaveCount(0);
+    // Vẫn áp dụng được: máy chủ còn điền mã SV cho tài khoản chưa có mã.
+    await expect(page.getByRole('button', { name: 'Áp dụng' })).toBeEnabled();
+  });
+
   test('tệp không phải Excel bị báo lỗi tiếng Việt', async ({ page }) => {
     await loginDemo(page, 'admin@demo.test');
     await page.goto('/admin');
