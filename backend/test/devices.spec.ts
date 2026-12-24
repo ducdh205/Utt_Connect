@@ -462,7 +462,7 @@ describe('thiết bị đăng nhập và phiên', () => {
   describe('thông báo đẩy theo phiên', () => {
     const endpoint = 'https://fcm.googleapis.com/fcm/send/may-1';
     const keys = { p256dh: 'p', auth: 'a' };
-    const LAST = { title: 'UTT Connect', body: 'Đăng nhập lại để tiếp tục nhận thông báo.', url: '/login' };
+    const LAST = { title: 'UTT Connect', body: 'Mở UTT Connect để tiếp tục nhận thông báo.', url: '/login' };
     const turnOn = (agent: Agent, at = endpoint) =>
       agent.post('/api/push/subscribe').send({ endpoint: at, keys }).expect(200);
     const resume = async (agent: Agent) => (await agent.post('/api/push/resume').send({ endpoint }).expect(200)).body;

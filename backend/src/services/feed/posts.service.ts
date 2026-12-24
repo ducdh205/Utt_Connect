@@ -286,7 +286,6 @@ export class PostsService {
           body: opts.body ?? excerpt(post.body),
           url: `/?post=${postId}`,
           postId,
-          actorId,
         },
         { groupId: post.groupId ?? undefined, actorId },
       );

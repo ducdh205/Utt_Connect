@@ -42,6 +42,7 @@ import { GroupMembersService } from './groups/group-members.service';
 import { GroupPostsService } from './groups/group-posts.service';
 import { SocialGroupsService } from './groups/social-groups.service';
 import { ChatExportService } from './learning/chat-export.service';
+import { CourseAccessService } from './learning/course-access.service';
 import { CourseReviewsService } from './learning/course-reviews.service';
 import { QuestionsService } from './learning/questions.service';
 import { ListingsService } from './market/listings.service';
@@ -112,6 +113,7 @@ export const SERVICES: Provider[] = [
   GroupPostsService,
   // Tài liệu, hỏi đáp, kinh nghiệm môn học
   DocumentsService,
+  CourseAccessService,
   QuestionsService,
   CourseReviewsService,
   ChatExportService,

@@ -6,6 +6,7 @@ import { ENV, type Env } from '../../config/env';
 import { PrismaService } from '../../config/prisma.service';
 import { NOTIFICATIONS_QUEUE_NAME, startWorker, workersEnabled } from '../../config/queues';
 import { isQuietNow } from '../../utils/quiet-hours';
+import { SafetyService } from '../moderation/safety.service';
 import { UsersService } from '../users/users.service';
 import { MESSAGE_PUSH_JOB, type MessagePushJobData, MessagePushService } from './message-push.service';
 import { GROUP_POST, NotificationsService, PUSH_JOB, type PushJobData } from './notifications.service';
@@ -24,6 +25,7 @@ export class PushProcessor implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly push: PushService,
     private readonly settings: NotifySettingsService,
     private readonly users: UsersService,
+    private readonly safety: SafetyService,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(ENV) private readonly env: Env,
   ) {}
@@ -47,6 +49,7 @@ export class PushProcessor implements OnApplicationBootstrap, OnModuleDestroy {
     // Người nhận có thể vừa hạ mức của loại này hoặc của nhóm trong lúc job chờ.
     const levels = await this.settings.levelsFor([userId], n.type, payload.groupId as string | undefined);
     if (levels.get(userId) !== 'PUSH') return;
+    if (payload.actorId && (await this.safety.isBlocked(userId, payload.actorId as string))) return;
 
     const now = this.clock.now();
     const expiresAt = payload.expiresAt ? new Date(payload.expiresAt as string) : undefined;

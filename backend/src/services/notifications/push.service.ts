@@ -25,9 +25,10 @@ export const WEB_PUSH_SENDER = Symbol('WEB_PUSH_SENDER');
 /** Máy nhận đang mất mạng thì dịch vụ đẩy giữ thông báo hộ chừng này. */
 const DEFAULT_TTL_SECONDS = 24 * 60 * 60;
 
-const LOGIN_AGAIN = {
+/** Lời cuối. Tới được cả máy vẫn đang đăng nhập (phiên cũ của máy đó bị đăng xuất từ xa) nên không nói "đăng nhập lại". */
+const LAST_WORD = {
   title: 'UTT Connect',
-  body: 'Đăng nhập lại để tiếp tục nhận thông báo.',
+  body: 'Mở UTT Connect để tiếp tục nhận thông báo.',
   url: '/login',
 };
 
@@ -125,7 +126,7 @@ export class PushService {
 
   /**
    * Gửi tới mọi máy còn đăng nhập của người dùng, trả về số máy gửi được. Đang trong giờ yên lặng thì bỏ qua (0). Máy đã hết
-   * phiên chỉ nhận một lời nhắc đăng nhập lại, không kèm nội dung và không được tính.
+   * phiên chỉ nhận một lời cuối, không kèm nội dung và không được tính.
    */
   async send(userId: string, payload: object, ttlSeconds = DEFAULT_TTL_SECONDS): Promise<number> {
     const user = await this.users.findById(userId);
@@ -139,7 +140,7 @@ export class PushService {
     let sent = 0;
     for (const s of subs) {
       if (active(s)) sent += Number(await this.deliver(s, payload, ttlSeconds));
-      else if (await this.end(s)) await this.deliver(s, LOGIN_AGAIN, DEFAULT_TTL_SECONDS);
+      else if (await this.end(s)) await this.deliver(s, LAST_WORD, DEFAULT_TTL_SECONDS);
     }
     return sent;
   }

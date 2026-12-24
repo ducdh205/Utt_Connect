@@ -13,7 +13,10 @@ export interface QuestionDto {
   author: { id: string; name: string };
   createdAt: string;
   answerCount: number;
+  /** Câu trả lời được chọn mà người xem đọc được. */
   acceptedAnswerId: string | null;
+  /** Đã có câu được chọn nhưng người xem không đọc được: câu đó đã bị ẩn, hoặc hai người chặn nhau. */
+  acceptedHidden: boolean;
   sourceMessageId: string | null;
 }
 

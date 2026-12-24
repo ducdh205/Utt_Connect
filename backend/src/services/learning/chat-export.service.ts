@@ -8,6 +8,7 @@ import { AttachmentsService } from '../chat/attachments.service';
 import { MessagesService } from '../chat/messages.service';
 import { ClassesService } from '../classes/classes.service';
 import { DocumentsService } from '../documents/documents.service';
+import { CourseAccessService } from './course-access.service';
 import { QuestionsService } from './questions.service';
 
 /** Đưa nội dung hữu ích từ hội thoại lớp vào trang môn học: tin nhắn thành câu hỏi, tệp thành tài liệu. */
@@ -19,6 +20,7 @@ export class ChatExportService {
     private readonly messages: MessagesService,
     private readonly attachments: AttachmentsService,
     private readonly classes: ClassesService,
+    private readonly access: CourseAccessService,
     private readonly questions: QuestionsService,
     private readonly documents: DocumentsService,
   ) {}
@@ -35,7 +37,7 @@ export class ChatExportService {
 
     const existing = await this.prisma.question.findFirst({
       where: { sourceMessageId: messageId, authorId: userId, hiddenAt: null },
-      include: questionInclude,
+      include: questionInclude(await this.access.readableAuthors(userId, courseId)),
     });
     if (existing) return toQuestionDto(existing);
     const body = message.body.trim();

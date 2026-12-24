@@ -226,7 +226,7 @@ describe('đẩy tin nhắn riêng ra màn hình', () => {
     expect(await run()).toBe(1);
   });
 
-  it('máy hết phiên: chỉ nhận lời đăng nhập lại, không tính là đã đẩy; đăng nhập lại thì tin sau được đẩy', async () => {
+  it('máy hết phiên: chỉ nhận lời cuối, không tính là đã đẩy; đăng nhập lại thì tin sau được đẩy', async () => {
     const bind = (deviceId: string) =>
       ctx.prisma.pushSubscription.updateMany({ where: { userId: binh.id }, data: { deviceId, endedAt: null } });
     await bind('phien-da-mat');

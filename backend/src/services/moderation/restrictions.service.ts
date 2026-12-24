@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { RESTRICTION_LABELS, type RestrictionDto, type RestrictionFeature } from '@utt/shared';
+import { RESTRICTION_LABELS, type MyRestrictionDto, type RestrictionDto, type RestrictionFeature } from '@utt/shared';
 import { CLOCK, type Clock } from '../../config/clock';
 import { PrismaService } from '../../config/prisma.service';
 import { RESTRICT_DURATION_HOURS, type RestrictInput, restrictSchema } from '../../models/moderation.model';
@@ -66,6 +66,19 @@ export class RestrictionsService {
         until: r.until.toISOString(),
         createdAt: r.createdAt.toISOString(),
       })),
+    };
+  }
+
+  /** Hạn chế còn hiệu lực của chính mình. Một tính năng có thể bị hạn chế nhiều lần: lấy ngày hết hạn xa nhất. */
+  async listMine(userId: string): Promise<{ items: MyRestrictionDto[] }> {
+    const rows = await this.prisma.restriction.groupBy({
+      by: ['feature'],
+      where: { userId, until: { gt: this.clock.now() } },
+      _max: { until: true },
+      orderBy: { feature: 'asc' },
+    });
+    return {
+      items: rows.map((r) => ({ feature: r.feature as RestrictionFeature, until: r._max.until!.toISOString() })),
     };
   }
 

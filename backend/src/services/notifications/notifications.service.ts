@@ -19,6 +19,7 @@ import { clampLimit, NEWEST_FIRST, olderThan, paginate, type PageOptions } from 
 import { msUntilQuietEnds } from '../../utils/quiet-hours';
 import { ChatAccessService } from '../chat/chat-access.service';
 import { ChatGateway } from '../chat/chat.gateway';
+import { SafetyService } from '../moderation/safety.service';
 import { UsersService } from '../users/users.service';
 import { NotifySettingsService } from './notify-settings.service';
 
@@ -28,7 +29,7 @@ export const GROUP_POST = 'group.post_new';
 export interface NotifyContext {
   /** Hội nhóm mà thông báo này thuộc về, để theo mức đã chọn cho nhóm. Thiếu thì vẫn gửi. */
   groupId?: string;
-  /** Người gây ra thông báo. */
+  /** Người gây ra thông báo: ai chặn nhau với họ thì không nhận. Việc của lớp và việc quản lý nhóm thì đừng truyền. */
   actorId?: string;
 }
 
@@ -62,21 +63,32 @@ export class NotificationsService {
     private readonly access: ChatAccessService,
     private readonly users: UsersService,
     private readonly settings: NotifySettingsService,
+    private readonly safety: SafetyService,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(NOTIFICATIONS_QUEUE) private readonly queue: Queue,
   ) {}
 
   /**
-   * Ghi Notification cho từng người (bỏ trùng, bỏ người đã tắt loại này), phát `notification:new` tới `user:<id>`, rồi
-   * đưa job `push` vào hàng đợi cho người chọn báo ra màn hình.
+   * Ghi Notification cho từng người (bỏ trùng, bỏ người đã tắt loại này hay chặn nhau với `actorId`), phát
+   * `notification:new` tới `user:<id>`, rồi đưa job `push` vào hàng đợi cho người chọn báo ra màn hình.
    * `payload` nên có `{title, body, url}` (hiển thị và mở khi bấm). Lỗi socket hay hàng đợi chỉ ghi log, thông báo vẫn nằm trong DB.
    */
-  async notify(userIds: string[], type: string, payload: object, { groupId }: NotifyContext = {}): Promise<void> {
-    const levels = await this.settings.levelsFor(unique(userIds), type, groupId);
+  async notify(
+    userIds: string[],
+    type: string,
+    payload: object,
+    { groupId, actorId }: NotifyContext = {},
+  ): Promise<void> {
+    const blocked = actorId ? await this.safety.blockedWith(actorId) : [];
+    const levels = await this.settings.levelsFor(
+      unique(userIds).filter((id) => !blocked.includes(id)),
+      type,
+      groupId,
+    );
     const ids = [...levels.keys()].filter((id) => levels.get(id) !== 'OFF');
     if (ids.length === 0) return;
-    // Nhóm nằm trong payload để lúc đẩy hỏi lại được mức của nhóm.
-    const data = groupId ? { ...payload, groupId } : payload;
+    // Nằm trong payload để lúc đẩy hỏi lại được mức của nhóm và việc chặn nhau.
+    const data = { ...payload, ...(groupId && { groupId }), ...(actorId && { actorId }) };
     const rows =
       type === GROUP_POST
         ? await this.stackGroupPost(ids, data)
@@ -90,6 +102,7 @@ export class NotificationsService {
   /**
    * Còn thông báo bài mới chưa đọc của nhóm đó thì tăng `count` ngay trên dòng ấy, chưa có thì thêm dòng. Chỉ mục duy nhất
    * trong CSDL giữ cho hai bài lên cùng lúc không thành hai dòng; dòng vừa được đọc thì không tính là chưa đọc nữa.
+   * Đã cộng dồn thì không còn là của riêng ai nên bỏ `actorId`.
    */
   private stackGroupPost(userIds: string[], payload: object): Promise<Notification[]> {
     const now = new Date().toISOString().slice(0, -1);
@@ -99,7 +112,7 @@ export class NotificationsService {
       SELECT gen_random_uuid()::text, ${now}::timestamp, u, ${GROUP_POST}, ${JSON.stringify(payload)}::jsonb
       FROM unnest(${userIds}::text[]) AS u ORDER BY u
       ON CONFLICT ("userId", ("payload"->>'groupId')) WHERE "type" = 'group.post_new' AND "readAt" IS NULL
-      DO UPDATE SET "createdAt" = EXCLUDED."createdAt", "payload" = EXCLUDED."payload" || jsonb_build_object(
+      DO UPDATE SET "createdAt" = EXCLUDED."createdAt", "payload" = EXCLUDED."payload" - 'actorId' || jsonb_build_object(
         'count', (n."payload"->>'count')::int + 1,
         'title', concat(EXCLUDED."payload"->>'groupName', ' có ', (n."payload"->>'count')::int + 1, ' bài mới'),
         'body', 'Bấm để xem nhóm.',

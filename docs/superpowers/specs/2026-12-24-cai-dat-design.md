@@ -92,7 +92,7 @@ Hiện trạng đọc từ mã:
 - Danh sách: tên máy dễ hiểu ("Chrome trên Windows", "Safari trên iPhone"), lần dùng gần nhất, ngày đăng nhập. Máy đang dùng đứng đầu, có nhãn "Máy này".
 - **Đăng xuất** từng máy, và **Đăng xuất mọi máy khác** (hỏi lại trước khi làm). Máy bị đăng xuất mất quyền ngay, kể cả khung chat đang mở.
 - **Thời hạn đăng nhập (làm theo đề xuất).** Đề xuất: còn dùng thì tự gia hạn, 30 ngày không mở mới hết hạn. Nếu giữ cách hiện nay thì cứ 30 ngày mọi điện thoại lại im lặng, không nhắc hạn nộp nữa, vì thông báo đẩy nay gắn với phiên. Cái giá: máy quên đăng xuất mà ngày nào cũng có người mở thì không tự hết hạn; bù lại, chủ tài khoản thấy và đăng xuất được máy đó.
-- Máy bị đăng xuất thì thôi nhận thông báo đẩy ngay. Máy hết hạn thì nhận một lời cuối "Đăng nhập lại để tiếp tục nhận thông báo", không kèm nội dung gì, rồi thôi.
+- Máy bị đăng xuất thì thôi nhận thông báo đẩy ngay. Máy hết hạn thì nhận một lời cuối "Mở UTT Connect để tiếp tục nhận thông báo", không kèm nội dung gì, rồi thôi.
 - Sau khi hết hạn, cùng người đó đăng nhập lại thì tự nhận tiếp. Sau khi bị đăng xuất từ máy khác thì phải bật lại, vì có thể đó là máy lạ. Người khác đăng nhập trên máy đó thì không, trừ khi họ tự bật.
 - Máy đã bật thông báo từ trước khi cập nhật vẫn nhận bình thường; lần mở ứng dụng kế tiếp thì tự gắn vào phiên. Sau 30 ngày không mở thì coi như hết hạn.
 - Không lưu và không hiện địa chỉ mạng hay vị trí: máy trong trường đi chung một địa chỉ nên không giúp phân biệt, mà lại thêm dữ liệu riêng tư phải giữ. **(tự quyết)**

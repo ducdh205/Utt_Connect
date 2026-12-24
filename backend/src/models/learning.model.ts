@@ -4,15 +4,19 @@ import { invalid } from '../utils/errors';
 
 const AUTHOR = { select: { id: true, name: true } } as const;
 
-/** Tác giả và số câu trả lời còn hiển thị. */
-export const questionInclude = {
-  author: AUTHOR,
-  _count: { select: { answers: { where: { hiddenAt: null } } } },
-} satisfies Prisma.QuestionInclude;
+/** Tác giả, số câu trả lời và câu được chọn; chỉ tính câu trả lời của `authors` (`CourseAccessService.readableAuthors`). */
+export const questionInclude = (authors: Prisma.UserWhereInput) => {
+  const readable = { hiddenAt: null, author: authors };
+  return {
+    author: AUTHOR,
+    _count: { select: { answers: { where: readable } } },
+    answers: { where: { ...readable, acceptedBy: { isNot: null } }, select: { id: true }, take: 1 },
+  } satisfies Prisma.QuestionInclude;
+};
 export const answerInclude = { author: AUTHOR } satisfies Prisma.AnswerInclude;
 export const reviewInclude = { user: AUTHOR } satisfies Prisma.CourseReviewInclude;
 
-type QuestionRow = Prisma.QuestionGetPayload<{ include: typeof questionInclude }>;
+type QuestionRow = Prisma.QuestionGetPayload<{ include: ReturnType<typeof questionInclude> }>;
 type AnswerRow = Prisma.AnswerGetPayload<{ include: typeof answerInclude }>;
 type ReviewRow = Prisma.CourseReviewGetPayload<{ include: typeof reviewInclude }>;
 
@@ -38,7 +42,8 @@ export const toQuestionDto = (q: QuestionRow): QuestionDto => ({
   author: q.author,
   createdAt: q.createdAt.toISOString(),
   answerCount: q._count.answers,
-  acceptedAnswerId: q.acceptedAnswerId,
+  acceptedAnswerId: q.answers[0]?.id ?? null,
+  acceptedHidden: q.acceptedAnswerId !== null && q.answers.length === 0,
   sourceMessageId: q.sourceMessageId,
 });
 

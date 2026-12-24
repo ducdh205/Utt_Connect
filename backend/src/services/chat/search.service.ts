@@ -21,7 +21,7 @@ export class SearchService {
     const term = q.trim();
     if (!toSearch(term)) return { items: [], nextCursor: null };
     const includeIds = await this.classes.listUserIdsBySectionCode(term);
-    return { items: await this.profiles.searchPeople(term, { excludeUserId: userId, includeIds }), nextCursor: null };
+    return { items: await this.profiles.searchPeople(term, { viewerId: userId, includeIds }), nextCursor: null };
   }
 
   /** Chỉ trong hội thoại mình đang là thành viên (chưa leftAt). Không dấu, không phân biệt hoa thường. */

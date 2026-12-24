@@ -10,6 +10,7 @@ import {
   listingPhotoIds,
   listingPrice,
   listingTitle,
+  visibleListing,
   type CreateListingInput,
   type ListingRow,
   type ListListingsInput,
@@ -80,7 +81,7 @@ export class ListingsService {
   }
 
   async getListing(userId: string, listingId: string): Promise<ListingDto> {
-    return (await this.toDtos(userId, [await this.requireVisible(listingId)]))[0];
+    return (await this.toDtos(userId, [await this.requireVisible(userId, listingId)]))[0];
   }
 
   async listListings(userId: string, q: ListListingsInput = {}): Promise<Page<ListingDto>> {
@@ -123,10 +124,10 @@ export class ListingsService {
     return this.toDtos(userId, [...mine, ...others]);
   }
 
-  /** Tin chưa ẩn; không có thì 404. */
-  async requireVisible(listingId: string): Promise<ListingRow> {
+  /** Tin người này mở được; không thì 404. */
+  async requireVisible(viewerId: string, listingId: string): Promise<ListingRow> {
     const listing = await this.prisma.listing.findFirst({
-      where: { id: listingId, hiddenAt: null },
+      where: { id: listingId, ...visibleListing(viewerId) },
       include: listingInclude,
     });
     if (!listing) throw notFound('Không tìm thấy tin bán hàng này.');
@@ -135,7 +136,7 @@ export class ListingsService {
 
   /** Tin của chính `sellerId`; người khác thì 403 với `message`. */
   async requireOwn(sellerId: string, listingId: string, message: string): Promise<ListingRow> {
-    const listing = await this.requireVisible(listingId);
+    const listing = await this.requireVisible(sellerId, listingId);
     if (listing.sellerId !== sellerId) throw forbidden(message);
     return listing;
   }

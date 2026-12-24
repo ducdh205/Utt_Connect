@@ -11,6 +11,7 @@ import { invalid } from '../utils/errors';
 import { OLDEST_FIRST, type PageOptions } from '../utils/pagination';
 import { assertClean } from '../utils/text';
 import { requireText } from '../utils/validation';
+import { notBlockedWith } from './block.model';
 
 export const listingInclude = {
   photos: { orderBy: OLDEST_FIRST, select: { id: true } },
@@ -18,6 +19,13 @@ export const listingInclude = {
   review: { select: { stars: true, reviewerId: true } },
 } satisfies Prisma.ListingInclude;
 export type ListingRow = Prisma.ListingGetPayload<{ include: typeof listingInclude }>;
+
+/** Tin một người mở được: chưa ẩn, và người bán không chặn nhau với mình, trừ khi mình là người mua đã được ghi nhận. */
+export const visibleListing = (viewerId: string) =>
+  ({
+    hiddenAt: null,
+    OR: [{ seller: notBlockedWith(viewerId) }, { buyerId: viewerId }],
+  }) satisfies Prisma.ListingWhereInput;
 
 export interface UpdateListingInput {
   title?: unknown;
