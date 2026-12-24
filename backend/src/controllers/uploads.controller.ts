@@ -6,7 +6,7 @@ import { type SessionUser } from '../services/auth/session.service';
 import { AttachmentsService } from '../services/chat/attachments.service';
 import { uuidParam } from '../utils/validation';
 
-/** Ảnh bài đã xóa có thể còn trong trình duyệt của người từng xem tối đa từng này giây. */
+/** Ảnh bài đã xóa, hoặc của người vừa chặn nhau với mình, có thể còn trong trình duyệt của người từng xem tối đa từng này giây. */
 const POST_IMAGE_MAX_AGE = 86_400;
 
 const UUID = uuidParam('Không tìm thấy tệp này.');

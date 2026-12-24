@@ -736,6 +736,7 @@ model Block {
   blocked User @relation("Blocked", fields: [blockedId], references: [id])
 
   @@unique([blockerId, blockedId])
+  @@index([blockedId])
 }
 
 model Restriction {

@@ -16,7 +16,7 @@ import { Prisma } from '../../generated/prisma/client';
 import {
   postInclude,
   postSchema,
-  toAuthor,
+  toPostAuthor,
   topicSchema,
   type CreatePostInput,
   type ListFeedInput,
@@ -344,14 +344,27 @@ export class PostsService {
     return { items: await this.toDtos(viewerId, items), nextCursor };
   }
 
+  /** Số bình luận người này thấy được, khớp với danh sách mở ra. Đếm riêng vì `_count` của Prisma gộp cả bảng Comment. */
+  private async countComments(viewerId: string, postIds: string[]): Promise<Map<string, number>> {
+    const groups = await this.prisma.comment.groupBy({
+      by: ['postId'],
+      where: { postId: { in: postIds }, AND: this.access.visibleComments(viewerId) },
+      _count: { _all: true },
+    });
+    return new Map(groups.map((g) => [g.postId, g._count._all]));
+  }
+
   private async toDtos(viewerId: string, rows: PostRow[]): Promise<PostDto[]> {
-    const [authors, top] = await Promise.all([
+    const ids = rows.map((r) => r.id);
+    const [authors, top, comments, blocked] = await Promise.all([
       this.users.mapByIds(rows.map((r) => r.authorId)),
-      this.topReactions(rows.map((r) => r.id)),
+      this.topReactions(ids),
+      this.countComments(viewerId, ids),
+      rows.some((r) => r.page) ? this.safety.blockedWith(viewerId) : [],
     ]);
     return rows.map((r) => ({
       id: r.id,
-      author: toAuthor(authors, r.authorId),
+      ...toPostAuthor(authors, r, blocked),
       topic: r.topic as Topic,
       page: r.page,
       group: r.group && toGroupRef(r.group),
@@ -359,7 +372,7 @@ export class PostsService {
       body: r.body,
       images: r.images.map((i) => ({ id: i.id, url: attachmentUrl(i.id), width: i.width, height: i.height })),
       reactionCount: r._count.reactions,
-      commentCount: r._count.comments,
+      commentCount: comments.get(r.id) ?? 0,
       reactedByMe: r.reactions.length > 0,
       myReaction: (r.reactions[0]?.kind as ReactionKind | undefined) ?? null,
       topReactions: top.get(r.id) ?? [],

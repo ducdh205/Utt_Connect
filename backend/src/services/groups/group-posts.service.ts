@@ -41,14 +41,15 @@ export class GroupPostsService {
 
   /** Bài đã lên, mới nhất trước; bài đang ghim nằm ở `listPinned`. */
   async list(viewerId: string, groupId: string, page: PageOptions): Promise<Page<PostDto>> {
-    await this.access.requireContent(viewerId, groupId);
-    return this.posts.listPosts(viewerId, { groupId, pendingAt: null, pinnedAt: null }, page);
+    const view = await this.access.requireContent(viewerId, groupId);
+    return this.posts.listPosts(viewerId, { ...this.access.groupPosts(viewerId, view), pinnedAt: null }, page);
   }
 
   /** Ghim sau đứng trước. */
   async listPinned(viewerId: string, groupId: string): Promise<Page<PostDto>> {
-    await this.access.requireContent(viewerId, groupId);
-    const { items } = await this.posts.listPosts(viewerId, { groupId, pendingAt: null, pinnedAt: { not: null } });
+    const view = await this.access.requireContent(viewerId, groupId);
+    const pinned = { ...this.access.groupPosts(viewerId, view), pinnedAt: { not: null } };
+    const { items } = await this.posts.listPosts(viewerId, pinned);
     return { items: items.sort((a, b) => (b.pinnedAt ?? '').localeCompare(a.pinnedAt ?? '')), nextCursor: null };
   }
 
@@ -159,10 +160,10 @@ export class GroupPostsService {
   }
 
   async listImages(viewerId: string, groupId: string, page: PageOptions): Promise<Page<GroupImageDto>> {
-    await this.access.requireContent(viewerId, groupId);
+    const view = await this.access.requireContent(viewerId, groupId);
     const limit = clampLimit(page.limit, 30);
     const rows = await this.prisma.attachment.findMany({
-      where: { post: { groupId, hiddenAt: null, pendingAt: null }, AND: olderThanCursor(page.cursor) },
+      where: { post: this.access.groupPosts(viewerId, view), AND: olderThanCursor(page.cursor) },
       orderBy: NEWEST_FIRST,
       take: limit + 1,
       select: { id: true, createdAt: true, width: true, height: true, postId: true },

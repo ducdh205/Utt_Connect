@@ -98,10 +98,7 @@ export class ReportTargetsService {
           }
         );
       },
-      visibleTo: async (userId, id) => {
-        const comment = await this.prisma.comment.findUnique({ where: { id }, select: { postId: true } });
-        return !!comment && this.groups.canSeePost(userId, comment.postId);
-      },
+      visibleTo: (userId, id) => this.groups.canSeeComment(userId, id),
       update: (args) => this.prisma.comment.updateMany(args),
     }),
 

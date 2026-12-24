@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../config/prisma.service';
 import { Prisma, type GroupRole, type SocialGroupMember } from '../../generated/prisma/client';
+import { notBlockedSql, notBlockedWith } from '../../models/block.model';
 import { groupInclude, type GroupRow } from '../../models/group.model';
 import { forbidden, notFound } from '../../utils/errors';
 
@@ -23,7 +24,7 @@ type Db = Prisma.TransactionClient | PrismaService;
 
 const MANAGERS = ['LEADER', 'DEPUTY'] as const;
 
-/** Nơi duy nhất trả lời "ai xem được nhóm này, bài này". Mọi khối khác hỏi ở đây, không tự viết điều kiện. */
+/** Nơi duy nhất trả lời "ai xem được nhóm này, bài này, bình luận này". Mọi khối khác hỏi ở đây, không tự viết điều kiện. */
 @Injectable()
 export class GroupAccessService {
   constructor(private readonly prisma: PrismaService) {}
@@ -102,12 +103,13 @@ export class GroupAccessService {
 
   // ---------- bài viết ----------
 
-  /** Bài trên bảng tin của một người: bài thường và bài của nhóm mình đang ở. */
+  /** Bài trên bảng tin của một người: bài thường và bài của nhóm mình đang ở, trừ bài của người chặn nhau với mình. */
   feedPosts(viewerId: string): Prisma.PostWhereInput {
     return {
       hiddenAt: null,
       pendingAt: null,
       OR: [{ groupId: null }, { group: { hiddenAt: null, ...this.joinedBy(viewerId) } }],
+      AND: this.notFromBlocked(viewerId),
     };
   }
 
@@ -116,7 +118,8 @@ export class GroupAccessService {
     return {
       hiddenAt: null,
       pendingAt: null,
-      OR: [{ groupId: null }, { group: { hiddenAt: null, OR: [{ visibility: 'PUBLIC' }, this.joinedBy(viewerId)] } }],
+      OR: [{ groupId: null }, { group: this.openTo(viewerId) }],
+      AND: this.notFromBlocked(viewerId),
     };
   }
 
@@ -126,19 +129,41 @@ export class GroupAccessService {
       SELECT 1 FROM "SocialGroup" g WHERE g."id" = p."groupId" AND g."hiddenAt" IS NULL AND (
         g."visibility" = 'PUBLIC' OR EXISTS (
           SELECT 1 FROM "SocialGroupMember" m
-          WHERE m."groupId" = g."id" AND m."userId" = ${viewerId} AND m."status" = 'ACTIVE'))))`;
+          WHERE m."groupId" = g."id" AND m."userId" = ${viewerId} AND m."status" = 'ACTIVE'))))
+      AND (p."pageId" IS NOT NULL OR ${notBlockedSql(viewerId, Prisma.sql`p."authorId"`)})`;
   }
 
-  /** Bài mở thẳng được: như `readablePosts`, thêm bài đang chờ duyệt với tác giả và người quản lý nhóm. */
+  /**
+   * Bài mở thẳng được: như `readablePosts`, thêm bài đang ghim (thường là nội quy) dù người viết chặn nhau với mình, bài
+   * đang chờ duyệt của chính mình, và mọi bài của nhóm mình quản lý.
+   */
   openablePosts(viewerId: string): Prisma.PostWhereInput {
-    const active = { userId: viewerId, status: 'ACTIVE' as const };
     return {
       hiddenAt: null,
       OR: [
         this.readablePosts(viewerId),
-        { authorId: viewerId, group: { hiddenAt: null, members: { some: active } } },
-        { group: { hiddenAt: null, members: { some: { ...active, role: { in: [...MANAGERS] } } } } },
+        { pinnedAt: { not: null }, pendingAt: null, group: this.openTo(viewerId) },
+        { authorId: viewerId, group: { hiddenAt: null, ...this.joinedBy(viewerId) } },
+        { group: { hiddenAt: null, ...this.managedBy(viewerId) } },
       ],
+    };
+  }
+
+  /** Bài đã lên trong trang của một nhóm người này xem được nội dung. */
+  groupPosts(viewerId: string, { group, isManager }: GroupView): Prisma.PostWhereInput {
+    return {
+      groupId: group.id,
+      hiddenAt: null,
+      pendingAt: null,
+      ...(!isManager && { OR: [{ pinnedAt: { not: null } }, this.notFromBlocked(viewerId)] }),
+    };
+  }
+
+  /** Bình luận một người thấy dưới bài mình mở được: trừ của người chặn nhau với mình, trừ khi mình quản lý nhóm đó. */
+  visibleComments(viewerId: string): Prisma.CommentWhereInput {
+    return {
+      hiddenAt: null,
+      OR: [{ author: notBlockedWith(viewerId) }, { post: { group: this.managedBy(viewerId) } }],
     };
   }
 
@@ -154,7 +179,26 @@ export class GroupAccessService {
     return (await this.prisma.post.count({ where: { id: postId, AND: this.openablePosts(viewerId) } })) > 0;
   }
 
+  async canSeeComment(viewerId: string, commentId: string): Promise<boolean> {
+    const where = { id: commentId, post: this.openablePosts(viewerId), AND: this.visibleComments(viewerId) };
+    return (await this.prisma.comment.count({ where })) > 0;
+  }
+
+  /** Bài của trang là lời của trang, nên vẫn hiện dù người đăng chặn nhau với người xem. */
+  private notFromBlocked(viewerId: string): Prisma.PostWhereInput {
+    return { OR: [{ pageId: { not: null } }, { author: notBlockedWith(viewerId) }] };
+  }
+
+  /** Nhóm mà người này đọc được bài đã lên. */
+  private openTo(userId: string): Prisma.SocialGroupWhereInput {
+    return { hiddenAt: null, OR: [{ visibility: 'PUBLIC' }, this.joinedBy(userId)] };
+  }
+
   private joinedBy(userId: string): Prisma.SocialGroupWhereInput {
     return { members: { some: { userId, status: 'ACTIVE' } } };
+  }
+
+  private managedBy(userId: string): Prisma.SocialGroupWhereInput {
+    return { members: { some: { userId, status: 'ACTIVE', role: { in: [...MANAGERS] } } } };
   }
 }

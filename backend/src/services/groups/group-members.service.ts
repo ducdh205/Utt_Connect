@@ -3,6 +3,7 @@ import type { Page, SocialGroupDto, SocialGroupMemberDto } from '@utt/shared';
 import { CLOCK, type Clock } from '../../config/clock';
 import { PrismaService } from '../../config/prisma.service';
 import type { GroupRole, Prisma, SocialGroupMember } from '../../generated/prisma/client';
+import { notBlockedWith } from '../../models/block.model';
 import { toAuthor } from '../../models/feed.model';
 import { groupNotifySchema, memberRoleSchema, memberStatusSchema } from '../../models/group.model';
 import { conflict, forbidden, notFound } from '../../utils/errors';
@@ -193,14 +194,22 @@ export class GroupMembersService {
     { status: rawStatus, ...page }: PageOptions & { status?: string } = {},
   ): Promise<Page<SocialGroupMemberDto>> {
     const status = parseInput(memberStatusSchema, rawStatus ?? 'ACTIVE');
-    if (status === 'ACTIVE') await this.access.requireContent(viewerId, groupId);
-    else await this.access.requireManager(viewerId, groupId);
+    const { isManager } =
+      status === 'ACTIVE'
+        ? await this.access.requireContent(viewerId, groupId)
+        : await this.access.requireManager(viewerId, groupId);
     const limit = clampLimit(page.limit, 30);
     const rows = await this.prisma.socialGroupMember.findMany({
-      where: { groupId, status },
+      where: {
+        groupId,
+        status,
+        user: isManager ? undefined : notBlockedWith(viewerId),
+        // Bỏ đúng dòng mốc, không dùng "skip: 1": người ở dòng mốc vừa bị chặn thì "skip" bỏ nhầm người kế tiếp.
+        id: page.cursor ? { not: page.cursor } : undefined,
+      },
       orderBy: [{ role: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
       take: limit + 1,
-      ...(page.cursor && { cursor: { id: page.cursor }, skip: 1 }),
+      ...(page.cursor && { cursor: { id: page.cursor } }),
     });
     const { items, nextCursor } = paginate(rows, limit, (r) => r.id);
     const users = await this.users.mapByIds(items.map((m) => m.userId));
