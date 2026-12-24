@@ -7,6 +7,7 @@ import { ClassToolsController } from './class-tools.controller';
 import { CoursesController, RostersController, SectionsController } from './classes.controller';
 import { CommunityController } from './community.controller';
 import { DevController } from './dev.controller';
+import { DevicesController } from './devices.controller';
 import { DocumentsController } from './documents.controller';
 import { FeedController } from './feed.controller';
 import { SocialGroupsController } from './groups.controller';
@@ -25,6 +26,7 @@ import { UsersController } from './users.controller';
 export const CONTROLLERS: Type[] = [
   HealthController,
   AuthController,
+  DevicesController,
   UsersController,
   AdminController,
   SectionsController,

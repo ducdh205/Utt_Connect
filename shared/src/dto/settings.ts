@@ -75,6 +75,17 @@ export function categoryOf(type: string): NotifyCategory | null {
   return NOTIFY_CATEGORIES.find((c) => NOTIFY_RULES[c].types.some(matches)) ?? null;
 }
 
+/** Một máy đang đăng nhập (`GET /me/devices`). `id` chỉ để đăng xuất máy đó, không phải mã phiên. */
+export interface DeviceDto {
+  id: string;
+  name: string;
+  /** null: đăng nhập từ trước khi ghi thông tin này. */
+  createdAt: string | null;
+  /** Sai khoảng 10 phút. */
+  lastSeenAt: string | null;
+  current: boolean;
+}
+
 /** `GET /me/notification-settings` */
 export interface NotifySettingsDto {
   levels: Record<NotifyCategory, NotifyLevel>;

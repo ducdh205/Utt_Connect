@@ -101,10 +101,18 @@ export async function resetDb(prisma: PrismaClient): Promise<void> {
   await prisma.$executeRawUnsafe(`TRUNCATE ${list} RESTART IDENTITY CASCADE`);
 }
 
-/** Đăng nhập demo bằng mã truy cập kiểm thử, trả agent đã giữ cookie phiên. Mỗi lần dùng một IP giả riêng để không chạm giới hạn thử. */
+/**
+ * Đăng nhập demo bằng mã truy cập kiểm thử, trả agent đã giữ cookie phiên. Mỗi lần dùng một IP giả riêng để không chạm
+ * giới hạn thử. `ua`: trình duyệt nào; `over`: đăng nhập trên trình duyệt đang có phiên.
+ */
 let ipSeq = 0;
-export async function loginAs(ctx: Ctx, email: string) {
-  const agent = ctx.http();
+export async function loginAs(
+  ctx: Ctx,
+  email: string,
+  { ua = '', over }: { ua?: string; over?: ReturnType<Ctx['http']> } = {},
+) {
+  const agent = over ?? ctx.http();
+  agent.set('User-Agent', ua);
   const staff = email.startsWith('admin@') || email.startsWith('mod@');
   const passcode = staff ? process.env.DEMO_STAFF_PASSCODE : process.env.DEMO_PASSCODE;
   const res = await agent

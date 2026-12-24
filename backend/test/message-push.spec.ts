@@ -3,11 +3,12 @@ import { type Job, type Queue, UnrecoverableError, type Worker } from 'bullmq';
 import { loadEnv } from '../src/config/env';
 import { NOTIFICATIONS_QUEUE, NOTIFICATIONS_QUEUE_NAME, startWorker } from '../src/config/queues';
 import { RedisService } from '../src/config/redis.service';
+import { deviceIdOf } from '../src/services/auth/session.service';
 import { MembershipService } from '../src/services/chat/membership.service';
 import { MessageActionsService } from '../src/services/chat/message-actions.service';
 import { PushProcessor } from '../src/services/notifications/push.processor';
 import { makeFactories } from './factories';
-import { bootApp, loginAs, resetDb, type Ctx } from './helpers';
+import { bootApp, loginAs, resetDb, sidOf, type Ctx } from './helpers';
 
 type Agent = ReturnType<Ctx['http']>;
 const SECRET = 'Mật khẩu wifi là 12345678';
@@ -79,11 +80,12 @@ describe('đẩy tin nhắn riêng ra màn hình', () => {
     return id;
   };
   /** Xử lý job đang chờ như worker làm; trả số lần đã đẩy ra máy. */
-  const run = async () => {
+  const run = async (check?: (sent: Ctx['push']['sent']) => void) => {
     for (const job of await jobs()) {
       await ctx.app.get(PushProcessor).process(job as never);
       await job.remove();
     }
+    check?.(ctx.push.sent);
     return ctx.push.sent.splice(0).length;
   };
   const read = (agent: Agent, userId: string, messageId: string) =>
@@ -222,6 +224,19 @@ describe('đẩy tin nhắn riêng ra màn hình', () => {
     ctx.push.failWith = null;
     await send();
     expect(await run()).toBe(1);
+  });
+
+  it('máy hết phiên: chỉ nhận lời đăng nhập lại, không tính là đã đẩy; đăng nhập lại thì tin sau được đẩy', async () => {
+    const bind = (deviceId: string) =>
+      ctx.prisma.pushSubscription.updateMany({ where: { userId: binh.id }, data: { deviceId, endedAt: null } });
+    await bind('phien-da-mat');
+    await send();
+    await run((sent) => expect(sent.map((s) => JSON.parse(s.payload).url)).toEqual(['/login']));
+    expect(await redis().exists(markKey())).toBe(0);
+    await bind(deviceIdOf(sidOf(asBinh)));
+    await send();
+    await run((sent) => expect(sent.map((s) => JSON.parse(s.payload).title)).toEqual(['Minh An vừa nhắn cho bạn']));
+    expect(await redis().exists(markKey())).toBe(1);
   });
 
   it('kênh lớp và chat lớp không có job này', async () => {

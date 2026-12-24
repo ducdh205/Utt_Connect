@@ -231,12 +231,18 @@ model User {
 }
 
 model PushSubscription {
-  id        String   @id @default(uuid())
-  createdAt DateTime @default(now())
-  userId    String
-  endpoint  String   @unique
-  p256dh    String
-  auth      String
+  id          String   @id @default(uuid())
+  createdAt   DateTime @default(now())
+  userId      String
+  endpoint    String   @unique
+  p256dh      String
+  auth        String
+  /// Máy (phiên) đã bật thông báo đẩy; phiên mất thì thôi gửi nội dung.
+  deviceId    String?
+  /// Đã ngưng gửi, chờ đúng người này đăng nhập lại.
+  endedAt     DateTime?
+  /// Chỉ có ở dòng bật từ trước khi có deviceId: nhận như cũ tới lúc này.
+  legacyUntil DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

@@ -6,6 +6,7 @@ import { createAiProvider } from './ai/create-ai-provider';
 import { IngestProcessor } from './ai/ingest.processor';
 import { AuthService } from './auth/auth.service';
 import { DemoLoginService } from './auth/demo-login.service';
+import { DevicesService } from './auth/devices.service';
 import { IDENTITY_KEYS, RemoteIdentityKeys } from './auth/identity-keys';
 import { SessionService } from './auth/session.service';
 import { AttachmentsService } from './chat/attachments.service';
@@ -66,6 +67,7 @@ export const SERVICES: Provider[] = [
   AuthService,
   DemoLoginService,
   SessionService,
+  DevicesService,
   { provide: IDENTITY_KEYS, useClass: RemoteIdentityKeys },
   // Người dùng
   UsersService,

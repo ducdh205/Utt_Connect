@@ -355,6 +355,16 @@ describe('hội nhóm: chọn thông báo cho từng nhóm', () => {
         expect(await run()).toEqual(['Nhóm Thử có 2 bài mới']);
       });
 
+      it('máy hết phiên chỉ nhận lời đăng nhập lại: chưa tính là đã đẩy', async () => {
+        const mine = { where: { userId: ids.member } };
+        await ctx.prisma.pushSubscription.updateMany({ ...mine, data: { deviceId: 'phien-da-mat' } });
+        await post(g, 'leader');
+        expect(await run()).toEqual(['UTT Connect']);
+        await ctx.prisma.pushSubscription.updateMany({ ...mine, data: { deviceId: null, endedAt: null } });
+        await post(g, 'leader');
+        expect(await run()).toEqual(['Nhóm Thử có 2 bài mới']);
+      });
+
       it('nhiều bài lên cùng lúc, có worker thật đang chạy: chỉ một lần đẩy', async () => {
         const worker = startWorker(NOTIFICATIONS_QUEUE_NAME, loadEnv(process.env), (job) =>
           ctx.app.get(PushProcessor).process(job as never),
