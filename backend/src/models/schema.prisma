@@ -135,6 +135,22 @@ enum PayUnit {
   MONTH
 }
 
+enum NotifyCategory {
+  CLASS
+  DEADLINE
+  COMMENT
+  REACTION
+  QA
+  GROUP
+  MESSAGE
+}
+
+enum NotifyLevel {
+  PUSH
+  APP
+  OFF
+}
+
 // ---------- users ----------
 
 model Department {
@@ -203,6 +219,7 @@ model User {
   pollVotes            PollVote[]
   polls                Poll[]
   pushSubscriptions    PushSubscription[]
+  notifySettings       NotifySetting[]
 
   @@unique([provider, providerSubject])
 }
@@ -476,6 +493,17 @@ model Notification {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+}
+
+/// Chỉ có dòng khi người dùng chọn khác mặc định.
+model NotifySetting {
+  userId   String
+  category NotifyCategory
+  level    NotifyLevel
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, category])
 }
 
 // ---------- documents ----------

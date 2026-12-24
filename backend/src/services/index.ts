@@ -52,6 +52,7 @@ import { ReportsService } from './moderation/reports.service';
 import { RestrictionsService } from './moderation/restrictions.service';
 import { SafetyService } from './moderation/safety.service';
 import { NotificationsService } from './notifications/notifications.service';
+import { NotifySettingsService } from './notifications/notify-settings.service';
 import { PushProcessor } from './notifications/push.processor';
 import { PushService, WEB_PUSH_SENDER, WebPushSender } from './notifications/push.service';
 import { AdminService } from './users/admin.service';
@@ -90,6 +91,7 @@ export const SERVICES: Provider[] = [
   ChatGateway,
   // Thông báo
   NotificationsService,
+  NotifySettingsService,
   PushService,
   PushProcessor,
   { provide: WEB_PUSH_SENDER, useClass: WebPushSender },

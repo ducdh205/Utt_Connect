@@ -1,8 +1,10 @@
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
+import { categoryOf } from '@utt/shared';
 import type { Job, Worker } from 'bullmq';
 import { ENV, type Env } from '../../config/env';
 import { NOTIFICATIONS_QUEUE_NAME, startWorker, workersEnabled } from '../../config/queues';
 import { NotificationsService, PUSH_JOB, type PushJobData } from './notifications.service';
+import { NotifySettingsService } from './notify-settings.service';
 import { PushService } from './push.service';
 
 /** Xử lý hàng đợi `notifications`. Giờ yên lặng do NotificationsService.notify (không đưa job vào) và PushService.send (job đã chờ sẵn) chặn. */
@@ -13,6 +15,7 @@ export class PushProcessor implements OnApplicationBootstrap, OnModuleDestroy {
   constructor(
     private readonly notifications: NotificationsService,
     private readonly push: PushService,
+    private readonly settings: NotifySettingsService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -29,6 +32,9 @@ export class PushProcessor implements OnApplicationBootstrap, OnModuleDestroy {
     if (job.name !== PUSH_JOB) return;
     const n = await this.notifications.getById(job.data.notificationId);
     if (!n || n.readAt) return;
+    // Người nhận có thể vừa hạ mức trong lúc job chờ.
+    const levels = await this.settings.levelsFor([job.data.userId], categoryOf(n.type));
+    if (levels.get(job.data.userId) !== 'PUSH') return;
     await this.push.send(job.data.userId, {
       title: n.payload.title,
       body: n.payload.body,

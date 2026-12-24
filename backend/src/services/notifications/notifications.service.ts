@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import {
+  categoryOf,
   CHAT_EVENTS,
   SOCKET_EVENTS,
   type ChatMessageCreatedEvent,
@@ -20,6 +21,7 @@ import { isQuietNow } from '../../utils/quiet-hours';
 import { ChatAccessService } from '../chat/chat-access.service';
 import { ChatGateway } from '../chat/chat.gateway';
 import { UsersService } from '../users/users.service';
+import { NotifySettingsService } from './notify-settings.service';
 
 export const PUSH_JOB = 'push';
 export interface PushJobData {
@@ -44,22 +46,25 @@ export class NotificationsService {
     private readonly gateway: ChatGateway,
     private readonly access: ChatAccessService,
     private readonly users: UsersService,
+    private readonly settings: NotifySettingsService,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(NOTIFICATIONS_QUEUE) private readonly queue: Queue,
   ) {}
 
   /**
-   * Ghi Notification cho từng người (bỏ trùng), phát `notification:new` tới `user:<id>`, rồi đưa job `push` vào hàng đợi.
+   * Ghi Notification cho từng người (bỏ trùng, bỏ người đã tắt loại này), phát `notification:new` tới `user:<id>`, rồi
+   * đưa job `push` vào hàng đợi cho người chọn báo ra màn hình.
    * `payload` nên có `{title, body, url}` (hiển thị và mở khi bấm). Lỗi socket hay hàng đợi chỉ ghi log, thông báo vẫn nằm trong DB.
    */
   async notify(userIds: string[], type: string, payload: object): Promise<void> {
-    const ids = unique(userIds);
+    const levels = await this.settings.levelsFor(unique(userIds), categoryOf(type));
+    const ids = [...levels.keys()].filter((id) => levels.get(id) !== 'OFF');
     if (ids.length === 0) return;
     const rows = await this.prisma.notification.createManyAndReturn({
       data: ids.map((userId) => ({ userId, type, payload })),
     });
     for (const n of rows) this.emit(n);
-    await this.queuePush(rows);
+    await this.queuePush(rows.filter((n) => levels.get(n.userId) === 'PUSH'));
   }
 
   private emit(n: Notification): void {

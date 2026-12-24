@@ -14,7 +14,7 @@ import { HealthController } from './health.controller';
 import { LearningController } from './learning.controller';
 import { MarketController } from './market.controller';
 import { ModerationController, SafetyController } from './moderation.controller';
-import { NotificationsController, PushController } from './notifications.controller';
+import { NotificationsController, NotifySettingsController, PushController } from './notifications.controller';
 import { PagesController } from './pages.controller';
 import { PollsController } from './polls.controller';
 import { SearchController } from './search.controller';
@@ -37,6 +37,7 @@ export const CONTROLLERS: Type[] = [
   UploadsController,
   SearchController,
   NotificationsController,
+  NotifySettingsController,
   PushController,
   FeedController,
   PagesController,
