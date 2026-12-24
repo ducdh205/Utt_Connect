@@ -10,7 +10,7 @@ function SearchView() {
   const params = useSearchParams();
   const [q, setQ] = useState(() => params.get('q') ?? '');
   const tab = (TABS.find((t) => t.id === params.get('tab'))?.id ?? 'all') as Tab;
-  // Tìm lại khi gõ ở ô tìm kiếm trên thanh trên trong lúc đang ở trang này.
+  // Tìm lại khi gõ ở ô tìm kiếm ở menu trái trong lúc đang ở trang này.
   useEffect(() => {
     const v = params.get('q');
     if (v !== null) setQ(v);

@@ -1,6 +1,6 @@
 import { type CSSProperties, type RefObject, useLayoutEffect, useState } from 'react';
 
-/** Vị trí và bề rộng của viên (hoặc vạch) chỉ mục đang chọn trong `box`; `box` phải là phần tử định vị. */
+/** Vị trí và bề rộng của viên (hoặc vạch) chỉ mục đang chọn trong hàng hoặc cột `box`; `box` phải là phần tử định vị. */
 export function useSlider(box: RefObject<HTMLElement | null>, activeKey: string): CSSProperties {
   // Chưa đo được thì ẩn hẳn, nhờ vậy lần hiện đầu tiên không trượt từ mép trái vào.
   const [style, setStyle] = useState<CSSProperties>({ display: 'none' });
@@ -10,8 +10,9 @@ export function useSlider(box: RefObject<HTMLElement | null>, activeKey: string)
     const measure = () => {
       const active = el.querySelector('[aria-selected=true], [aria-current=page]')?.getBoundingClientRect();
       if (!active) return setStyle({ display: 'none' });
-      const x = active.left - el.getBoundingClientRect().left + el.scrollLeft;
-      setStyle({ transform: `translateX(${x}px)`, width: active.width });
+      const at = el.getBoundingClientRect();
+      const x = active.left - at.left + el.scrollLeft;
+      setStyle({ transform: `translate(${x}px, ${active.top - at.top}px)`, width: active.width });
     };
     measure();
     // Phông tải xong, số đếm trong tab đổi hay xoay máy đều làm tab đổi cỡ.

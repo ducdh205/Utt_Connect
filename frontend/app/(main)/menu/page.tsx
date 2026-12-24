@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { LogOut } from 'lucide-react';
 import { SHORTCUTS, staffShortcuts } from '@/components/shell/nav-items';
 import { Avatar } from '@/components/ui/Avatar';
@@ -11,7 +10,6 @@ import { logout } from '@/lib/session';
 
 /** Trang Menu (mục cuối thanh dưới): hồ sơ của mình, lưới lối tắt, cài đặt, đăng xuất. */
 export default function MenuPage() {
-  const router = useRouter();
   const { data: me } = useMe();
   return (
     <section className="flex flex-col gap-4">
@@ -41,10 +39,7 @@ export default function MenuPage() {
       </ul>
       <button
         type="button"
-        onClick={async () => {
-          await logout();
-          router.replace('/login');
-        }}
+        onClick={() => void logout()}
         className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-hover px-4 font-bold text-ink"
       >
         <LogOut size={20} aria-hidden />

@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CLASSIFIED_KIND_LABELS, STUDY_KIND_LABELS } from '@utt/shared';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { SlideIn } from '@/components/ui/SlideIn';
 import { Tabs } from '@/components/ui/Tabs';
 import { apiFetch } from '@/lib/api';
@@ -34,7 +35,13 @@ export function CommunityView() {
 
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold text-brand">Cộng đồng</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold text-brand">Cộng đồng</h1>
+        <Button aria-label={`Đăng bài: ${tab.label}`} onClick={() => setComposing(true)} className="hidden lg:grid">
+          <Plus size={20} aria-hidden />
+          Đăng bài
+        </Button>
+      </div>
       <div className="-mx-4">
         <Tabs
           label="Chuyên mục cộng đồng"
@@ -54,7 +61,7 @@ export function CommunityView() {
         type="button"
         aria-label={`Đăng bài: ${tab.label}`}
         onClick={() => setComposing(true)}
-        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-on-accent shadow-float lg:bottom-8"
+        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-on-accent shadow-float lg:hidden"
       >
         <Plus size={28} aria-hidden />
       </button>

@@ -92,7 +92,7 @@ export function ProfileView({ id }: { id: string }) {
   }
 
   return (
-    <div className="pb-24 lg:pb-8">
+    <div className="pb-24">
       <div className="bg-surface">
         <div className="mx-auto max-w-[1000px]">
           <div className="relative">
@@ -199,7 +199,7 @@ export function ProfileView({ id }: { id: string }) {
         {profile && (tab === 'about' || tab === 'posts') && (
           <Card
             as="aside"
-            className={`flex flex-col gap-3 p-4 lg:sticky lg:top-18 lg:w-[360px] lg:shrink-0 ${tab === 'posts' ? 'hidden lg:flex' : ''}`}
+            className={`flex flex-col gap-3 p-4 lg:sticky lg:top-4 lg:w-[360px] lg:shrink-0 ${tab === 'posts' ? 'hidden lg:flex' : ''}`}
           >
             <h2 className="text-xl font-bold text-ink">Giới thiệu</h2>
             {profile.bio ? (

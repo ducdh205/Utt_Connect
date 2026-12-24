@@ -16,6 +16,7 @@ export function Popover({
   buttonClassName = '',
   panelClassName = '',
   placement = 'bottom-end',
+  current,
   role = 'dialog',
   children,
   testId,
@@ -26,6 +27,8 @@ export function Popover({
   panelClassName?: string;
   /** Bên trên mà thiếu chỗ thì bảng lật xuống dưới nút. */
   placement?: 'bottom-end' | 'right' | 'top-start' | 'top-end';
+  /** Nút là mục đang mở trên menu điều hướng. */
+  current?: boolean;
   /** `menu`: con là các nút role="menuitem". */
   role?: 'dialog' | 'menu';
   children: (close: () => void) => React.ReactNode;
@@ -99,6 +102,7 @@ export function Popover({
         aria-label={label}
         aria-expanded={open}
         aria-haspopup={role}
+        aria-current={current ? 'page' : undefined}
         data-testid={testId}
         onClick={() => setOpen((v) => !v)}
         className={buttonClassName}

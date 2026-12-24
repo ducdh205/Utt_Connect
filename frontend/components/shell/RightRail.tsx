@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useChatDock } from '@/components/chat/ChatDock';
 import { ConversationAvatar } from '@/components/chat/ConversationRow';
 import { apiFetch } from '@/lib/api';
-import { useConversations } from '@/lib/chat';
+import { RECENT_CHATS, useConversations } from '@/lib/chat';
 import { formatDateTime } from '@/lib/time';
 
 /** Cột phải trang chủ (máy tính rộng): hạn nộp sắp tới và người liên hệ gần đây (bấm mở chat nổi). */
@@ -18,12 +18,12 @@ export function RightRail() {
   const { data: conversations } = useConversations();
   const dock = useChatDock();
   const upcoming = (deadlines.data ?? []).filter((d) => new Date(d.dueAt).getTime() >= Date.now()).slice(0, 4);
-  const contacts = (conversations ?? []).slice(0, 12);
+  const contacts = (conversations ?? []).slice(0, RECENT_CHATS);
 
   return (
     <aside
       aria-label="Bên lề"
-      className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-[300px] shrink-0 overflow-y-auto py-4 lg:block"
+      className="sticky top-0 hidden h-dvh w-[300px] shrink-0 overflow-y-auto pt-7 pb-24 xl:block"
     >
       <section className="flex flex-col gap-1 border-b border-line pb-3">
         <div className="flex items-center justify-between px-2">

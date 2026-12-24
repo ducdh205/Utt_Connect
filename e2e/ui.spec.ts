@@ -153,8 +153,8 @@ test('1280px: bảng tài khoản nằm trọn trong màn hình, đóng khi cu�
   await settled(panel);
   const box = (await panel.boundingBox())!;
   const at = (await button.boundingBox())!;
-  expect(box.x + box.width).toBeCloseTo(at.x + at.width, 0);
-  expect(box.y).toBeCloseTo(at.y + at.height + 8, 0);
+  expect(box.x).toBeCloseTo(at.x, 0);
+  expect(box.y + box.height).toBeCloseTo(at.y - 8, 0);
   await page.mouse.move(640, 500);
   await page.mouse.wheel(0, 300);
   await expect(panel).toBeHidden();
@@ -260,8 +260,8 @@ test('1280px: menu của tin mình gửi trong cửa sổ chat nhỏ không bị
   await page.setViewportSize(LAPTOP);
   await loginDemo(page);
   await page.goto('/');
-  await page.getByRole('button', { name: /^Tin nhắn/ }).click();
-  await page.getByRole('dialog', { name: /^Tin nhắn/ }).getByRole('listitem').first().getByRole('button').click();
+  await page.getByRole('button', { name: /^Đoạn chat/ }).click();
+  await page.getByRole('dialog', { name: /^Đoạn chat/ }).getByRole('listitem').first().getByRole('button').click();
   const dock = page.getByTestId('chat-dock');
   const body = `Tin cửa sổ nhỏ ${Date.now()}`;
   await dock.getByLabel('Nhập tin nhắn').fill(body);
@@ -381,11 +381,11 @@ test('từ chối bài gặp lỗi: hộp còn đó và lỗi hiện trong hộp
 });
 
 for (const height of [800, 220]) {
-  test(`1280×${height}: lăn chuột trong bảng tài khoản thì trang đứng yên và bảng không đóng`, async ({ page }) => {
+  test(`1280×${height}: lăn chuột trong bảng "Đoạn chat" thì trang đứng yên và bảng không đóng`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height });
     await openFeedWithPost(page);
-    await page.getByRole('button', { name: 'Tài khoản của bạn' }).click();
-    const panel = page.getByRole('dialog', { name: 'Tài khoản của bạn' });
+    await page.getByRole('button', { name: /^Đoạn chat/ }).click();
+    const panel = page.getByRole('dialog', { name: /^Đoạn chat/ });
     await settled(panel);
     expect(await panel.evaluate((p) => p.scrollHeight > p.clientHeight)).toBe(height === 220);
     await panel.hover();

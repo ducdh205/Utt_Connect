@@ -30,7 +30,7 @@ export function NewPostsPill({ count, onShow }: { count: number; onShow: () => P
           : `Có ${count} bài viết mới`;
 
   return (
-    <div role="status" className="pointer-events-none sticky top-24 z-30 -mb-4 flex h-0 justify-center">
+    <div role="status" className="pointer-events-none sticky top-24 z-30 lg:top-10 -mb-4 flex h-0 justify-center">
       {(count > 0 || state !== 'idle') && (
         <button
           type="button"

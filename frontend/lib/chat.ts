@@ -17,6 +17,8 @@ const PAGE = 30;
 export const threadKey = (id: string) => ['thread', id] as const;
 export const conversationsKey = ['conversations'] as const;
 export const meKey = ['me'] as const;
+/** Số hội thoại gần đây ở cột phải và ở nút "Đoạn chat". */
+export const RECENT_CHATS = 12;
 
 const compareMessages = (a: MessageDto, b: MessageDto) =>
   a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
@@ -104,6 +106,9 @@ export function useConversations() {
     staleTime: 10_000,
   });
 }
+
+/** Số hội thoại có tin chưa đọc. */
+export const useUnreadChats = () => useConversations().data?.filter((c) => c.unreadCount > 0).length ?? 0;
 
 export function markReadOnServer(conversationId: string, messageId: string) {
   getSocket().emit(SOCKET_EVENTS.clientToServer.messageRead, { conversationId, messageId });

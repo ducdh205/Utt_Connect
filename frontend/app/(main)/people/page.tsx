@@ -21,7 +21,7 @@ function People() {
   const router = useRouter();
   const params = useSearchParams();
   const [q, setQ] = useState(() => params.get('q') ?? '');
-  // Tìm lại từ ô tìm kiếm trên thanh trên khi đang ở sẵn trang này.
+  // Tìm lại từ ô tìm kiếm ở menu trái khi đang ở sẵn trang này.
   useEffect(() => {
     const v = params.get('q');
     if (v !== null) setQ(v);

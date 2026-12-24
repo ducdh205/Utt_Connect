@@ -66,7 +66,7 @@ export function MarketView() {
         <button
           type="button"
           onClick={() => setComposing(true)}
-          className="hidden min-h-10 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-on-accent lg:flex"
+          className="hidden min-h-11 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-on-accent lg:flex"
         >
           <Plus size={20} aria-hidden />
           Tạo tin bán

@@ -1,7 +1,20 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { loginDemo } from './helpers';
 
 const LABELS = ['Bảng tin', 'Tin nhắn', 'Lớp học', 'Lịch', 'Chợ', 'Menu'];
+const SIDE = ['Bảng tin', 'Tin nhắn', 'Lớp học', 'Hội nhóm', 'Cộng đồng', 'Lịch', 'Chợ', 'Thông báo', 'Cài đặt'];
+
+const sideNav = (page: Page) => page.getByTestId('side-nav');
+const quickChat = (page: Page) => page.getByRole('button', { name: /^Đoạn chat/ });
+const overlap = async (a: Locator, b: Locator) => {
+  const [p, q] = [(await a.boundingBox())!, (await b.boundingBox())!];
+  return p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height;
+};
+/** Tâm của viên lệch tâm của mục bao nhiêu px. */
+const offCentre = async (pill: Locator, item: Locator) => {
+  const [p, q] = [(await pill.boundingBox())!, (await item.boundingBox())!];
+  return Math.abs(p.x + p.width / 2 - q.x - q.width / 2);
+};
 
 test.describe('khung giao diện', () => {
   test.beforeEach(async ({ page }) => {
@@ -25,7 +38,12 @@ test.describe('khung giao diện', () => {
     const active = bottom.getByRole('link', { name: 'Bảng tin' });
     await expect(active).toHaveAttribute('aria-current', 'page');
     expect(await active.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(38, 34, 98)');
-    expect(await active.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe('rgb(247, 148, 33)');
+    const pill = page.getByTestId('nav-pill');
+    expect(await offCentre(pill, active)).toBeLessThan(2);
+    const classes = bottom.getByRole('link', { name: 'Lớp học' });
+    await classes.click();
+    await expect(page).toHaveURL(/\/classes$/);
+    await expect.poll(() => offCentre(pill, classes)).toBeLessThan(2);
   });
 
   test('375px: Menu có hồ sơ của mình, lối tắt và Đăng xuất', async ({ page }) => {
@@ -38,31 +56,203 @@ test.describe('khung giao diện', () => {
     await expect(page.getByRole('button', { name: 'Đăng xuất' })).toBeVisible();
   });
 
-  test('1440px: thanh trên có tab giữa, cột trái và cột phải, không thấy thanh dưới, bảng tin tối đa 680px', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/');
-    const top = page.getByTestId('topbar');
-    const tabs = top.getByRole('navigation', { name: 'Điều hướng chính' });
-    await expect(tabs.getByRole('link')).toHaveCount(6);
-    await expect(tabs.getByRole('link', { name: 'Bảng tin' })).toHaveAttribute('aria-current', 'page');
-    await expect(top.getByRole('searchbox', { name: 'Tìm trên UTT Connect' })).toBeVisible();
-    await expect(page.getByTestId('side-nav')).toBeVisible();
-    await expect(page.getByRole('complementary', { name: 'Bên lề' })).toBeVisible();
-    await expect(page.getByTestId('bottom-nav')).toBeHidden();
-    const width = await page.locator('main').evaluate((el) => el.getBoundingClientRect().width);
-    expect(width).toBeLessThanOrEqual(680);
-  });
-
-  test('ô tìm kiếm trên thanh trên không đè lên nút Bảng tin', async ({ page }) => {
-    for (const [width, expected] of [[1024, 0], [1100, 0], [1280, 240]]) {
-      await page.setViewportSize({ width, height: 800 });
+  test('máy tính: menu trái đủ mục thay cho thanh trên và thanh dưới, cột phải từ 1280px', async ({ page }) => {
+    for (const width of [1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
       await page.goto('/');
-      const search = (await page.getByTestId('topbar').getByRole('search').boundingBox())!;
-      const nav = (await page.getByRole('navigation', { name: 'Điều hướng chính' }).boundingBox())!;
-      expect(search.x + search.width, `${width}px`).toBeLessThanOrEqual(nav.x);
-      expect(search.width).toBeGreaterThanOrEqual(expected || 180);
+      await expect(page.getByTestId('topbar')).toBeHidden();
+      await expect(page.getByTestId('bottom-nav')).toBeHidden();
+      expect((await sideNav(page).boundingBox())!.width).toBe(248);
+      const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
+      const items = nav.getByRole('listitem');
+      await expect(items).toHaveCount(SIDE.length);
+      for (const [i, label] of SIDE.entries()) {
+        const role = label === 'Thông báo' ? 'button' : 'link';
+        await expect(items.nth(i).getByRole(role, { name: label })).toBeVisible();
+      }
+      await expect(nav.getByRole('link', { name: 'Bảng tin' })).toHaveAttribute('aria-current', 'page');
+      await expect(sideNav(page).getByRole('searchbox', { name: 'Tìm trên UTT Connect' })).toBeVisible();
+      await expect(page.getByRole('complementary', { name: 'Bên lề' })).toBeVisible({ visible: width >= 1280 });
+      expect((await page.locator('main').boundingBox())!.width).toBeLessThanOrEqual(680);
     }
   });
+
+  test('bấm một mục thì mục đó sáng ngay, không chờ trang tới; Ctrl + bấm thì không', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    const item = (name: string) => sideNav(page).getByRole('link', { name, exact: true });
+    await item('Chợ').click({ modifiers: ['ControlOrMeta'] });
+    await expect(item('Bảng tin')).toHaveAttribute('aria-current', 'page');
+    await page.route(/[?&]_rsc=/, () => undefined);
+    await item('Lịch').click();
+    await expect(item('Lịch')).toHaveAttribute('aria-current', 'page');
+    await expect(item('Bảng tin')).not.toHaveAttribute('aria-current', 'page');
+    const pill = page.getByTestId('side-pill');
+    await expect.poll(async () => Math.abs((await pill.boundingBox())!.y - (await item('Lịch').boundingBox())!.y)).toBeLessThan(1);
+    await page.unroute(/[?&]_rsc=/);
+    await page.goto('/market');
+    await item('Lớp học').click();
+    await expect(page).toHaveURL(/\/classes$/);
+    await page.goBack();
+    await expect(item('Chợ')).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('375px: vào trang không có trên thanh dưới thì viên không nằm lại ở "Bảng tin"', async ({ page }) => {
+    for (const label of ['Hội nhóm', 'Cộng đồng', 'Cài đặt']) {
+      await page.goto('/');
+      await expect(page.getByTestId('nav-pill')).toBeVisible();
+      await page.getByTestId('bottom-nav').getByRole('link', { name: 'Menu' }).click();
+      await page.getByRole('main').getByRole('link', { name: label }).click();
+      await expect(page.getByRole('heading', { level: 1, name: label })).toBeVisible();
+      await expect(page.getByTestId('nav-pill')).toBeHidden();
+    }
+  });
+
+  test('375px: nút "+" ở Chợ và Cộng đồng đứng yên khi trang đang vào', async ({ page }) => {
+    for (const [path, name] of [['/market', 'Đăng tin bán'], ['/community', 'Đăng bài: Bạn học']]) {
+      await page.goto('/menu');
+      // Ghi chỗ của nút ở từng khung hình, từ lúc nó hiện ra.
+      await page.evaluate((label) => {
+        const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+        const step = () => {
+          const b = [...document.querySelectorAll(`[aria-label="${label}"]`)].map((e) => e.getBoundingClientRect()).find((r) => r.width);
+          if (b) seen.push(`${Math.round(b.right)} ${Math.round(b.bottom)}`);
+          requestAnimationFrame(step);
+        };
+        step();
+      }, name);
+      await page.getByRole('main').locator(`a[href="${path}"]`).click();
+      await expect(page.getByRole('button', { name })).toBeVisible();
+      await page.waitForTimeout(700);
+      const seen = await page.evaluate(() => [...new Set((window as unknown as { seen: string[] }).seen)]);
+      expect(seen).toEqual([`${375 - 16} ${page.viewportSize()!.height - 80}`]);
+    }
+  });
+
+  test('màn hình thấp: nút tài khoản luôn thấy, các mục cuộn được tới cuối', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Tài khoản của bạn' })).toBeInViewport({ ratio: 1 });
+    await sideNav(page).getByRole('link', { name: 'Cài đặt' }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(sideNav(page).getByRole('link', { name: 'Cài đặt' })).toBeInViewport({ ratio: 1 });
+  });
+
+  test('1024×600: bảng thông báo nằm trọn trong màn hình, Esc thì đóng và tiêu điểm về nút', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 600 });
+    await page.goto('/');
+    const button = sideNav(page).getByRole('button', { name: 'Thông báo' });
+    const panel = page.getByRole('dialog', { name: 'Thông báo' });
+    await button.click();
+    await expect(panel.getByRole('link', { name: 'Xem tất cả thông báo' })).toBeVisible();
+    await expect(panel).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(button).toBeFocused();
+    await button.click();
+    await panel.getByRole('link', { name: 'Xem tất cả thông báo' }).click();
+    await expect(page).toHaveURL(/\/notifications$/);
+    await expect(button).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('1024px: nút "Đoạn chat" mở cửa sổ chat, hai cửa sổ không đè lên nút hay menu trái; trang Tin nhắn và điện thoại không có nút', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await page.goto('/');
+    const dock = page.getByTestId('chat-dock');
+    for (const i of [0, 1]) {
+      await quickChat(page).click();
+      const panel = page.getByRole('dialog', { name: /^Đoạn chat/ });
+      expect(await panel.getByRole('listitem').count()).toBeLessThanOrEqual(12);
+      await panel.getByRole('listitem').nth(i).getByRole('button').click();
+      await expect(dock.getByRole('region')).toHaveCount(i + 1);
+    }
+    expect(await overlap(dock, quickChat(page))).toBe(false);
+    expect(await overlap(dock, sideNav(page))).toBe(false);
+    await quickChat(page).click();
+    await page.getByRole('link', { name: 'Xem tất cả trong Tin nhắn' }).click();
+    await expect(page).toHaveURL(/\/chat$/);
+    await expect(quickChat(page)).toBeHidden();
+    await page.setViewportSize({ width: 375, height: 700 });
+    await page.goto('/market');
+    await expect(page.getByRole('heading', { name: 'Chợ sinh viên' })).toBeVisible();
+    await expect(quickChat(page)).toBeHidden();
+  });
+
+  test('máy tính: nút đăng bài ở đầu trang Cộng đồng, Chợ không chạm nút "Đoạn chat"; cuộn hết trang thì nút nổi không che gì', async ({ page }) => {
+    for (const width of [1024, 1280])
+      for (const [path, name, title = name] of [['/community', 'Đăng bài: Bạn học'], ['/market', 'Tạo tin bán', 'Đăng tin bán']]) {
+        await page.setViewportSize({ width, height: 700 });
+        await page.goto(path);
+        const add = page.getByRole('button', { name });
+        await expect(add).toHaveCount(1);
+        expect(await overlap(add, quickChat(page))).toBe(false);
+        await add.click();
+        await expect(page.getByRole('dialog', { name: title })).toBeVisible();
+        await page.keyboard.press('Escape');
+      }
+    for (const path of ['/', '/classes', '/groups', '/community', '/market', '/calendar', '/settings', '/people']) {
+      await page.goto(path);
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      // Cuộn tới khi hết hẳn, kể cả danh sách tải thêm.
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            window.scrollTo(0, document.documentElement.scrollHeight);
+            document.querySelector('aside[aria-label="Bên lề"]')?.scrollTo(0, 1e5);
+            const at = document.querySelector('button[aria-label^="Đoạn chat"]')!.getBoundingClientRect();
+            const hit = [...document.querySelectorAll('main :is(a, button, p, h2, h3, input), aside[aria-label="Bên lề"] :is(a, button)')].filter((e) => {
+              const r = e.getBoundingClientRect();
+              return r.width && r.left < at.right && r.right > at.left && r.top < at.bottom && r.bottom > at.top;
+            });
+            return hit.map((e) => e.textContent).join('|');
+          }),
+        )
+        .toBe('');
+    }
+  });
+
+  test('bảng thông tin hội thoại: 1024px không ép khung tin, 1280px không bị cắt; bấm lại thì đóng', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await page.goto('/chat');
+    await page.getByRole('main').getByRole('link', { name: /^Nhập môn công nghệ phần mềm \(01\)/ }).click();
+    const input = page.getByLabel('Nhập tin nhắn');
+    const info = page.getByRole('button', { name: 'Thông tin hội thoại' });
+    const width = (await input.boundingBox())!.width;
+    expect(width).toBeGreaterThan(200);
+    await info.click();
+    await expect(page.getByTestId('thread-info')).toBeVisible();
+    expect((await input.boundingBox())!.width).toBe(width);
+    await page.setViewportSize({ width: 1280, height: 700 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+    await info.click();
+    await expect(page.getByTestId('thread-info')).toBeHidden();
+  });
+
+  for (const [width, height] of [[320, 700], [375, 700], [1280, 800]])
+    test(`${width}px, chữ phóng to 200%: logo không chạm nút, nhãn thanh dưới nằm một dòng, không tràn ngang`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await page.addStyleTag({ content: 'html { font-size: 200% }' });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      if (width === 1280) {
+        await expect(page.getByRole('button', { name: 'Tài khoản của bạn' })).toBeInViewport({ ratio: 1 });
+        await sideNav(page).getByRole('link', { name: 'Cài đặt' }).click();
+        return expect(page).toHaveURL(/\/settings$/);
+      }
+      const top = page.getByTestId('topbar');
+      expect(await overlap(top.getByText('Connect'), top.getByRole('link', { name: 'Tìm kiếm' }))).toBe(false);
+      for (const label of LABELS) {
+        const link = page.getByTestId('bottom-nav').getByRole('link', { name: label });
+        const fits = await link.evaluate((el) => {
+          const text = document.createRange();
+          text.selectNode([...el.childNodes].find((n) => n.nodeType === 3 || n.nodeName === 'SPAN')!);
+          const [t, b] = [text.getBoundingClientRect(), el.getBoundingClientRect()];
+          return text.getClientRects().length === 1 && t.left >= b.left && t.right <= b.right && t.bottom <= b.bottom;
+        });
+        expect(fits, label).toBe(true);
+      }
+    });
 
   test('1280px: menu tài khoản có trang cá nhân và Đăng xuất; tìm kiếm dẫn tới trang Tìm kiếm', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -80,4 +270,20 @@ test.describe('khung giao diện', () => {
     // Dữ liệu demo không có ai tên "Sinh" nhưng có bài viết chứa chữ này (tìm không phân biệt dấu).
     await expect(page.getByTestId('search-posts').getByRole('article').first()).toBeVisible();
   });
+});
+
+test('admin ở 1024×600: các mục quản trị nằm cuối menu trái và cuộn tới được; điện thoại có đủ trong Menu', async ({ page }) => {
+  await loginDemo(page, 'admin@demo.test');
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await page.goto('/');
+  const items = sideNav(page).getByRole('listitem');
+  await expect(items).toHaveCount(SIDE.length + 2);
+  for (const [label, url] of [['Kiểm duyệt', /\/moderation$/], ['Quản trị', /\/admin$/], ['Cài đặt', /\/settings$/]] as const) {
+    await sideNav(page).getByRole('link', { name: label }).click();
+    await expect(page).toHaveURL(url);
+  }
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.goto('/menu');
+  for (const label of ['Tìm kiếm', 'Cài đặt', 'Kiểm duyệt', 'Quản trị'])
+    await expect(page.getByRole('main').getByRole('link', { name: label, exact: true })).toBeVisible();
 });
