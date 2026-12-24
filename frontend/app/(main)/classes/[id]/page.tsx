@@ -1,237 +1,225 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
+import { CLOSING_DAYS } from '@utt/shared';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { CLOSING_DAYS } from '@utt/shared';
-import { DocumentsPanel } from '@/components/documents/DocumentsPanel';
+import { Suspense, useState } from 'react';
+import { AnnouncementsTab } from '@/components/classes/AnnouncementsTab';
+import { ClassCover } from '@/components/classes/ClassCover';
 import { DeadlinesTab } from '@/components/classes/DeadlinesTab';
 import { GroupsTab } from '@/components/classes/GroupsTab';
-import { AnnouncementsTab } from '@/components/classes/AnnouncementsTab';
 import { MembersTab } from '@/components/classes/MembersTab';
+import { NextDue } from '@/components/classes/NextDue';
+import { DocumentsPanel } from '@/components/documents/DocumentsPanel';
 import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorNote } from '@/components/ui/ErrorNote';
+import { isDenied, LoadState } from '@/components/ui/LoadState';
+import { CardSkeleton, RowSkeleton, TextSkeleton } from '@/components/ui/Skeleton';
+import { SlideIn } from '@/components/ui/SlideIn';
+import { Tabs } from '@/components/ui/Tabs';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { useConversations, useMe } from '@/lib/chat';
+import { useSectionDeadlines } from '@/lib/deadlines';
+import { sectionsKey, useKnownSection, useSection } from '@/lib/sections';
 import { formatShort } from '@/lib/time';
 
-type Status = 'ACTIVE' | 'CLOSING' | 'ARCHIVED';
-interface SectionDetail {
-  id: string;
-  code: string;
-  status: Status;
-  closingAt: string | null;
-  course: { id: string; code: string; name: string };
-  semester: { name: string };
-  lecturer: { id: string; name: string };
-}
-
 const TABS = [
-  { key: 'chat', label: 'Trò chuyện' },
-  { key: 'announcements', label: 'Thông báo' },
-  { key: 'members', label: 'Thành viên' },
-  { key: 'documents', label: 'Tài liệu' },
-  { key: 'groups', label: 'Nhóm' },
-  { key: 'deadlines', label: 'Hạn nộp' },
+  { value: 'announcements', label: 'Thông báo' },
+  { value: 'deadlines', label: 'Hạn nộp' },
+  { value: 'chat', label: 'Trò chuyện' },
+  { value: 'documents', label: 'Tài liệu' },
+  { value: 'members', label: 'Thành viên' },
+  { value: 'groups', label: 'Nhóm' },
 ] as const;
-type TabKey = (typeof TABS)[number]['key'];
-const isTab = (v: string | null): v is TabKey => TABS.some((t) => t.key === v);
+type Tab = (typeof TABS)[number]['value'];
+
+const PageSkeleton = () => (
+  <>
+    <CardSkeleton />
+    <RowSkeleton rows={3} />
+  </>
+);
 
 function SectionView() {
   const { id } = useParams<{ id: string }>();
-  const search = useSearchParams();
-  const tab: TabKey = isTab(search.get('tab')) ? (search.get('tab') as TabKey) : 'chat';
-  const [section, setSection] = useState<SectionDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const closeRef = useRef<HTMLDialogElement>(null);
-  const [members, setMembers] = useState<{ id: string; name: string; isLeader: boolean }[]>([]);
+  const wanted = useSearchParams().get('tab');
+  const tab: Tab = TABS.find((t) => t.value === wanted)?.value ?? 'announcements';
+  const qc = useQueryClient();
+  const q = useSection(id);
+  const detail = q.data;
+  const listed = useKnownSection(id);
+  const section = detail ?? (isDenied(q.error) ? undefined : listed);
+  const deadlines = useSectionDeadlines(id);
   const { data: me } = useMe();
-  const { data: conversations } = useConversations();
+  const chats = useConversations();
+  const [closing, setClosing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(
-    () =>
-      apiFetch<SectionDetail>(`/sections/${id}`)
-        .then(setSection)
-        .catch((e: unknown) => setError(errorMessage(e, 'Không tải được thông tin lớp.'))),
-    [id],
-  );
-  useEffect(() => {
-    void load();
-    apiFetch<{ items: { id: string; name: string; isLeader: boolean }[] }>(`/sections/${id}/members`)
-      .then((r) => setMembers(r.items))
-      .catch(() => undefined);
-  }, [load, id]);
-
-  const isLecturer = !!me && !!section && me.id === section.lecturer.id;
-  const canManage = !!me && !!section && (me.role === 'ADMIN' || isLecturer);
-  const archived = section?.status === 'ARCHIVED';
-  const isLeader = !!me && members.some((m) => m.id === me.id && m.isLeader);
-  const memberNames = new Map(members.map((m) => [m.id, m.name]));
-  const chatConv = conversations?.find((c) => c.sectionId === id && c.type === 'SECTION');
-  const annConv = conversations?.find((c) => c.sectionId === id && c.type === 'ANNOUNCEMENT');
+  const isLecturer = !!me && me.id === section?.lecturer.id;
+  // Chưa biết trạng thái thật của lớp thì chưa đưa ra nút nào.
+  const open = !!detail && detail.status !== 'ARCHIVED';
+  const canManage = open && (me?.role === 'ADMIN' || isLecturer);
+  const isLeader = !!detail?.members.some((m) => m.id === me?.id && m.isLeader);
+  const chatConv = chats.data?.find((c) => c.sectionId === id && c.type === 'SECTION');
+  const annConv = chats.data?.find((c) => c.sectionId === id && c.type === 'ANNOUNCEMENT');
 
   async function act(path: 'close' | 'reopen') {
+    await apiFetch(`/sections/${id}/${path}`, { method: 'POST' });
+    await qc.invalidateQueries({ queryKey: sectionsKey });
+  }
+
+  async function reopen() {
     setBusy(true);
-    setActionError(null);
+    setError(null);
     try {
-      await apiFetch(`/sections/${id}/${path}`, { method: 'POST' });
-      closeRef.current?.close();
-      await load();
+      await act('reopen');
     } catch (e) {
-      setActionError(errorMessage(e, 'Không thực hiện được thao tác.'));
+      setError(errorMessage(e, 'Không thực hiện được thao tác.'));
     } finally {
       setBusy(false);
     }
   }
 
-  const closingUntil = section?.closingAt
-    ? new Date(new Date(section.closingAt).getTime() + CLOSING_DAYS * 86_400_000).toISOString()
+  const closingUntil = detail?.closingAt
+    ? new Date(new Date(detail.closingAt).getTime() + CLOSING_DAYS * 86_400_000).toISOString()
     : null;
 
   return (
     <section className="flex flex-col gap-4">
-      <Link href="/classes" className="flex min-h-11 items-center font-semibold text-brand underline">
-        Về danh sách lớp
-      </Link>
-      {error && <ErrorNote>{error}</ErrorNote>}
       {section && (
-        <header className="overflow-hidden rounded-2xl bg-surface">
-          <div aria-hidden className="h-24 bg-linear-to-br from-brand to-av2 lg:h-36" />
-          <div className="p-4">
-            <Link
-              href={`/courses/${section.course.id}`}
-              data-testid="course-link"
-              className="flex min-h-11 items-center text-sm font-semibold text-brand underline"
-            >
-              {section.course.code} · Trang môn học
-            </Link>
-            <h1 className="text-2xl font-bold text-brand">{section.course.name}</h1>
-            <p>Lớp {section.code}</p>
-            <p className="text-muted">Giảng viên: {section.lecturer.name}</p>
+        <div className="-mx-4 -mt-4 lg:m-0">
+          <ClassCover section={section} size="page" />
+          <div className="more-right overflow-hidden bg-surface lg:rounded-b-2xl lg:px-3">
+            <Tabs
+              label="Nội dung lớp"
+              idPrefix="tab"
+              panelId="tabpanel"
+              items={[...TABS]}
+              value={tab}
+              onChange={(t) => window.history.replaceState(null, '', `/classes/${id}?tab=${t}`)}
+            />
           </div>
-        </header>
+        </div>
       )}
-      {archived && (
-        <p
-          data-testid="archived-banner"
-          className="rounded-lg border-l-4 border-accent bg-surface p-3 font-semibold text-ink"
-        >
+      <LoadState
+        q={q}
+        label="Đang tải thông tin lớp…"
+        message="Không tải được thông tin lớp."
+        back={
+          <Link href="/classes" className="flex min-h-11 items-center font-semibold text-brand underline">
+            Về danh sách lớp
+          </Link>
+        }
+      >
+        {!section ? <PageSkeleton /> : tab === 'members' && <RowSkeleton />}
+      </LoadState>
+      {detail?.status === 'ARCHIVED' && (
+        <Card data-testid="archived-banner" className="p-4 font-semibold text-ink">
           Lớp đã lưu trữ, chỉ đọc
-        </p>
+        </Card>
       )}
-      {section?.status === 'CLOSING' && (
-        <p data-testid="closing-banner" className="rounded-lg border-l-4 border-accent bg-surface p-3 text-ink">
+      {detail?.status === 'CLOSING' && (
+        <Card data-testid="closing-banner" className="border-l-4 border-accent p-4 text-ink">
           Môn đã kết thúc. Lớp vẫn nhắn tin được{closingUntil ? ` đến ${formatShort(closingUntil)}` : ''}, sau đó chuyển
           sang chỉ đọc.
-        </p>
+        </Card>
       )}
-      {/* Lỗi lúc kết thúc môn hiện trong hộp xác nhận. */}
-      {actionError && section?.status === 'CLOSING' && <ErrorNote>{actionError}</ErrorNote>}
-      {isLecturer && section?.status === 'ACTIVE' && (
-        <Button
-          onClick={() => {
-            setActionError(null);
-            closeRef.current?.showModal();
-          }}
-          variant="outline"
-        >
+      {error && <ErrorNote>{error}</ErrorNote>}
+      {isLecturer && detail?.status === 'ACTIVE' && (
+        <Button variant="outline" onClick={() => setClosing(true)} className="lg:self-start">
           Kết thúc môn
         </Button>
       )}
-      {isLecturer && section?.status === 'CLOSING' && (
-        <Button busy={busy} onClick={() => void act('reopen')}>
+      {isLecturer && detail?.status === 'CLOSING' && (
+        <Button busy={busy} onClick={() => void reopen()} className="lg:self-start">
           Mở lại
         </Button>
       )}
 
-      <div
-        role="tablist"
-        aria-label="Nội dung lớp"
-        className="no-scrollbar flex gap-1 overflow-x-auto rounded-2xl bg-surface px-2"
-      >
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            id={`tab-${t.key}`}
-            aria-selected={tab === t.key}
-            aria-controls="tabpanel"
-            onClick={() => window.history.replaceState(null, '', `/classes/${id}?tab=${t.key}`)}
-            className={`min-h-12 shrink-0 border-b-[3px] px-3 font-semibold ${tab === t.key ? 'border-accent text-brand' : 'border-transparent text-muted hover:bg-hover'}`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      <div role="tabpanel" id="tabpanel" aria-labelledby={`tab-${tab}`} className="flex flex-col gap-4">
-        {tab === 'chat' && (
-          <>
-            <h2 className="text-lg font-bold text-brand">Trò chuyện</h2>
-            {chatConv ? (
-              <Link
-                href={`/chat/${chatConv.id}`}
-                className="flex min-h-11 items-center rounded-lg bg-accent px-4 font-bold text-on-accent"
-                data-testid="open-chat"
-              >
-                Mở nhóm chat của lớp
-              </Link>
-            ) : (
-              <p className="text-muted">{conversations ? 'Bạn không thuộc nhóm chat của lớp này.' : 'Đang tải...'}</p>
-            )}
-          </>
-        )}
-        {tab === 'announcements' &&
-          (annConv ? (
-            <AnnouncementsTab conversationId={annConv.id} isLecturer={isLecturer} archived={!!archived} meId={me?.id} />
-          ) : (
-            <>
-              <h2 className="text-lg font-bold text-brand">Thông báo của lớp</h2>
-              <p className="text-muted">
-                {conversations ? 'Bạn không thuộc kênh thông báo của lớp này.' : 'Đang tải...'}
-              </p>
-            </>
-          ))}
-        {tab === 'members' && <MembersTab sectionId={id} canManage={canManage && !archived} />}
-        {tab === 'documents' && section && (
-          <DocumentsPanel courseId={section.course.id} sectionId={id} canUpload={!archived} />
-        )}
-        {tab === 'groups' && (
-          <GroupsTab sectionId={id} canManage={(canManage || isLeader) && !archived} names={memberNames} />
-        )}
-        {tab === 'deadlines' && <DeadlinesTab sectionId={id} canCreate={canManage && !archived} />}
-      </div>
-
-      <dialog
-        ref={closeRef}
-        aria-label="Xác nhận kết thúc môn"
-        className="modal"
-      >
-        <div className="flex flex-col gap-3">
-          <p className="text-lg font-bold text-brand">Kết thúc môn?</p>
-          <p>
-            Cả lớp sẽ nhận thông báo. Trong {CLOSING_DAYS} ngày tới lớp vẫn nhắn tin được và bạn có thể mở lại. Sau{' '}
-            {CLOSING_DAYS} ngày, lớp chuyển sang lưu trữ: chỉ đọc và không mở lại được.
-          </p>
-          {actionError && <ErrorNote>{actionError}</ErrorNote>}
-          <Button busy={busy} onClick={() => void act('close')}>
-            Kết thúc môn
-          </Button>
-          <Button variant="outline" disabled={busy} onClick={() => closeRef.current?.close()}>
-            Hủy
-          </Button>
+      {section && (
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+          <SlideIn id={tab} index={TABS.findIndex((t) => t.value === tab)}>
+            <div role="tabpanel" id="tabpanel" aria-labelledby={`tab-${tab}`} className="flex flex-col gap-4">
+              {tab === 'announcements' && (
+                <>
+                  <h2 className="text-lg font-bold text-brand">Thông báo của lớp</h2>
+                  {annConv ? (
+                    <AnnouncementsTab
+                      conversationId={annConv.id}
+                      isLecturer={isLecturer}
+                      canPost={isLecturer && open}
+                      meId={me?.id}
+                    />
+                  ) : (
+                    chats.data && <EmptyState title="Bạn không thuộc kênh thông báo của lớp này." />
+                  )}
+                </>
+              )}
+              {tab === 'deadlines' && <DeadlinesTab sectionId={id} canCreate={canManage} />}
+              {tab === 'chat' && (
+                <>
+                  <h2 className="text-lg font-bold text-brand">Trò chuyện</h2>
+                  {chatConv ? (
+                    <Link
+                      href={`/chat/${chatConv.id}`}
+                      className="flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 font-bold text-on-accent"
+                      data-testid="open-chat"
+                    >
+                      Mở nhóm chat của lớp
+                    </Link>
+                  ) : (
+                    chats.data && <EmptyState title="Bạn không thuộc nhóm chat của lớp này." />
+                  )}
+                </>
+              )}
+              {(tab === 'announcements' || tab === 'chat') && !chats.data && (
+                <LoadState q={chats} label="Đang tải…" message="Không tải được hội thoại của lớp.">
+                  <Card className="p-4">
+                    <TextSkeleton lines={3} />
+                  </Card>
+                </LoadState>
+              )}
+              {tab === 'documents' && (
+                <DocumentsPanel courseId={section.course.id} sectionId={id} canUpload={open} />
+              )}
+              {tab === 'members' && detail && <MembersTab sectionId={id} members={detail.members} canManage={canManage} />}
+              {tab === 'groups' && (
+                <GroupsTab sectionId={id} canManage={canManage || (isLeader && open)} members={detail?.members ?? []} />
+              )}
+            </div>
+          </SlideIn>
+          <Card as="aside" aria-label="Hạn gần nhất" className="hidden flex-col gap-3 p-4 xl:flex">
+            <h2 className="font-bold text-ink">Hạn gần nhất</h2>
+            <NextDue q={deadlines} sectionId={id} />
+          </Card>
         </div>
-      </dialog>
+      )}
+
+      <ConfirmDialog
+        open={closing}
+        title="Xác nhận kết thúc môn"
+        confirmLabel="Kết thúc môn"
+        errorFallback="Không thực hiện được thao tác."
+        onClose={() => setClosing(false)}
+        onConfirm={() => act('close')}
+      >
+        <p>
+          Cả lớp sẽ nhận thông báo. Trong {CLOSING_DAYS} ngày tới lớp vẫn nhắn tin được và bạn có thể mở lại. Sau{' '}
+          {CLOSING_DAYS} ngày, lớp chuyển sang lưu trữ: chỉ đọc và không mở lại được.
+        </p>
+      </ConfirmDialog>
     </section>
   );
 }
 
 export default function SectionPage() {
   return (
-    <Suspense fallback={<p className="text-muted">Đang tải...</p>}>
+    <Suspense fallback={<PageSkeleton />}>
       <SectionView />
     </Suspense>
   );

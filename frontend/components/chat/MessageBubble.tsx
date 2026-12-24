@@ -2,7 +2,7 @@
 
 import { attachmentUrl, type MessageDto } from '@utt/shared';
 import { Forward, Paperclip, Pin } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '@/components/ui/Avatar';
 import { formatDateTime, formatTime } from '@/lib/time';
 import { MessageEditBox } from './MessageEditBox';
@@ -18,7 +18,8 @@ interface BubbleProps {
   mine: boolean;
   showSender: boolean;
   replyTo?: MessageDto;
-  onReply: (m: MessageDto) => void;
+  /** Bỏ trống: kênh chỉ đọc. */
+  onReply?: (m: MessageDto) => void;
   /** Giảng viên hoặc lớp trưởng của lớp: có mục ghim. */
   canPin?: boolean;
   onTogglePin: (m: MessageDto) => void;
@@ -57,6 +58,11 @@ export function MessageBubble({
 }: BubbleProps) {
   const [editing, setEditing] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  /** Ô nhập của khung chat này: tin bị thu hồi thì nút vừa bấm mất theo, tiêu điểm về đó. */
+  const composer = useRef<HTMLElement>(null);
+  useEffect(() => () => {
+    if (document.activeElement === document.body) composer.current?.focus();
+  }, []);
   const startsGroup = group === 'single' || group === 'first';
   const endsGroup = group === 'single' || group === 'last';
   const menu = (
@@ -66,9 +72,12 @@ export function MessageBubble({
         message={message}
         mine={mine}
         inClass={inClass}
-        onReply={() => onReply(message)}
+        onReply={onReply && (() => onReply(message))}
         onEdit={() => setEditing(true)}
         onTogglePin={canPin ? () => onTogglePin(message) : undefined}
+        onRecall={() =>
+          (composer.current = root.current?.closest('section')?.querySelector('[aria-label="Nhập tin nhắn"]') ?? null)
+        }
       />
     </span>
   );

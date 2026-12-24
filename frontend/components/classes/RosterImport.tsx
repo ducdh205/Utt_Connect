@@ -1,10 +1,14 @@
 'use client';
 
 import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
+import { LoadError } from '@/components/ui/LoadError';
+import { Tabs } from '@/components/ui/Tabs';
 import { UploadStatus } from '@/components/ui/UploadStatus';
-import { apiFetch, errorMessage } from '@/lib/api';
+import { ApiError, apiFetch, errorMessage } from '@/lib/api';
 import { useUpload } from '@/lib/upload';
 
 interface RosterRow {
@@ -35,7 +39,6 @@ type Tab = 'added' | 'removed' | 'errors';
 const TAB_LABEL: Record<Tab, string> = { added: 'Thêm', removed: 'Rút', errors: 'Lỗi' };
 const MAX_ROWS_SHOWN = 200;
 
-const buttonClass = 'min-h-11 rounded-lg bg-accent px-4 font-semibold text-on-accent disabled:opacity-60';
 const cellClass = 'border-b border-line px-2 py-2 text-left align-top';
 
 export function RosterImport({ onApplied }: { onApplied?: () => void }) {
@@ -45,11 +48,14 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
   const { percent, send, cancel } = useUpload();
   const busy = applying || percent !== null;
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  /** Tệp chưa gửi được vì mạng hoặc máy chủ, để thử lại mà không phải chọn lại. */
+  const [unsent, setUnsent] = useState<File | null>(null);
   const [confirming, setConfirming] = useState(false);
 
   async function upload(file: File | undefined) {
     if (!file) return;
     setMessage(null);
+    setUnsent(null);
     setPreview(null);
     try {
       const body = new FormData();
@@ -63,7 +69,9 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
         result.removed.length ? 'removed' : result.added.length ? 'added' : result.errors.length ? 'errors' : 'added',
       );
     } catch (e) {
-      setMessage({ ok: false, text: errorMessage(e, 'Không tải được tệp lên.') });
+      // Máy chủ chê tệp thì gửi lại cũng vô ích.
+      if (e instanceof ApiError && e.status >= 400 && e.status < 500) setMessage({ ok: false, text: e.message });
+      else setUnsent(file);
     }
   }
 
@@ -98,10 +106,7 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
   };
 
   return (
-    <section
-      className="flex flex-col gap-3 rounded-2xl bg-surface p-4"
-      aria-labelledby="roster-title"
-    >
+    <Card as="section" className="flex flex-col gap-3 p-4" aria-labelledby="roster-title">
       <h2 id="roster-title" className="text-lg font-bold text-brand">
         Nhập danh sách
       </h2>
@@ -111,7 +116,7 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
         mới áp dụng.
       </p>
       <div className="flex flex-wrap items-center gap-3">
-        <label className="flex min-h-11 cursor-pointer items-center rounded-lg border border-line px-4 font-semibold text-brand">
+        <label className="flex min-h-11 cursor-pointer items-center rounded-lg border border-brand px-4 font-bold text-brand has-focus-visible:outline-2 has-focus-visible:outline-offset-2">
           Chọn tệp Excel
           <input
             type="file"
@@ -134,6 +139,7 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
       </div>
 
       <UploadStatus percent={percent} onCancel={cancel} />
+      {unsent && <LoadError compact message="Không tải được tệp lên." onRetry={() => void upload(unsent)} />}
       {message &&
         (message.ok ? (
           <p role="status" className="text-brand">
@@ -163,22 +169,16 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
             </ErrorNote>
           )}
 
-          <div role="tablist" aria-label="Kết quả xem trước" className="flex gap-2">
-            {(Object.keys(TAB_LABEL) as Tab[]).map((t) => (
-              <button
-                key={t}
-                type="button"
-                role="tab"
-                aria-selected={tab === t}
-                onClick={() => setTab(t)}
-                className={`min-h-11 flex-1 rounded-lg border px-2 font-semibold ${tab === t ? 'border-brand bg-brand text-on-brand' : 'border-line text-brand'}`}
-              >
-                {TAB_LABEL[t]} ({counts[t]})
-              </button>
-            ))}
-          </div>
+          <Tabs
+            label="Kết quả xem trước"
+            idPrefix="roster"
+            panelId="roster-panel"
+            value={tab}
+            onChange={setTab}
+            items={(Object.keys(TAB_LABEL) as Tab[]).map((t) => ({ value: t, label: `${TAB_LABEL[t]} (${counts[t]})` }))}
+          />
 
-          <div role="tabpanel" className="overflow-x-auto">
+          <div role="tabpanel" id="roster-panel" aria-labelledby={`roster-${tab}`} className="overflow-x-auto">
             {counts[tab] === 0 ? (
               <p className="text-muted">Không có dòng nào.</p>
             ) : (
@@ -235,9 +235,9 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
             )}
           </div>
 
-          <button type="button" className={buttonClass} disabled={busy} onClick={apply}>
+          <Button busy={applying} disabled={busy} onClick={apply} className="lg:self-start">
             {counts.removed > 0 ? `Áp dụng (rút ${counts.removed} sinh viên)` : 'Áp dụng'}
-          </button>
+          </Button>
         </div>
       )}
       <ConfirmDialog
@@ -261,6 +261,6 @@ export function RosterImport({ onApplied }: { onApplied?: () => void }) {
           {counts.removed > 20 && <li>và {counts.removed - 20} người khác</li>}
         </ul>
       </ConfirmDialog>
-    </section>
+    </Card>
   );
 }

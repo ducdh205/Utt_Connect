@@ -8,7 +8,7 @@ import { ErrorNote } from '@/components/ui/ErrorNote';
 import { isDenied, LoadState } from '@/components/ui/LoadState';
 import { BubbleSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch, errorMessage } from '@/lib/api';
-import { conversationsKey, getDraft, markReadOnServer, useConversation, useConversations, useMe, usePinned } from '@/lib/chat';
+import { getDraft, markReadOnServer, useConversation, useConversations, useMe, usePinned } from '@/lib/chat';
 import { getServerSnapshot, getSnapshot, subscribe } from '@/lib/outbox';
 import { Composer } from './Composer';
 import { ConversationAvatar } from './ConversationRow';
@@ -49,6 +49,8 @@ export function Thread({
   const list = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLDivElement>(null);
   const stickBottom = useRef(true);
+  /** Vị trí cuộn lần trước, để biết người dùng có cuộn lên không. */
+  const lastTop = useRef(0);
   const loadingOlder = useRef(false);
   /** Lúc bắt đầu tải tin cũ: con trỏ khi đó và chiều cao danh sách. */
   const older = useRef<{ cursor: string; height: number }>(null);
@@ -87,8 +89,10 @@ export function Thread({
 
   // Đo bằng chiều cao của danh sách, vì scrollHeight tính cả phần đang bị hiệu ứng đẩy xuống.
   const stickToEnd = useCallback(() => {
-    if (stickBottom.current && scroller.current && list.current)
-      scroller.current.scrollTop = list.current.offsetHeight - scroller.current.clientHeight;
+    const el = scroller.current;
+    if (!stickBottom.current || !el || !list.current) return;
+    el.scrollTop = list.current.offsetHeight - el.clientHeight;
+    lastTop.current = el.scrollTop;
   }, []);
 
   // Giữ vị trí cuộn: ở cuối thì bám cuối, tải tin cũ thì giữ nguyên chỗ đang đọc.
@@ -116,7 +120,10 @@ export function Thread({
     const el = scroller.current;
     const height = list.current?.offsetHeight;
     if (!el || !height) return;
-    stickBottom.current = height - el.scrollTop - el.clientHeight < 80;
+    // Ảnh vừa về cũng làm xa đáy, nên chỉ thôi bám khi người dùng cuộn lên.
+    if (height - el.scrollTop - el.clientHeight < 80) stickBottom.current = true;
+    else if (el.scrollTop < lastTop.current) stickBottom.current = false;
+    lastTop.current = el.scrollTop;
     if (el.scrollTop < 60 && data?.olderCursor && !loadingOlder.current) {
       loadingOlder.current = true;
       older.current = { cursor: data.olderCursor, height };
@@ -134,9 +141,7 @@ export function Thread({
     if (minimized || !lastOther || !me || lastRead.current === lastOther.id || document.visibilityState !== 'visible')
       return;
     lastRead.current = lastOther.id;
-    markReadOnServer(id, lastOther.id);
-    const t = setTimeout(() => void qc.invalidateQueries({ queryKey: conversationsKey }), 400);
-    return () => clearTimeout(t);
+    markReadOnServer(qc, id, lastOther.id);
   }, [lastOther, me, id, qc, minimized]);
 
   return (
@@ -211,7 +216,7 @@ export function Thread({
                         mine={r.sender.id === me?.id}
                         showSender={isGroup}
                         replyTo={r.message.replyToId ? byId.get(r.message.replyToId) : undefined}
-                        onReply={setReplyTo}
+                        onReply={conv?.readOnly ? undefined : setReplyTo}
                         canPin={conv?.canPin}
                         onTogglePin={togglePin}
                         inClass={!!conv?.sectionId}

@@ -87,12 +87,20 @@ export function useConversation(id: string) {
 
   const loadOlder = useCallback(async () => {
     const data = qc.getQueryData<ThreadData>(threadKey(id));
-    if (!data?.olderCursor) return;
-    const page = await apiFetch<{ items: MessageDto[]; nextCursor: string | null }>(
-      `/conversations/${id}/messages?limit=${PAGE}&cursor=${encodeURIComponent(data.olderCursor)}`,
-    );
+    if (!data) return;
+    const known = new Set(data.messages.map((m) => m.id));
+    const older: MessageDto[] = [];
+    let cursor = data.olderCursor;
+    // syncThread có thể đã kéo về cả tin trước con trỏ: gặp trang toàn tin đã có thì tải tiếp, ghi một lần khi xong.
+    while (cursor && older.every((m) => known.has(m.id))) {
+      const page: { items: MessageDto[]; nextCursor: string | null } = await apiFetch(
+        `/conversations/${id}/messages?limit=${PAGE}&cursor=${encodeURIComponent(cursor)}`,
+      );
+      older.push(...page.items);
+      cursor = page.nextCursor;
+    }
     qc.setQueryData<ThreadData>(threadKey(id), (old) =>
-      old ? { messages: mergeMessages(old.messages, page.items), olderCursor: page.nextCursor } : old,
+      old ? { messages: mergeMessages(old.messages, older), olderCursor: cursor } : old,
     );
   }, [qc, id]);
 
@@ -110,8 +118,13 @@ export function useConversations() {
 /** Số hội thoại có tin chưa đọc. */
 export const useUnreadChats = () => useConversations().data?.filter((c) => c.unreadCount > 0).length ?? 0;
 
-export function markReadOnServer(conversationId: string, messageId: string) {
-  getSocket().emit(SOCKET_EVENTS.clientToServer.messageRead, { conversationId, messageId });
+/** Báo đã đọc tới tin này; máy chủ ghi xong thì làm mới số chưa đọc. */
+export function markReadOnServer(qc: QueryClient, conversationId: string, messageId: string) {
+  getSocket().emit(
+    SOCKET_EVENTS.clientToServer.messageRead,
+    { conversationId, messageId },
+    () => void qc.invalidateQueries({ queryKey: conversationsKey }),
+  );
 }
 
 /** Tài khoản hiện tại (dùng chung một cache cho mọi nơi cần biết "tôi là ai"). */

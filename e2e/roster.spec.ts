@@ -41,5 +41,18 @@ test.describe('nhập danh sách lớp', () => {
     await page.goto('/admin');
     await page.locator('input[type=file]').setInputFiles({ name: 'x.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('không phải excel') });
     await expect(page.locator('p[role=alert]')).toHaveText('Tệp phải là Excel định dạng .xlsx.');
+    await expect(page.getByRole('button', { name: 'Thử lại', exact: true })).toHaveCount(0);
+  });
+
+  test('đang tải danh sách lên thì đứt mạng: bấm "Thử lại" gửi lại đúng tệp đó, không phải chọn lại', async ({ page }) => {
+    await loginDemo(page, 'admin@demo.test');
+    await page.goto('/admin');
+    await page.route('**/api/rosters/preview', (r) => r.abort());
+    await page.locator('input[type=file]').setInputFiles(FIXTURE);
+    await expect(page.getByRole('alert').filter({ hasText: 'Không tải được tệp lên.' })).toBeVisible();
+    await page.unroute('**/api/rosters/preview');
+    await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
+    await expect(page.getByTestId('roster-summary')).toHaveText('Tệp có 8 lớp');
+    await expect(page.getByRole('button', { name: 'Thử lại', exact: true })).toHaveCount(0);
   });
 });

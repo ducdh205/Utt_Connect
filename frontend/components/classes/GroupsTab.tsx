@@ -1,37 +1,37 @@
 'use client';
 
-import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import type { GroupDto, GroupProposal } from '@utt/shared';
+import Link from 'next/link';
+import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorNote } from '@/components/ui/ErrorNote';
+import { LoadState } from '@/components/ui/LoadState';
+import { RowSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch, errorMessage } from '@/lib/api';
+import { sectionKey, type SectionMember } from '@/lib/sections';
 
 /** Tab Nhóm: ai cũng xem nhóm; giảng viên và lớp trưởng đề xuất chia ngẫu nhiên rồi lưu. */
 export function GroupsTab({
   sectionId,
   canManage,
-  names,
+  members,
 }: {
   sectionId: string;
   canManage: boolean;
-  names: Map<string, string>;
+  members: SectionMember[];
 }) {
-  const [groups, setGroups] = useState<GroupDto[] | null>(null);
+  const groups = useQuery({
+    queryKey: [...sectionKey(sectionId), 'groups'],
+    queryFn: () => apiFetch<{ items: GroupDto[] }>(`/sections/${sectionId}/groups`).then((r) => r.items),
+  });
+  const names = new Map(members.map((m) => [m.id, m.name]));
   const [proposal, setProposal] = useState<GroupProposal[] | null>(null);
   const [size, setSize] = useState('4');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const load = useCallback(
-    () =>
-      apiFetch<{ items: GroupDto[] }>(`/sections/${sectionId}/groups`)
-        .then((r) => setGroups(r.items))
-        .catch((e: unknown) => setError(errorMessage(e, 'Không tải được danh sách nhóm.'))),
-    [sectionId],
-  );
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   async function run(fn: () => Promise<void>, fallback: string) {
     setBusy(true);
@@ -58,14 +58,14 @@ export function GroupsTab({
     run(async () => {
       await apiFetch(`/sections/${sectionId}/groups`, { method: 'POST', body: JSON.stringify({ groups: proposal }) });
       setProposal(null);
-      await load();
+      await groups.refetch();
     }, 'Không lưu được nhóm.');
 
   return (
     <div className="flex flex-col gap-4">
       <h2 className="text-lg font-bold text-brand">Nhóm bài tập</h2>
       {canManage && (
-        <div className="flex flex-col gap-3 rounded-2xl bg-surface p-3">
+        <div className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
           <label className="flex flex-col gap-1">
             <span>Số người mỗi nhóm</span>
             <input
@@ -75,17 +75,12 @@ export function GroupsTab({
               inputMode="numeric"
               value={size}
               onChange={(e) => setSize(e.target.value)}
-              className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base text-ink"
+              className="min-h-11 w-full min-w-0 rounded-lg border border-field bg-surface px-3 text-base text-ink"
             />
           </label>
-          <button
-            type="button"
-            disabled={busy || !size}
-            onClick={() => void propose()}
-            className="min-h-11 rounded-lg border border-brand bg-surface px-4 font-bold text-brand disabled:opacity-50"
-          >
+          <Button variant="outline" disabled={busy || !size} onClick={() => void propose()} className="lg:self-start">
             Chia ngẫu nhiên
-          </button>
+          </Button>
           {proposal && (
             <div data-testid="group-proposal" className="flex flex-col gap-2">
               <p className="font-semibold text-ink">Đề xuất (chưa lưu):</p>
@@ -97,29 +92,24 @@ export function GroupsTab({
                 </p>
               ))}
               {proposal.length > 0 && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void save()}
-                  className="min-h-11 rounded-lg bg-accent px-4 font-bold text-on-accent disabled:opacity-50"
-                >
+                <Button busy={busy} onClick={() => void save()} className="lg:self-start">
                   Lưu các nhóm
-                </button>
+                </Button>
               )}
             </div>
           )}
+          {error && <ErrorNote>{error}</ErrorNote>}
         </div>
       )}
-      {error && <ErrorNote>{error}</ErrorNote>}
-      {groups === null && !error && <p className="text-muted">Đang tải...</p>}
-      {groups?.length === 0 && <p className="text-muted">Lớp chưa chia nhóm.</p>}
+      <LoadState q={groups} label="Đang tải nhóm…" message="Không tải được danh sách nhóm.">
+        <RowSkeleton rows={3} />
+      </LoadState>
+      {groups.data?.length === 0 && (
+        <EmptyState title="Lớp chưa chia nhóm." hint="Giảng viên hoặc lớp trưởng chia nhóm ở mục này." />
+      )}
       <ul className="flex flex-col gap-3">
-        {groups?.map((g) => (
-          <li
-            key={g.id}
-            data-testid="group-card"
-            className="flex flex-col gap-1 rounded-2xl bg-surface p-3"
-          >
+        {groups.data?.map((g) => (
+          <Card as="li" key={g.id} data-testid="group-card" className="flex flex-col gap-1 p-4 break-words">
             <p className="text-lg font-bold text-brand">{g.name}</p>
             <p className="text-ink">{g.members.map((m) => m.name).join(', ')}</p>
             {g.conversationId && (
@@ -130,7 +120,7 @@ export function GroupsTab({
                 Mở chat nhóm
               </Link>
             )}
-          </li>
+          </Card>
         ))}
       </ul>
     </div>

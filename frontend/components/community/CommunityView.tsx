@@ -1,14 +1,14 @@
 'use client';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { CLASSIFIED_KIND_LABELS, STUDY_KIND_LABELS } from '@utt/shared';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { SlideIn } from '@/components/ui/SlideIn';
 import { Tabs } from '@/components/ui/Tabs';
-import { apiFetch } from '@/lib/api';
-import { PostComposer, type CourseOption } from './PostComposer';
+import { useSections } from '@/lib/sections';
+import { PostComposer } from './PostComposer';
 import { CommunityList, type Tab } from './CommunityList';
 
 const TABS: Tab[] = [
@@ -20,18 +20,14 @@ const TABS: Tab[] = [
   { id: 'job', label: CLASSIFIED_KIND_LABELS.JOB, type: 'classified', kind: 'JOB' },
 ];
 
-interface SectionItem {
-  course: CourseOption;
-}
-
 export function CommunityView() {
   const qc = useQueryClient();
   const [active, setActive] = useState(0);
   const [composing, setComposing] = useState(false);
   const tab = TABS[active];
 
-  const sections = useQuery({ queryKey: ['sections'], queryFn: () => apiFetch<{ items: SectionItem[] }>('/sections') });
-  const courses = Array.from(new Map((sections.data?.items ?? []).map((s) => [s.course.id, s.course])).values());
+  const sections = useSections();
+  const courses = Array.from(new Map((sections.data ?? []).map((s) => [s.course.id, s.course])).values());
 
   return (
     <section className="flex flex-col gap-4">

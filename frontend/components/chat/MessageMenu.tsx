@@ -27,14 +27,18 @@ export function MessageMenu({
   onReply,
   onEdit,
   onTogglePin,
+  onRecall,
 }: {
   message: MessageDto;
   mine: boolean;
   inClass?: boolean;
-  onReply: () => void;
+  /** Bỏ trống: kênh chỉ đọc. */
+  onReply?: () => void;
   onEdit: () => void;
   /** Bỏ trống: không có quyền ghim. */
   onTogglePin?: () => void;
+  /** Sắp thu hồi, tin sẽ biến mất. */
+  onRecall: () => void;
 }) {
   const qc = useQueryClient();
   const [forwarding, setForwarding] = useState(false);
@@ -90,6 +94,7 @@ export function MessageMenu({
   }
 
   async function recall() {
+    onRecall();
     await apiFetch(`/messages/${message.id}`, { method: 'DELETE' });
     removeFromThread(qc, message.conversationId, message.id);
   }
@@ -97,7 +102,7 @@ export function MessageMenu({
   const isPoll = !!message.pollId;
   const own = mine && !isPoll;
   const actions = [
-    !isPoll && { label: 'Trả lời', icon: <Reply size={18} aria-hidden />, onSelect: onReply },
+    !!onReply && !isPoll && { label: 'Trả lời', icon: <Reply size={18} aria-hidden />, onSelect: onReply },
     !isPoll && {
       label: 'Chuyển tiếp',
       icon: <Forward size={18} aria-hidden />,

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createSim, isResting, step } from '../frontend/lib/block-sim';
+import { classLook } from '../frontend/lib/class-look';
 import { dayParts, dueLabel, isDueSoon, nearestDeadline } from '../frontend/lib/due';
 import type { DeadlineDto } from '@utt/shared';
 
@@ -66,4 +67,11 @@ test('hạn gần nhất: bỏ hạn đã qua, chọn được theo lớp', () =
   const items = [item('a', -1), item('a', 5), item('b', 9), item('a', 20)];
   expect(nearestDeadline(items, undefined, now)?.id).toBe('a5');
   expect(nearestDeadline(items, 'b', now)?.id).toBe('b9');
+});
+
+test('màu và hình của lớp: mã nào cũng luôn ra cùng một kiểu, 60 lớp thì đủ ba màu và ba hình', () => {
+  const looks = Array.from({ length: 60 }, (_, i) => classLook(`INT${1300 + (i % 20)}`, `0${1 + Math.floor(i / 20)}`));
+  expect(classLook('INT1313', '02')).toEqual(classLook('INT1313', '02'));
+  expect(new Set(looks.map((l) => l.cover))).toEqual(new Set([1, 2, 3]));
+  expect(new Set(looks.map((l) => l.shape))).toEqual(new Set(['rang', 'hoa', 'vuong']));
 });
