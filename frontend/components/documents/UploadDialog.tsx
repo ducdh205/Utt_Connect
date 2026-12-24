@@ -1,8 +1,11 @@
 'use client';
 
 import { type RefObject, useRef, useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { apiFetch, errorMessage } from '@/lib/api';
+import { UploadStatus } from '@/components/ui/UploadStatus';
+import { errorMessage } from '@/lib/api';
+import { useUpload } from '@/lib/upload';
 
 const ACCEPT = '.pdf,.docx,.pptx,.xlsx,.png,.jpg,.jpeg';
 
@@ -11,15 +14,16 @@ export function UploadDialog({
   dialogRef,
   courseId,
   sectionId,
-  onUploaded,
+  onSettled,
 }: {
   dialogRef: RefObject<HTMLDialogElement | null>;
   courseId: string;
   sectionId?: string;
-  onUploaded: () => Promise<void>;
+  /** Lượt tải kết thúc, kể cả khi hỏng hay bị ngừng: tệp có thể đã được lưu nên phải tải lại danh sách. */
+  onSettled: () => Promise<void>;
 }) {
   const [error, setError] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const { percent, send, cancel } = useUpload();
   const formRef = useRef<HTMLFormElement>(null);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -36,31 +40,31 @@ export function UploadDialog({
     body.set('visibility', String(data.get('visibility') ?? 'SECTION'));
     body.set('courseId', courseId);
     if (sectionId) body.set('sectionId', sectionId);
-    setUploading(true);
     setError(null);
     try {
-      await apiFetch('/documents', { method: 'POST', body });
-      dialogRef.current?.close();
-      formRef.current?.reset();
-      await onUploaded();
+      if (await send('/documents', body)) {
+        dialogRef.current?.close();
+        formRef.current?.reset();
+      } else if (dialogRef.current?.open) {
+        setError('Đã ngừng tải. Nếu tệp đã gửi xong thì tài liệu vẫn được lưu, hãy xem lại danh sách trước khi tải lại.');
+      }
     } catch (err) {
       setError(errorMessage(err, 'Không tải được tệp lên.'));
-    } finally {
-      setUploading(false);
     }
+    await onSettled();
   }
 
   return (
     <dialog
       ref={dialogRef}
       aria-label="Tải tài liệu lên"
-      onClose={() => setError(null)}
-      onCancel={(e) => {
-        if (uploading) e.preventDefault();
+      onClose={() => {
+        cancel();
+        setError(null);
       }}
-      className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-black/50 lg:m-auto lg:max-w-md lg:rounded-2xl"
+      className="modal"
     >
-      <form ref={formRef} onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 p-4">
+      <form ref={formRef} onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
         <p className="text-lg font-bold text-brand">Tải tài liệu lên</p>
         <label className="flex flex-col gap-1">
           <span className="font-semibold">Tệp (PDF, DOCX, PPTX, XLSX, PNG, JPG, tối đa 50 MB)</span>
@@ -69,7 +73,7 @@ export function UploadDialog({
             type="file"
             accept={ACCEPT}
             required
-            className="min-h-11 rounded-lg border border-line p-2"
+            className="min-h-11 w-full min-w-0 rounded-lg border border-field p-2"
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -79,7 +83,7 @@ export function UploadDialog({
             type="text"
             required
             maxLength={200}
-            className="min-h-11 rounded-lg border border-line px-3"
+            className="min-h-11 w-full min-w-0 rounded-lg border border-field px-3"
           />
         </label>
         <fieldset className="flex flex-col gap-1">
@@ -93,22 +97,14 @@ export function UploadDialog({
             Cả môn
           </label>
         </fieldset>
+        <UploadStatus percent={percent} onCancel={cancel} />
         {error && <ErrorNote>{error}</ErrorNote>}
-        <button
-          type="submit"
-          disabled={uploading}
-          className="min-h-11 rounded-lg bg-accent px-3 font-semibold text-on-accent disabled:opacity-60"
-        >
-          {uploading ? 'Đang tải lên...' : 'Tải lên'}
-        </button>
-        <button
-          type="button"
-          disabled={uploading}
-          onClick={() => dialogRef.current?.close()}
-          className="min-h-11 rounded-lg border border-brand px-3 font-semibold text-brand disabled:opacity-60"
-        >
+        <Button type="submit" disabled={percent !== null}>
+          Tải lên
+        </Button>
+        <Button variant="outline" onClick={() => dialogRef.current?.close()}>
           Hủy
-        </button>
+        </Button>
       </form>
     </dialog>
   );

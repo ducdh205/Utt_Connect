@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { loginDemo } from './helpers';
+import { expectFocusKept, loginDemo } from './helpers';
 
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n');
 
@@ -18,10 +18,9 @@ test('sinh viên tải tài liệu lên lớp, bạn cùng môn đánh giá, và
   const item = page.getByTestId('document-item').filter({ hasText: title });
   await expect(item).toBeVisible();
   await expect(item).toContainText('PDF');
-  // Người tải không tự đánh giá được tài liệu của mình (plan mục 6: tự đánh giá → 403).
-  await item.getByRole('button', { name: 'Đánh giá 4 sao' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: 'Bạn không thể tự đánh giá tài liệu của mình.' })).toBeVisible();
+  // Người tải không tự đánh giá được tài liệu của mình: chỉ thấy điểm.
   await expect(item.getByTestId('doc-avg')).toContainText('Chưa có đánh giá');
+  await expect(item.getByRole('button', { name: 'Đánh giá 4 sao' })).toHaveCount(0);
 
   await page.getByTestId('course-link').click();
   await expect(page.getByTestId('course-code')).toBeVisible({ timeout: 30_000 });
@@ -89,4 +88,53 @@ test('giảng viên đổi phạm vi Lớp → Cả môn; sinh viên không th�
   await item.getByRole('button', { name: /^Gỡ tài liệu/ }).click();
   await page.getByRole('dialog', { name: 'Gỡ tài liệu?' }).getByRole('button', { name: 'Gỡ tài liệu' }).click();
   await expect(item).toHaveCount(0);
+});
+
+test('đổi phạm vi, chấm sao, gỡ bị lỗi thì báo ngay tại tài liệu đó; làm xong tiêu điểm không rơi về đầu trang', async ({ page }) => {
+  await loginDemo(page, 'gv1@demo.test');
+  const { items } = (await (await page.request.get('/api/sections')).json()) as { items: { id: string }[] };
+  const doc = (id: string) => ({
+    id, title: `Tài liệu ${id}`, mime: 'application/pdf', size: 1, uploader: { id: 'ai-do', name: 'An' }, createdAt: new Date().toISOString(),
+    visibility: 'SECTION', avgStars: null, ratingCount: 0, myStars: null as number | null, canRemove: true, canChangeVisibility: true,
+  });
+  let docs = [doc('một'), doc('hai')];
+  let broken = true;
+  await page.route(/\/courses\/[^/]+\/documents/, (r) => r.fulfill({ json: { items: docs } }));
+  await page.route(/\/api\/documents\/[^/]+(\/rating)?$/, (r) => {
+    if (broken) return r.fulfill({ status: 500, json: { code: 'INTERNAL', message: 'lỗi thử' } });
+    const body = r.request().postDataJSON() as { stars?: number; visibility?: string } | null;
+    docs = r.request().method() === 'DELETE' ? docs.slice(0, 1) : docs.map((d, i) => (i ? { ...d, ...body, myStars: body?.stars ?? d.myStars } : d));
+    return r.fulfill({ json: {} });
+  });
+  await page.goto(`/classes/${items[0].id}?tab=documents`);
+  const item = page.getByTestId('document-item').filter({ hasText: 'Tài liệu hai' });
+  const star = item.getByRole('button', { name: 'Đánh giá 4 sao' });
+  const course = item.getByRole('button', { name: 'Cả môn' });
+  await star.press('Enter');
+  await expect(item.getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(1);
+  await expect(star).toBeFocused();
+  await course.press('Enter');
+  await expect(item.getByRole('alert')).toBeVisible();
+  await expect(course).toBeFocused();
+  await item.getByRole('button', { name: /^Gỡ tài liệu/ }).press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Gỡ tài liệu?' });
+  await dialog.getByRole('button', { name: 'Gỡ tài liệu' }).press('Enter');
+  await expect(dialog.getByRole('alert')).toBeVisible();
+
+  broken = false;
+  await dialog.getByRole('button', { name: 'Hủy' }).press('Enter');
+  await star.press('Enter');
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+  await expect(star).toBeFocused();
+  await expect(item.getByRole('alert')).toHaveCount(0);
+  await course.press('Enter');
+  await expect(course).toHaveAttribute('aria-pressed', 'true');
+  await expect(course).toBeFocused();
+  await item.getByRole('button', { name: /^Gỡ tài liệu/ }).press('Enter');
+  await dialog.getByRole('button', { name: 'Gỡ tài liệu' }).press('Enter');
+  await expect(item).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+  await page.waitForTimeout(300);
+  await expectFocusKept(page, 'gỡ tài liệu');
 });

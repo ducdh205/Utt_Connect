@@ -2,50 +2,50 @@
 
 import type { MessageDto } from '@utt/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { FileDown, HelpCircle, MoreHorizontal, Pencil, Undo2 } from 'lucide-react';
+import { FileDown, Forward, HelpCircle, Pencil, Pin, PinOff, Reply, Undo2 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { removeFromThread } from '@/lib/chat';
+import { ForwardDialog } from './ForwardDialog';
 
 /** Thu hồi được trong 24 giờ sau khi gửi (khớp với máy chủ). */
 const RECALL_WINDOW_MS = 24 * 3_600_000;
 
 type Notice = { text: string; href?: string; linkLabel?: string };
 
-/** Menu "⋯" trên tin của chính mình: thu hồi (trong 24 giờ); trong hội thoại lớp còn lưu thành câu hỏi của môn, lưu tệp vào tài liệu. */
+/**
+ * Menu "⋯" của một tin: trả lời, chuyển tiếp, ghim. Tin của mình thêm sửa, thu hồi (trong 24 giờ) và, trong hội thoại
+ * lớp, lưu thành câu hỏi hoặc lưu tệp vào tài liệu; tin người khác thêm báo cáo, chặn. Bình chọn chỉ ghim được.
+ */
 export function MessageMenu({
   message,
+  mine,
   inClass,
+  onReply,
   onEdit,
+  onTogglePin,
+  onRecall,
 }: {
   message: MessageDto;
+  mine: boolean;
   inClass?: boolean;
-  onEdit?: () => void;
+  /** Bỏ trống: kênh chỉ đọc. */
+  onReply?: () => void;
+  onEdit: () => void;
+  /** Bỏ trống: không có quyền ghim. */
+  onTogglePin?: () => void;
+  /** Sắp thu hồi, tin sẽ biến mất. */
+  onRecall: () => void;
 }) {
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [forwarding, setForwarding] = useState(false);
   const [recalling, setRecalling] = useState(false);
   const canRecall = Date.now() - new Date(message.createdAt).getTime() < RECALL_WINDOW_MS;
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const root = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: Event) => {
-      if (e.target instanceof Node && root.current?.contains(e.target)) return;
-      setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('pointerdown', close);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('pointerdown', close);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [open]);
 
   useEffect(() => {
     if (!notice) return;
@@ -54,7 +54,6 @@ export function MessageMenu({
   }, [notice]);
 
   async function saveQuestion() {
-    setOpen(false);
     if (busy) return;
     setBusy(true);
     try {
@@ -74,7 +73,6 @@ export function MessageMenu({
   }
 
   async function saveFiles() {
-    setOpen(false);
     if (busy) return;
     setBusy(true);
     try {
@@ -96,89 +94,58 @@ export function MessageMenu({
   }
 
   async function recall() {
+    onRecall();
     await apiFetch(`/messages/${message.id}`, { method: 'DELETE' });
     removeFromThread(qc, message.conversationId, message.id);
   }
 
-  const canSaveQuestion = inClass && !!message.body.trim();
-  const canSaveFiles = inClass && message.attachments.length > 0;
-  // Sửa cùng hạn với thu hồi; tin chỉ có tệp vẫn thêm được chữ.
-  const canEdit = canRecall && !!onEdit;
-  if (!canRecall && !canSaveQuestion && !canSaveFiles) return null;
+  const isPoll = !!message.pollId;
+  const own = mine && !isPoll;
+  const actions = [
+    !!onReply && !isPoll && { label: 'Trả lời', icon: <Reply size={18} aria-hidden />, onSelect: onReply },
+    !isPoll && {
+      label: 'Chuyển tiếp',
+      icon: <Forward size={18} aria-hidden />,
+      onSelect: () => setForwarding(true),
+    },
+    !!onTogglePin &&
+      (message.pinnedAt
+        ? { label: 'Bỏ ghim', icon: <PinOff size={18} aria-hidden />, onSelect: onTogglePin }
+        : { label: 'Ghim', icon: <Pin size={18} aria-hidden />, onSelect: onTogglePin }),
+    // Sửa cùng hạn với thu hồi; tin chỉ có tệp vẫn thêm được chữ.
+    own && canRecall && { label: 'Sửa', icon: <Pencil size={18} aria-hidden />, onSelect: onEdit },
+    own &&
+      canRecall && { label: 'Thu hồi', icon: <Undo2 size={18} aria-hidden />, onSelect: () => setRecalling(true) },
+    own &&
+      inClass &&
+      !!message.body.trim() && {
+        label: 'Lưu thành câu hỏi',
+        icon: <HelpCircle size={18} aria-hidden />,
+        onSelect: () => void saveQuestion(),
+      },
+    own &&
+      inClass &&
+      message.attachments.length > 0 && {
+        label: 'Lưu tệp vào tài liệu',
+        icon: <FileDown size={18} aria-hidden />,
+        onSelect: () => void saveFiles(),
+      },
+  ].filter((a) => !!a);
+  if (actions.length === 0) return null;
+  const safety = !mine && !isPoll;
 
   return (
-    <div ref={root} className="relative">
-      <button
-        type="button"
-        aria-label="Tùy chọn cho tin nhắn của bạn"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className="flex h-11 w-11 items-center justify-center text-muted"
-      >
-        <MoreHorizontal size={20} aria-hidden />
-      </button>
-      {open && (
-        <ul
-          role="menu"
-          className="absolute right-0 bottom-full z-30 w-56 rounded-lg border border-line bg-surface py-1 shadow-lg"
-        >
-          {canEdit && (
-            <li role="none">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setOpen(false);
-                  onEdit?.();
-                }}
-                className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-ink"
-              >
-                <Pencil size={18} aria-hidden /> Sửa
-              </button>
-            </li>
-          )}
-          {canRecall && (
-            <li role="none">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setOpen(false);
-                  setRecalling(true);
-                }}
-                className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-ink"
-              >
-                <Undo2 size={18} aria-hidden /> Thu hồi
-              </button>
-            </li>
-          )}
-          {canSaveQuestion && (
-            <li role="none">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void saveQuestion()}
-                className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-ink"
-              >
-                <HelpCircle size={18} aria-hidden /> Lưu thành câu hỏi
-              </button>
-            </li>
-          )}
-          {canSaveFiles && (
-            <li role="none">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void saveFiles()}
-                className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-ink"
-              >
-                <FileDown size={18} aria-hidden /> Lưu tệp vào tài liệu
-              </button>
-            </li>
-          )}
-        </ul>
-      )}
+    <>
+      <SafetyMenu
+        targetType="MESSAGE"
+        targetId={message.id}
+        noun={mine ? 'tin nhắn của bạn' : 'tin nhắn'}
+        placement="top-end"
+        actions={actions}
+        report={safety}
+        block={safety ? { userId: message.sender.id, name: message.sender.name } : undefined}
+      />
+      {forwarding && <ForwardDialog message={message} onClose={() => setForwarding(false)} />}
       <ConfirmDialog
         open={recalling}
         title="Thu hồi tin nhắn?"
@@ -193,7 +160,7 @@ export function MessageMenu({
         <p
           role="status"
           data-testid="message-menu-notice"
-          className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md flex-col gap-1 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3 text-ink shadow-lg"
+          className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md flex-col gap-1 rounded-2xl bg-raised p-3 text-ink shadow-float"
         >
           <span>{notice.text}</span>
           {notice.href && (
@@ -203,6 +170,6 @@ export function MessageMenu({
           )}
         </p>
       )}
-    </div>
+    </>
   );
 }

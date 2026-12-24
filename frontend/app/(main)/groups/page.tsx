@@ -1,9 +1,10 @@
 import { Suspense } from 'react';
+import { GroupListSkeleton } from '@/components/groups/GroupCard';
 import { GroupsView } from '@/components/groups/GroupsView';
 
 export default function GroupsPage() {
   return (
-    <Suspense fallback={<p className="text-muted">Đang tải...</p>}>
+    <Suspense fallback={<GroupListSkeleton />}>
       <GroupsView />
     </Suspense>
   );

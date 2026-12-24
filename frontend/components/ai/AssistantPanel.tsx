@@ -2,7 +2,12 @@
 
 import { FileText, Send } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorNote } from '@/components/ui/ErrorNote';
+import { Loading } from '@/components/ui/Loading';
+import { TextSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch, errorMessage } from '@/lib/api';
 
 const QUESTION_MAX = 500;
@@ -54,10 +59,7 @@ export function AssistantPanel({ courseId }: { courseId: string }) {
         Câu trả lời chỉ lấy từ các tài liệu của môn mà bạn được xem. Trợ lý không dùng thông tin bên ngoài.
       </p>
 
-      <form
-        onSubmit={submit}
-        className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4"
-      >
+      <form onSubmit={submit} className="flex flex-col gap-2 rounded-2xl bg-surface p-4">
         <label htmlFor="ai-question" className="font-semibold text-ink">
           Câu hỏi của bạn
         </label>
@@ -65,45 +67,35 @@ export function AssistantPanel({ courseId }: { courseId: string }) {
           id="ai-question"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
+          readOnly={busy}
           maxLength={QUESTION_MAX}
           rows={3}
           placeholder="Ví dụ: Độ phức tạp của sắp xếp nổi bọt là gì?"
-          className="min-h-11 rounded-lg border border-line bg-surface p-3 text-base text-ink"
+          className="min-h-11 rounded-lg border border-field bg-surface p-3 text-base text-ink"
         />
-        <div className="flex items-center justify-between gap-2">
+        {error && <ErrorNote>{error}</ErrorNote>}
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm text-muted">
             {question.length}/{QUESTION_MAX}
           </span>
-          <button
-            type="submit"
-            disabled={busy || question.trim().length === 0}
-            className="flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 font-semibold text-on-accent disabled:opacity-50"
-          >
-            <Send size={18} aria-hidden /> {busy ? 'Đang tìm...' : 'Hỏi'}
-          </button>
+          <Button type="submit" busy={busy} busyLabel="Đang tìm…" disabled={!question.trim()}>
+            <Send size={18} aria-hidden />
+            Hỏi
+          </Button>
         </div>
       </form>
 
-      {error && <ErrorNote>{error}</ErrorNote>}
-
       {items.length === 0 && !busy && (
-        <p
-          className="rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4 text-muted"
-          data-testid="assistant-empty"
-        >
-          Chưa có câu hỏi nào. Hãy hỏi về nội dung tài liệu của môn.
-        </p>
+        <div data-testid="assistant-empty">
+          <EmptyState title="Chưa có câu hỏi nào." hint="Hãy hỏi về nội dung tài liệu của môn." />
+        </div>
       )}
 
       <div aria-live="polite" className="flex flex-col gap-4" data-testid="assistant-list">
         {items.map((x) => (
-          <article
-            key={x.id}
-            className="flex flex-col gap-3 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4"
-            data-testid="assistant-answer"
-          >
-            <p className="font-semibold text-brand">{x.question}</p>
-            <p className="whitespace-pre-line text-base text-ink">{x.answer}</p>
+          <Card as="article" key={x.id} className="flex flex-col gap-3 p-4" data-testid="assistant-answer">
+            <p className="font-semibold break-words text-brand">{x.question}</p>
+            <p className="text-base break-words whitespace-pre-line text-ink">{x.answer}</p>
             {x.sources.length > 0 && (
               <div className="flex flex-col gap-2">
                 <p className="text-sm font-semibold text-muted">Nguồn</p>
@@ -117,8 +109,8 @@ export function AssistantPanel({ courseId }: { courseId: string }) {
                         data-testid="assistant-source"
                         className="flex min-h-11 items-center gap-2 rounded-lg border border-line bg-canvas px-3 font-semibold text-brand underline"
                       >
-                        <FileText size={18} aria-hidden />
-                        <span>
+                        <FileText size={18} aria-hidden className="shrink-0" />
+                        <span className="min-w-0 break-words">
                           {s.title}
                           {s.page ? `, trang ${s.page}` : ''}
                         </span>
@@ -128,17 +120,17 @@ export function AssistantPanel({ courseId }: { courseId: string }) {
                 </ul>
               </div>
             )}
-          </article>
+          </Card>
         ))}
-        {busy && (
-          <p
-            className="rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4 text-muted"
-            data-testid="assistant-loading"
-          >
-            Đang tìm trong tài liệu môn học...
-          </p>
-        )}
       </div>
+      {busy && (
+        <Loading label="Đang tìm trong tài liệu môn học…">
+          <Card className="flex flex-col gap-3 p-4">
+            <p className="font-semibold break-words text-brand">{question.trim()}</p>
+            <TextSkeleton lines={3} />
+          </Card>
+        </Loading>
+      )}
     </div>
   );
 }

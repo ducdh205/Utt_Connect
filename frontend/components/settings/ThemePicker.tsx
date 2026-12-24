@@ -1,6 +1,7 @@
 'use client';
 
 import { Monitor, Moon, Sun } from 'lucide-react';
+import { Card } from '@/components/ui/Card';
 import { useTheme, type ThemeChoice } from '@/lib/theme';
 
 const OPTIONS: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
@@ -13,14 +14,11 @@ const OPTIONS: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
 export function ThemePicker() {
   const [choice, setChoice] = useTheme();
   return (
-    <section
-      aria-labelledby="theme-h"
-      className="flex flex-col gap-2 rounded-lg bg-surface p-4 shadow-[0_1px_2px_rgb(0_0_0/0.12)]"
-    >
+    <Card as="section" aria-labelledby="theme-h" className="flex flex-col gap-2 p-4">
       <h2 id="theme-h" className="text-lg font-bold text-brand">
         Giao diện
       </h2>
-      <div role="radiogroup" aria-labelledby="theme-h" className="grid grid-cols-3 gap-2">
+      <div role="radiogroup" aria-labelledby="theme-h" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.5rem),1fr))] gap-2">
         {OPTIONS.map(({ value, label, icon: Icon }) => (
           <button
             key={value}
@@ -35,6 +33,6 @@ export function ThemePicker() {
           </button>
         ))}
       </div>
-    </section>
+    </Card>
   );
 }

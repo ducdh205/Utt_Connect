@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { config as loadDotenv } from 'dotenv';
 import { resolve } from 'node:path';
 
@@ -13,3 +13,7 @@ export async function loginDemo(page: Page, email = 'sv1@demo.test') {
   const res = await page.request.post('/api/auth/demo', { data: { email, passcode } });
   if (!res.ok()) throw new Error(`Đăng nhập demo thất bại: ${res.status()} ${await res.text()}`);
 }
+
+/** Tiêu điểm còn ở trong nội dung trang, không rơi về đầu trang. */
+export const expectFocusKept = (page: Page, what: string) =>
+  expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('main')), what).toBe(true);

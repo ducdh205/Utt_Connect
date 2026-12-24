@@ -65,7 +65,7 @@ function seedAll() {
   run('npm run reset-data -w backend');
   step('Seed người dùng, môn, lớp');
   run('npm run seed -w backend');
-  step('Seed nội dung (bài viết, tin nhắn, tài liệu, tin bán, trang CLB)');
+  step('Seed nội dung (bài viết, tin nhắn, tài liệu, tin bán, bài Cộng đồng, trang CLB)');
   run('npm run seed:content -w backend');
 }
 

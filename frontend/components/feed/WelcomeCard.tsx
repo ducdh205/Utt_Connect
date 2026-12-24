@@ -83,7 +83,7 @@ export function WelcomeCard() {
         type="button"
         onClick={() => update({ dismissed: true })}
         aria-label="Ẩn hướng dẫn bắt đầu"
-        className="absolute top-2 right-2 flex h-9 w-9 items-center justify-center rounded-full text-muted hover:bg-hover"
+        className="absolute top-2 right-2 flex h-11 w-11 items-center justify-center rounded-full text-muted hover:bg-hover"
       >
         <X size={18} aria-hidden="true" />
       </button>
@@ -97,8 +97,8 @@ export function WelcomeCard() {
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-hover" aria-hidden="true">
         <div
-          className="h-full rounded-full bg-brand transition-[width]"
-          style={{ width: `${(doneCount / steps.length) * 100}%` }}
+          className="h-full origin-left bg-brand transition-transform"
+          style={{ transform: `scaleX(${doneCount / steps.length})` }}
         />
       </div>
       <ul className="flex flex-col">

@@ -3,11 +3,13 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { GroupImageDto, Page } from '@utt/shared';
 import { Card } from '@/components/ui/Card';
-import { ErrorNote } from '@/components/ui/ErrorNote';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { ImageGrid } from '@/components/ui/ImageGrid';
-import { apiFetch, errorMessage } from '@/lib/api';
+import { LoadState } from '@/components/ui/LoadState';
+import { MoreButton } from '@/components/ui/MoreButton';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { apiFetch } from '@/lib/api';
 import { cursorParam, groupImagesKey } from '@/lib/groups';
-import { MoreButton } from './MoreButton';
 
 export function GroupImages({ groupId }: { groupId: string }) {
   const q = useInfiniteQuery({
@@ -18,15 +20,26 @@ export function GroupImages({ groupId }: { groupId: string }) {
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
   const images = q.data?.pages.flatMap((p) => p.items) ?? [];
-  if (q.isPending) return <p className="text-muted">Đang tải...</p>;
-  if (q.isError) return <ErrorNote>{errorMessage(q.error, 'Không tải được ảnh.')}</ErrorNote>;
-  if (images.length === 0) return <p className="text-muted">Chưa có ảnh nào trong nhóm.</p>;
   return (
     <div className="flex flex-col gap-3">
-      <Card className="overflow-hidden">
-        <ImageGrid images={images} alt="Ảnh trong nhóm" />
-      </Card>
-      <MoreButton query={q} />
+      {!q.isFetchNextPageError && (
+        <LoadState q={q} label="Đang tải ảnh…" message="Không tải được ảnh.">
+          <Card aria-hidden className="sheen grid grid-cols-2 gap-0.5">
+            {Array.from({ length: 4 }, (_, i) => (
+              <Skeleton key={i} className="aspect-square rounded-none" />
+            ))}
+          </Card>
+        </LoadState>
+      )}
+      {q.data && images.length === 0 && (
+        <EmptyState title="Chưa có ảnh nào trong nhóm." hint="Ảnh trong các bài của nhóm sẽ hiện ở đây." />
+      )}
+      {images.length > 0 && (
+        <Card data-testid="group-images" className="overflow-hidden">
+          <ImageGrid images={images} alt="Ảnh trong nhóm" />
+        </Card>
+      )}
+      <MoreButton q={q} message="Không tải thêm được ảnh." />
     </div>
   );
 }

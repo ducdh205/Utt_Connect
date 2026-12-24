@@ -4,7 +4,7 @@ Chi tiết cho người chạy demo, mở link cho người khác dùng thử v�
 
 ## Demo chạy như thế nào
 
-`npm run demo` làm lần lượt: dựng Docker (Postgres, Redis, MinIO, Caddy), `prisma migrate reset`, seed người dùng/môn/lớp, seed nội dung (40 bài viết, 200 tin nhắn, 15 tài liệu PDF đã nạp cho trợ lý AI, 12 tin bán, 4 hội nhóm, 1 trang CLB kèm 2 sự kiện, 1 bài "xấu" để thử báo cáo), rồi **build** API (`nest build`) và web (`next build`) và chạy bản build (`node dist/main.js`, `next start`) sau Caddy. Người dùng thử luôn được phục vụ bằng bản build: không có socket HMR (link cloudflared không tự tải lại trang), không biên dịch từng trang lúc mở lần đầu, không có màn lỗi của chế độ dev. Khi xong sẽ in địa chỉ và danh sách tài khoản. Mở <http://localhost:8080>.
+`npm run demo` làm lần lượt: dựng Docker (Postgres, Redis, MinIO, Caddy), `prisma migrate reset`, seed người dùng/môn/lớp, seed nội dung (40 bài viết, 200 tin nhắn, 15 tài liệu PDF đã nạp cho trợ lý AI, 12 tin bán, 4 hội nhóm, 21 bài Cộng đồng, 1 trang CLB kèm 2 sự kiện, 1 bài "xấu" để thử báo cáo), rồi **build** API (`nest build`) và web (`next build`) và chạy bản build (`node dist/main.js`, `next start`) sau Caddy. Người dùng thử luôn được phục vụ bằng bản build: không có socket HMR (link cloudflared không tự tải lại trang), không biên dịch từng trang lúc mở lần đầu, không có màn lỗi của chế độ dev. Khi xong sẽ in địa chỉ và danh sách tài khoản. Mở <http://localhost:8080>.
 
 Sửa mã (web hoặc API) trong lúc đang cho dùng thử: Ctrl+C rồi chạy `npm run demo:serve` (build lại và chạy, **giữ nguyên dữ liệu**). Bản build không tự cập nhật theo mã.
 
@@ -21,10 +21,69 @@ npm run demo:reset
 - **Giữ một cửa sổ terminal WSL mở** suốt lúc demo hoặc tunnel chạy. Máy ảo WSL tự ngủ khi không còn phiên `wsl.exe` nào, kéo theo Docker, API, web và tunnel cùng dừng.
 - Đang chạy bản dùng thử (`npm run demo`): sửa mã xong thì Ctrl+C rồi `npm run demo:serve` để build lại.
 - Đang phát triển (`npm run dev`): sửa mã web (`frontend`) xong thì **khởi động lại sạch `next dev`** (Ctrl+C rồi chạy lại), đừng chỉ chờ hot reload: client đang chạy bằng mã cũ sẽ gây lỗi khó hiểu.
-- Kéo mã mới về mà có thư mục mới trong `backend/src/migrations`: chạy `npm exec -w backend -- prisma migrate deploy` một lần để thêm bảng, dữ liệu cũ giữ nguyên. `npm run demo` tự làm việc này (nhưng xóa dữ liệu), `npm run demo:serve` thì không.
+- Kéo mã mới về mà có thư mục mới trong `backend/src/migrations`: làm theo [Cập nhật bản đang dùng](#cập-nhật-bản-đang-dùng). `npm run demo` tự chạy migration (nhưng xóa dữ liệu), `npm run demo:serve` thì không.
 - Sửa `shared` thì chạy `npm run build:shared` rồi khởi động lại API (API đọc shared qua `dist`).
 - Đừng để hai tiến trình `nest start --watch` chạy chồng nhau (làm hỏng `dist`). Nếu `dist` hỏng, xóa `backend/dist` rồi chạy lại.
 - API lên lần đầu trên `/mnt/e` mất khoảng 2,5 phút.
+
+## Cập nhật bản đang dùng
+
+Dùng khi mã mới có migration mà muốn giữ dữ liệu. Chạy mọi lệnh ở thư mục gốc dự án **trong WSL**: PowerShell làm hỏng tệp nhị phân khi dùng `>`.
+
+**1. Dừng API** (Ctrl+C ở cửa sổ `npm run demo`, `demo:serve` hoặc `dev`), để không ai đăng bài trong lúc chuyển.
+
+**2. Sao lưu**, để tệp ngoài thư mục mã:
+
+```bash
+mkdir -p ~/sao-luu
+docker compose exec -T postgres pg_dump -U uttconnect -Fc uttconnect > ~/sao-luu/uttconnect.dump
+docker compose exec -T postgres pg_restore --list < ~/sao-luu/uttconnect.dump | grep -c "TABLE DATA"
+```
+
+Lệnh cuối in số bảng có trong tệp. Báo lỗi hoặc in 0 thì tệp hỏng: sao lưu lại, đừng làm tiếp. Tệp này chỉ có cơ sở dữ liệu; ảnh và tài liệu nằm trong MinIO, các bước dưới đây không đụng tới.
+
+**3. Lấy mã mới rồi cập nhật** (ghi lại mã commit đang chạy để còn quay lại):
+
+```bash
+git rev-parse --short HEAD
+git pull
+npm install
+npm exec -w backend -- prisma migrate deploy
+npm run demo:serve
+```
+
+Muốn bản demo cũ có thêm bài mẫu ở Cộng đồng thì chạy `npm run build:shared && npm run seed:content -w backend` trước `demo:serve`. Lệnh này chỉ thêm bài mẫu còn thiếu, không đụng bài người dùng đã đăng; chạy lại không nhân đôi.
+
+### Quay lại bản cũ
+
+Lệnh khôi phục **xóa cơ sở dữ liệu hiện tại** rồi dựng lại đúng như lúc sao lưu: mọi thứ người dùng đăng sau lúc đó mất hẳn.
+
+```bash
+# dừng API trước
+git checkout <mã commit cũ>
+npm install
+docker compose exec -T postgres pg_restore -U uttconnect -d postgres --clean --if-exists --create -e < ~/sao-luu/uttconnect.dump
+npm run demo:serve
+```
+
+- Phải có `--create`: chỉ dùng `--clean` thì hỏng, vì bảng mới còn trỏ vào bảng cũ.
+- Phải có `-e` (dừng ở lỗi đầu tiên): còn chương trình nào đang nối vào cơ sở dữ liệu thì nó dừng ngay với câu `database "uttconnect" is being accessed by other users` và chưa đổi gì. Dừng chương trình đó rồi chạy lại. Thiếu `-e` thì nó chạy tiếp và đổ lẫn bảng cũ vào cơ sở dữ liệu mới.
+
+### Migration hỏng giữa chừng
+
+`prisma migrate deploy` báo `P3018` là migration đó hỏng. Phần Cộng đồng (`20261224120000_community_posts`) hỏng ở bước nào thì cả tệp trở lại như trước, dữ liệu cũ còn đủ. Nhưng Prisma nhớ lần hỏng đó, nên chạy lại sẽ báo `P3009` cho tới khi gỡ:
+
+1. Đọc dòng `Database error` để biết vì sao hỏng rồi sửa nguyên nhân.
+2. Báo cho Prisma là lần đó đã quay lui, rồi chạy lại:
+
+```bash
+npm exec -w backend -- prisma migrate resolve --rolled-back 20261224120000_community_posts
+npm exec -w backend -- prisma migrate deploy
+```
+
+Không sửa được thì làm theo [Quay lại bản cũ](#quay-lại-bản-cũ). Đừng dùng `migrate resolve --applied` (Prisma sẽ tưởng bảng mới đã có) hay `migrate reset` (xóa hết dữ liệu).
+
+Đã thử các bước sao lưu, `migrate deploy`, gỡ migration hỏng và khôi phục ngày 2026-12-25 trên một Postgres tạm, dữ liệu ở ngay trước phần Cộng đồng (127 người dùng, 40 bài học tập, 40 tin rao vặt): cập nhật xong còn đủ 80 bài, khôi phục xong thì số dòng của mọi bảng khớp lúc sao lưu.
 
 ## Tunnel (mở link HTTPS cho người dùng thử)
 
@@ -54,7 +113,8 @@ Cần Docker đang chạy (kiểm thử API dùng Postgres thật, DB `uttconnec
 npm test            # Jest: gói shared và API (chạy --runInBand)
 npm run e2e         # Playwright toàn bộ (cần demo đang chạy hoặc để Playwright tự bật API/web)
 npm run e2e -- demo # chỉ kịch bản 7 bước, chạy ở 1280px và 375px
-npm run shots       # ảnh chụp 375px vào e2e/screenshots/
+npm run e2e -- smooth # đo độ mượt; chạy riêng, lúc máy không làm việc gì khác
+npm run shots       # ảnh các trang chính vào e2e/screenshots/: 375 và 1280px, sáng và tối
 ```
 
 **Không bao giờ chạy `npm run e2e` vào stack đang có người dùng thử**: các kịch bản e2e ghi thẳng vào CSDL demo (bước 7 lưu trữ lớp KTE1205-01, tua đồng hồ, các bước khác thêm tin, nhóm, danh sách lớp). Chạy `npm run demo:reset` sau mỗi lần chạy e2e để dữ liệu demo sạch.

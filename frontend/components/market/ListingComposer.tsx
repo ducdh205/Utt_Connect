@@ -11,10 +11,13 @@ import {
 } from '@utt/shared';
 import { ImagePlus, X } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
+import { UploadStatus } from '@/components/ui/UploadStatus';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { useModalDialog } from '@/lib/dialog';
 import { formatVnd, parseVnd } from '@/lib/format';
+import { pickImages, useUpload } from '@/lib/upload';
 
 export interface CourseOption {
   id: string;
@@ -47,7 +50,9 @@ export function ListingComposer({
   const [courseId, setCourseId] = useState('');
   const [photos, setPhotos] = useState<AttachmentDto[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  const { percent, upload, cancel } = useUpload();
+  const busy = sending || percent !== null;
 
   const ref = useModalDialog(open, () => {
     setError(null);
@@ -62,25 +67,13 @@ export function ListingComposer({
   async function pick(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
     e.target.value = '';
-    if (files.length === 0) return;
-    if (photos.length + files.length > LISTING_PHOTOS_MAX) {
-      setError(`Mỗi tin tối đa ${LISTING_PHOTOS_MAX} ảnh.`);
-      return;
-    }
-    setBusy(true);
-    setError(null);
+    const picked = pickImages(files, LISTING_PHOTOS_MAX - photos.length, `Mỗi tin tối đa ${LISTING_PHOTOS_MAX} ảnh.`);
+    setError(picked.error);
+    if (picked.images.length === 0) return;
     try {
-      const uploaded: AttachmentDto[] = [];
-      for (const file of files) {
-        const form = new FormData();
-        form.append('file', file);
-        uploaded.push(await apiFetch<AttachmentDto>('/uploads', { method: 'POST', body: form }));
-      }
-      setPhotos((l) => [...l, ...uploaded]);
+      await upload(picked.images, (img) => setPhotos((l) => [...l, img]));
     } catch (err) {
       setError(errorMessage(err, 'Không tải được ảnh lên.'));
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -91,7 +84,7 @@ export function ListingComposer({
       setError('Chưa hiểu giá bạn nhập. Ví dụ: 50000, 50.000 hoặc 50k.');
       return;
     }
-    setBusy(true);
+    setSending(true);
     setError(null);
     try {
       const l = listing
@@ -122,7 +115,7 @@ export function ListingComposer({
     } catch (err) {
       setError(errorMessage(err, listing ? 'Không lưu được tin.' : 'Không đăng được tin.'));
     } finally {
-      setBusy(false);
+      setSending(false);
     }
   }
 
@@ -130,20 +123,21 @@ export function ListingComposer({
     <dialog
       ref={ref}
       aria-label={listing ? 'Sửa tin bán' : 'Đăng tin bán'}
-      onClose={onClose}
-      onCancel={(e) => {
-        if (busy) e.preventDefault();
+      onClose={() => {
+        cancel();
+        onClose();
       }}
-      className="m-0 w-full max-w-none overflow-y-auto bg-surface p-0 text-ink backdrop:bg-surface/70 max-lg:h-dvh max-lg:max-h-none lg:m-auto lg:max-h-[90dvh] lg:max-w-[500px] lg:rounded-lg lg:shadow-[0_12px_28px_rgb(0_0_0/0.2)]"
+      className="modal modal-full"
     >
-      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 p-4">
+      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <p className="text-xl font-bold text-ink">{listing ? 'Sửa tin bán' : 'Đăng tin bán'}</p>
           <button
             type="button"
             aria-label="Đóng"
+            disabled={sending}
             onClick={() => ref.current?.close()}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-hover text-muted"
+            className="flex size-[44px] items-center justify-center rounded-full bg-hover text-muted"
           >
             <X size={22} aria-hidden />
           </button>
@@ -155,7 +149,7 @@ export function ListingComposer({
             onChange={(e) => setTitle(e.target.value)}
             maxLength={LISTING_TITLE_MAX}
             required
-            className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+            className="min-h-11 w-full min-w-0 rounded-lg border border-field bg-surface px-3 text-base"
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -166,15 +160,13 @@ export function ListingComposer({
             inputMode="decimal"
             required
             placeholder="Ví dụ: 50.000 hoặc 50k"
-            className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+            className="min-h-11 w-full min-w-0 rounded-lg border border-field bg-surface px-3 text-base"
           />
           {price.trim() && (
             <span data-testid="price-preview" className="text-sm text-muted">
               {parsed === null
                 ? 'Chưa hiểu giá này — thử 50000, 50.000 hoặc 50k.'
-                : parsed === 0
-                  ? 'Cho tặng miễn phí'
-                  : `= ${formatVnd(parsed)}`}
+                : `${parsed ? '= ' : ''}${formatVnd(parsed)}`}
             </span>
           )}
         </label>
@@ -183,7 +175,7 @@ export function ListingComposer({
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+            className="min-h-11 w-full min-w-0 rounded-lg border border-field bg-surface px-3 text-base"
           >
             {LISTING_CATEGORIES.map((c) => (
               <option key={c} value={c}>
@@ -200,7 +192,7 @@ export function ListingComposer({
             maxLength={LISTING_DESCRIPTION_MAX}
             rows={3}
             placeholder="Tình trạng, nơi giao, cách liên hệ…"
-            className="resize-y rounded-lg border border-line bg-surface px-3 py-2 text-base"
+            className="resize-y rounded-lg border border-field bg-surface px-3 py-2 text-base"
           />
         </label>
         {!listing && (
@@ -209,7 +201,7 @@ export function ListingComposer({
             <select
               value={courseId}
               onChange={(e) => setCourseId(e.target.value)}
-              className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+              className="min-h-11 w-full min-w-0 rounded-lg border border-field bg-surface px-3 text-base"
             >
               <option value="">Không thuộc môn nào</option>
               {courses.map((c) => (
@@ -244,6 +236,7 @@ export function ListingComposer({
             ))}
           </ul>
         )}
+        <UploadStatus percent={percent} onCancel={cancel} />
         {error && <ErrorNote>{error}</ErrorNote>}
         <input
           ref={fileRef}
@@ -254,27 +247,27 @@ export function ListingComposer({
           onChange={(e) => void pick(e)}
           data-testid="listing-photos"
         />
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           {listing ? (
             <span />
           ) : (
-            <button
-              type="button"
+            <Button
+              variant="outline"
               onClick={() => fileRef.current?.click()}
               disabled={busy || photos.length >= LISTING_PHOTOS_MAX}
-              className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 disabled:opacity-50"
             >
               <ImagePlus size={20} aria-hidden className="text-brand" />
               Thêm ảnh ({photos.length}/{LISTING_PHOTOS_MAX})
-            </button>
+            </Button>
           )}
-          <button
+          <Button
             type="submit"
+            busy={sending}
+            busyLabel={listing ? 'Đang lưu…' : 'Đang đăng…'}
             disabled={busy || !title.trim() || !price.trim()}
-            className="min-h-11 rounded-lg bg-accent px-6 font-bold text-on-accent disabled:opacity-50"
           >
             {listing ? 'Lưu' : 'Đăng tin'}
-          </button>
+          </Button>
         </div>
       </form>
     </dialog>

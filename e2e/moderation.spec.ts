@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { loginDemo } from './helpers';
 
 test('báo cáo bài từ menu ⋯ → điều hành viên ẩn → bài biến mất khỏi bảng tin', async ({ browser }) => {
@@ -91,4 +91,156 @@ test('tài khoản PENDING mở trang chính → về /pending', async ({ page }
   });
   await page.goto('/');
   await expect(page).toHaveURL(/\/pending$/);
+  // Còn yêu cầu /api/me đang đi dở lúc hết bài thì không tính là lỗi.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('đang gõ ghi chú và mở "Hạn chế" mà hàng đợi tự làm mới, có thêm báo cáo hoặc bị lỗi: không mất chữ', async ({ page }) => {
+  await loginDemo(page, 'mod@demo.test');
+  const row = (id: string, reason: string) => ({
+    id, createdAt: '2026-12-01T00:00:00Z', targetType: 'POST', targetId: 't', reason, status: 'OPEN', reporter: { id: id, name: 'An' },
+    target: { summary: 'Bài bị báo cáo', authorId: 'y', authorName: 'Bình' }, resolvedAt: null, note: null,
+  });
+  let items: object[] | null = [row('r1', 'Nội dung rác')];
+  await page.route('**/api/moderation/reports?status=OPEN*', (r) =>
+    items ? r.fulfill({ json: { items, nextCursor: null } }) : r.fulfill({ status: 500, json: { message: 'lỗi thử' } }),
+  );
+  const refresh = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+  await page.goto('/moderation');
+  const note = page.getByLabel(/^Ghi chú xử lý/);
+  await note.fill('Đang gõ dở');
+  await page.getByRole('button', { name: 'Hạn chế', exact: true }).click();
+  await page.getByLabel('Trong').selectOption({ label: '7 ngày' });
+
+  // Báo cáo mới về cùng bài đứng trước báo cáo cũ.
+  items = [row('r2', 'Lừa đảo'), row('r1', 'Nội dung rác')];
+  await refresh();
+  const count = page.getByText('2 lượt báo cáo');
+  await expect(count).toBeVisible();
+  await expect(count).not.toHaveCSS('background-color', 'rgb(247, 148, 33)');
+  await expect(note).toHaveValue('Đang gõ dở');
+  await expect(page.getByLabel('Trong')).toHaveValue('168');
+
+  items = null;
+  await refresh();
+  await expect(page.getByText('Không cập nhật được.', { exact: false })).toBeVisible();
+  await expect(note).toHaveValue('Đang gõ dở');
+  await expect(page.getByLabel('Trong')).toHaveValue('168');
+});
+
+test('bài Cộng đồng bị báo cáo: xem được ảnh kể cả sau khi ẩn; tác giả xóa rồi thì không bỏ ẩn được; Xóa trong menu "⋯"', async ({ page, browser, baseURL }) => {
+  const tag = `Bài cộng đồng ${Date.now()}`;
+  await loginDemo(page, 'sv1@demo.test');
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64');
+  const add = async (body: string) => {
+    const up = await page.request.post('/api/uploads', { multipart: { file: { name: 'a.png', mimeType: 'image/png', buffer: PNG } } });
+    const photoIds = [((await up.json()) as { id: string }).id];
+    const res = await page.request.post('/api/community/posts', { data: { kind: 'STUDY_BUDDY', body, photoIds } });
+    return ((await res.json()) as { id: string }).id;
+  };
+  const [id, second] = [await add(`${tag} một`), await add(`${tag} hai`)];
+  const open = async (email: string) => {
+    const p = await (await browser.newContext({ baseURL, viewport: { width: 375, height: 800 } })).newPage();
+    await loginDemo(p, email);
+    return p;
+  };
+  const reporter = await open('sv2@demo.test');
+  await reporter.goto(`/community/${id}`);
+  await reporter.getByRole('button', { name: 'Tùy chọn cho bài đăng' }).click();
+  await expect(reporter.getByRole('menuitem', { name: 'Xóa' })).toHaveCount(0);
+  await reporter.getByRole('menuitem', { name: 'Báo cáo' }).click();
+  await reporter.getByRole('dialog', { name: 'Báo cáo bài đăng' }).getByLabel('Lý do báo cáo').fill('Ảnh xấu');
+  await reporter.getByRole('button', { name: 'Gửi báo cáo' }).click();
+  await expect(reporter.getByTestId('safety-notice')).toContainText('Đã gửi báo cáo');
+
+  const mod = await open('mod@demo.test');
+  const seen = async (item: Locator) => {
+    const img = item.getByRole('img', { name: 'Ảnh trong bài bị báo cáo' });
+    await img.scrollIntoViewIfNeeded();
+    await expect.poll(() => img.evaluate((e) => (e as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  };
+  await mod.goto('/moderation');
+  const item = mod.getByTestId('report').filter({ hasText: tag });
+  await seen(item);
+  await item.getByRole('button', { name: 'Ẩn', exact: true }).click();
+  await expect(item).toHaveCount(0);
+  await mod.reload();
+  await mod.getByRole('tab', { name: 'Đã xử lý' }).click();
+  const done = mod.getByTestId('report-done').filter({ hasText: tag });
+  await seen(done);
+
+  expect((await page.request.delete(`/api/community/posts/${id}`)).ok()).toBeTruthy();
+  await done.getByRole('button', { name: 'Bỏ ẩn' }).click();
+  const confirm = mod.getByRole('dialog', { name: 'Bỏ ẩn nội dung?' });
+  await confirm.getByRole('button', { name: 'Bỏ ẩn' }).click();
+  await expect(confirm.getByRole('alert')).toHaveText('Tác giả đã xóa bài này nên không bỏ ẩn được.');
+
+  await mod.goto(`/community/${second}`);
+  await mod.getByRole('button', { name: 'Tùy chọn cho bài đăng' }).click();
+  await mod.getByRole('menuitem', { name: 'Xóa' }).click();
+  const remove = mod.getByRole('dialog', { name: 'Xóa bài đăng?' });
+  const { name } = (await (await page.request.get('/api/me')).json()) as { name: string };
+  await expect(remove).toContainText(
+    `Đây là bài của ${name}. Bài sẽ biến mất với mọi người, kể cả người đăng. Việc này được ghi vào nhật ký.`,
+  );
+  await remove.getByRole('button', { name: 'Xóa', exact: true }).click();
+  await expect(mod).toHaveURL(/\/community\?kind=STUDY_BUDDY$/);
+  expect((await page.request.get(`/api/community/posts/${second}`)).status()).toBe(404);
+  await reporter.context().close();
+  await mod.context().close();
+});
+
+test('người khác đã xử lý báo cáo: thẻ đi, số chờ giảm, câu báo vẫn đọc được', async ({ page }) => {
+  await loginDemo(page, 'mod@demo.test');
+  const row = (n: number) => ({
+    id: `r${n}`, createdAt: '2026-12-01T00:00:00Z', targetType: 'POST', targetId: `t${n}`, reason: 'Rác', status: 'OPEN', reporter: { id: 'x', name: 'An' },
+    target: { summary: `Bài số ${n}`, authorId: 'y', authorName: 'Bình' }, resolvedAt: null, note: null,
+  });
+  let items = [1, 2, 3, 4].map(row);
+  await page.route('**/api/moderation/reports?status=OPEN*', (r) => r.fulfill({ json: { items, nextCursor: null } }));
+  await page.route('**/api/moderation/reports/*/dismiss', (r) => {
+    items = items.slice(0, 3);
+    return r.fulfill({ status: 409, json: { code: 'CONFLICT', message: 'Báo cáo này đã được xử lý.' } });
+  });
+  await page.goto('/moderation');
+  await expect(page.getByRole('tab', { name: 'Đang chờ (4)' })).toBeVisible();
+  await page.getByTestId('report').last().getByRole('button', { name: 'Bỏ qua' }).click();
+  await expect(page.getByRole('tab', { name: 'Đang chờ (3)' })).toBeVisible();
+  await expect(page.getByTestId('report')).toHaveCount(3);
+  await expect(page.getByText('Báo cáo này đã được xử lý.')).toBeInViewport({ ratio: 1 });
+});
+
+test('nhật ký quản trị: việc của hội nhóm hiện bằng tiếng Việt, không hiện mã', async ({ page }) => {
+  await loginDemo(page, 'admin@demo.test');
+  const row = (action: string, meta: object | null) => ({
+    id: action, action, meta, createdAt: '2026-12-01T00:00:00Z', actor: { id: 'x', name: 'An' }, targetType: 'SocialGroup', targetId: 'g',
+  });
+  await page.route('**/api/admin/audit?*', (r) =>
+    r.fulfill({ json: { items: [row('group.disband', { name: 'Hội leo núi' }), row('group.hide', null), row('group.unhide', null)], nextCursor: null } }),
+  );
+  await page.goto('/admin');
+  await expect(page.getByTestId('audit-row')).toHaveText([/^Giải tán nhóm Hội leo núi/, /^Ẩn hội nhóm/, /^Bỏ ẩn hội nhóm/]);
+});
+
+test('duyệt tài khoản: xong thì nhật ký có dòng mới; người khác đã duyệt trước thì dòng đi, câu báo còn', async ({ page }) => {
+  await loginDemo(page, 'admin@demo.test');
+  let users = ['An', 'Bình'].map((name) => ({ id: name, name, email: `${name}@demo.test`, createdAt: '2026-12-01T00:00:00Z' }));
+  let logs: object[] = [];
+  await page.route('**/api/admin/pending-users*', (r) => r.fulfill({ json: { items: users, nextCursor: null } }));
+  await page.route('**/api/admin/audit?*', (r) => r.fulfill({ json: { items: logs, nextCursor: null } }));
+  await page.route('**/api/admin/users/*/approve', (r) => {
+    const last = users.length === 1;
+    logs = [...logs, { id: `l${users.length}`, action: 'user.approve', meta: null, createdAt: '2026-12-01T00:00:00Z', actor: { id: 'x', name: 'An' }, targetType: 'User', targetId: 'u' }];
+    users = users.slice(1);
+    return last ? r.fulfill({ status: 409, json: { code: 'CONFLICT', message: 'Tài khoản này đã được duyệt.' } }) : r.fulfill({ json: { ok: true } });
+  });
+  await page.goto('/admin');
+  await expect(page.getByTestId('pending-user')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Duyệt An' }).click();
+  await expect(page.getByTestId('pending-user')).toHaveCount(1);
+  await expect(page.getByTestId('audit-row')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Duyệt Bình' }).click();
+  await expect(page.getByTestId('pending-user')).toHaveCount(0);
+  await expect(page.getByText('Tài khoản này đã được duyệt.')).toBeVisible();
+  await expect(page.getByTestId('audit-row')).toHaveCount(2);
 });

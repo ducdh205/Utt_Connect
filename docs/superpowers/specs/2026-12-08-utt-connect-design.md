@@ -64,64 +64,68 @@ Kế hoạch gốc giữ nguyên: mạng xã hội nội bộ UTT xoay quanh **l
 
 ## 5. Bảng màu và giao diện
 
-Chỉ có giao diện sáng. Màu chủ đạo là xanh tím than.
+Làm lại ngày 2026-12-24 theo [bản thiết kế giao diện mới](2026-12-23-lam-moi-giao-dien-design.md). Chi tiết chuyển động, từng màn hình và bản mẫu nằm ở đó; mục này chỉ ghi quy tắc chung.
 
-| Token | Mã | Dùng cho |
-| --- | --- | --- |
-| `brand` | `#262262` | Thanh trên, chữ logo "UTT Connect", tiêu đề, thanh bên trên máy tính, bong bóng tin nhắn của mình |
-| `accent` | `#f79421` | Nút chính, mục đang chọn ở thanh dưới, huy hiệu chưa đọc, nút nổi "+" |
-| `info` | `#477CBF` | Liên kết (có gạch chân), biểu tượng thông tin, viền focus, nhãn chủ đề |
-| `ink` | `#3e3e3e` | Chữ thân bài |
-| `line` | `#ccc` | Viền thẻ, đường kẻ, ô nhập chưa focus. **Không dùng cho chữ** |
-| `surface` | `#fff` | Thẻ, ô nhập, bong bóng tin của người khác, thanh dưới |
-| `canvas` | `#f5f5f5` | Nền trang |
+Hai giao diện, sáng và tối, mặc định theo máy, đổi được ở **Cài đặt**. Màu chủ đạo vẫn là xanh tím than.
 
-Khai báo các token trong `tailwind.config` (`colors.brand`, `colors.accent`...) và kèm biến CSS. Không viết mã màu cứng trong component.
+Mọi màu khai báo một chỗ, là biến CSS trong `frontend/app/globals.css`; `tailwind.config.ts` chỉ đặt tên lớp cho chúng. Không viết mã màu cứng trong component. Các biến hay dùng:
 
-**Quy tắc độ tương phản (mình tự quyết, theo WCAG AA)**
-- Nút cam dùng **chữ xanh tím than** `#262262`, đạt 6,2:1. Chữ trắng trên nền cam chỉ đạt 2,3:1 nên không dùng.
-- Trên nền `#262262`, chữ trắng đạt 14:1.
-- `#477CBF` trên nền trắng chỉ đạt 4,3:1, hơi dưới mức 4,5 cho chữ thường. Vì vậy chỉ dùng cho liên kết có gạch chân, chữ từ 18px trở lên, hoặc biểu tượng. Không dùng làm nền cho chữ trắng cỡ nhỏ.
-- Chữ phụ (thời gian, chú thích) dùng `#3e3e3e` cỡ nhỏ hơn, hoặc màu suy ra `#666` (5,7:1). `#666` là màu duy nhất nằm ngoài bảng màu.
+| Biến | Sáng | Tối | Dùng cho |
+| --- | --- | --- | --- |
+| `--canvas` | `#f2f2f8` | `#11101a` | Nền trang |
+| `--surface` | `#fff` | `#1b1a28` | Thẻ, menu trái, thanh trên và thanh dưới |
+| `--raised` | `#fff` | `#262538` | Lớp nổi: menu, hộp thoại |
+| `--brand` | `#262262` | `#bdb9ff` | Logo, mục đang chọn, bong bóng tin nhắn của mình |
+| `--accent` | `#f79421` | `#f79421` | Việc cần người dùng để ý: nút chính, số chưa đọc, hạn gần |
+| `--info` | `#4a43b5` | `#a9a4ff` | Liên kết, nhãn chủ đề, viền khi đi bằng bàn phím |
+| `--ink`, `--muted` | `#1d1c30`, `#5b5a72` | `#edecf6`, `#aeacc4` | Chữ thân bài, chữ phụ |
+| `--line`, `--field` | `#dcdbe8`, `#8a89a3` | `#343349`, `#7f7d9c` | Đường kẻ, viền ô nhập |
+
+Ngoài ra có màu riêng cho ô chủ đề bài viết, bìa lớp, ảnh đại diện chữ cái và trang giới thiệu.
+
+**Quy tắc màu**
+- Chữ thường đạt tương phản 4,5:1 trở lên ở cả hai giao diện. Trên nền cam dùng chữ tối, không dùng chữ trắng.
+- Cam chỉ có nghĩa "cần bạn". Mục đang chọn dùng xanh tím, không dùng cam.
+- Đi bằng bàn phím tới đâu cũng thấy viền 3px màu `--info`.
+
+**Chữ:** Hanken Grotesk, nằm sẵn trong `frontend/app/fonts` (hai tệp: chữ có dấu tiếng Việt và chữ Latin), không tải từ ngoài. Thân bài 16px.
 
 **Bố cục điện thoại (375px)**
 ```
 ┌─────────────────────────────┐
-│▓ UTT Connect        🔍  🔔 ▓│  #262262, chữ trắng, cao 56px
+│ [UTT] Connect        🔍  🔔 │  thanh trên, nền --surface
 ├─────────────────────────────┤
-│ nền #f5f5f5                 │
+│ nền --canvas                │
 │ ┌─────────────────────────┐ │
-│ │ thẻ #fff, viền #ccc     │ │
-│ │ Nguyễn Văn A · Học tập  │ │  nhãn chủ đề #477CBF
-│ │ nội dung #3e3e3e        │ │
-│ │ ♥ 12   💬 3             │ │
+│ │ Nguyễn Văn A            │ │
+│ │ 2 giờ trước · Học tập   │ │  nhãn chủ đề --info
+│ │ nội dung                │ │
+│ │ Thích        Bình luận  │ │
 │ └─────────────────────────┘ │
-│                       (+)   │  nút nổi #f79421, biểu tượng #262262
 ├─────────────────────────────┤
-│ Bảng tin Tin nhắn Lớp Chợ Cá nhân │ nền #fff, mục chọn #f79421
+│ Bảng tin · Tin nhắn · Lớp học · Lịch · Chợ · Menu │
 └─────────────────────────────┘
 ```
 
-**Màn hình chat**
+Trong một cuộc trò chuyện thì thanh dưới ẩn đi, nhường chỗ cho ô nhập tin.
+
+**Máy tính (≥1024px)**
 ```
-┌─────────────────────────────┐
-│▓ ← INT1340 Lớp 02   ⓘ    ▓│
-├─────────────────────────────┤
-│ ┌────────────┐              │  người khác: #fff, viền #ccc
-│ │ Bài 3 nộp đâu ạ?│          │
-│ └────────────┘              │
-│              ┌────────────┐ │  của mình: #262262, chữ trắng
-│              │ Trên LMS nhé│ │
-│              └────────────┘ │
-│              đã gửi ✓  09:41│  #666
-├─────────────────────────────┤
-│ [📎] [ Nhập tin nhắn...  ] ➤│  nút gửi #f79421
-└─────────────────────────────┘
+┌──────────────┬──────────────────────────────┬──────────────┐
+│ [UTT] Connect│                              │ Hạn nộp sắp  │
+│ 🔍 Tìm kiếm  │                              │ tới, người   │
+│ Bảng tin     │          nội dung            │ liên hệ      │
+│ Tin nhắn     │                              │ (bảng tin,   │
+│ Lớp học …    │                              │ từ 1280px)   │
+│ tài khoản  ⋯ │                              │         (💬) │
+└──────────────┴──────────────────────────────┴──────────────┘
 ```
 
-**Máy tính (≥1024px)**: thanh bên trái nền `#262262` thay cho thanh dưới. Nội dung ở giữa rộng tối đa 680px. Trang chat chia hai cột: danh sách hội thoại và khung tin.
+Menu trái thay cho cả thanh trên lẫn thanh dưới. **Thông báo** mở bảng ngay cạnh menu; nút tròn góc dưới phải mở **Đoạn chat** nhanh. Trang chat chia hai cột: danh sách hội thoại và khung tin.
 
-Vùng bấm tối thiểu 44×44px. Chữ thân bài 16px. Chừa `env(safe-area-inset-bottom)` cho thanh dưới.
+**Chưa đăng nhập** mở `/` thì thấy trang giới thiệu (`frontend/components/landing`); mở địa chỉ khác thì về trang đăng nhập.
+
+Vùng bấm tối thiểu 44×44px. Không trang nào cuộn ngang từ 320 tới 1920px. Chừa `env(safe-area-inset-bottom)` cho thanh dưới. Máy bật "giảm chuyển động" thì các hiệu ứng tắt.
 
 ## 6. Thay đổi so với kế hoạch gốc
 

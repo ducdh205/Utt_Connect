@@ -11,9 +11,9 @@ export function ListingCard({ listing: l }: { listing: ListingDto }) {
       <Link
         href={`/market/${l.id}`}
         data-testid="listing"
-        className="group flex h-full flex-col gap-1 rounded-lg text-ink"
+        className="group flex h-full flex-col gap-1 rounded-2xl text-ink"
       >
-        <span className="relative block aspect-square overflow-hidden rounded-lg bg-hover">
+        <span className="relative block aspect-square overflow-hidden rounded-2xl bg-hover">
           {l.photos[0] ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -35,9 +35,9 @@ export function ListingCard({ listing: l }: { listing: ListingDto }) {
             <span className="absolute top-2 left-2 rounded bg-black/80 px-2 text-sm font-bold text-white">Đã bán</span>
           )}
         </span>
-        <span className="text-lg font-bold text-ink">{formatVnd(l.price)}</span>
+        <span className="text-lg font-bold break-words text-ink">{formatVnd(l.price)}</span>
         <span className="line-clamp-2 break-words text-ink">{l.title}</span>
-        <span className="text-sm text-muted">
+        <span className="text-sm break-words text-muted">
           {l.category}
           {l.course ? ` · ${l.course.code}` : ''} · {formatRelative(l.createdAt)}
         </span>

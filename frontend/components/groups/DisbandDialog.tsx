@@ -19,6 +19,7 @@ export function DisbandDialog({
   const matched = cleanGroupName(typed) === cleanGroupName(group.name);
   return (
     <ConfirmDialog
+      danger
       open
       title="Giải tán nhóm?"
       confirmLabel="Giải tán nhóm"
@@ -46,7 +47,7 @@ export function DisbandDialog({
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             autoComplete="off"
-            className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base text-ink"
+            className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base text-ink"
           />
         </label>
         {typed.trim() && !matched && (

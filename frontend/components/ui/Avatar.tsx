@@ -9,7 +9,8 @@ const SIZES = {
   md: 'h-10 w-10 text-sm',
   lg: 'h-14 w-14 text-lg',
   xl: 'h-20 w-20 text-2xl',
-  hero: 'h-32 w-32 text-4xl lg:h-40 lg:w-40 lg:text-5xl',
+  // Đè lên ảnh bìa nên tính bằng px: chữ phóng to thì ảnh không trồi khỏi bìa.
+  hero: 'size-[128px] text-[36px] lg:size-[160px] lg:text-[48px]',
 } as const;
 
 type AvatarSize = keyof typeof SIZES;

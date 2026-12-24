@@ -1,69 +1,50 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { ErrorNote } from '@/components/ui/ErrorNote';
+import { useQueryClient } from '@tanstack/react-query';
+import { ClassCard } from '@/components/classes/ClassCard';
 import { RosterImport } from '@/components/classes/RosterImport';
-import { apiFetch, errorMessage } from '@/lib/api';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { LoadState } from '@/components/ui/LoadState';
+import { CardSkeleton } from '@/components/ui/Skeleton';
+import { useMe } from '@/lib/chat';
+import { useDeadlines } from '@/lib/deadlines';
+import { sectionsKey, useSections } from '@/lib/sections';
 
-interface Section {
-  id: string;
-  code: string;
-  course: { code: string; name: string };
-  semester: { name: string };
-  lecturer: { name: string };
-  studentCount: number;
-  isLecturer: boolean;
-  isLeader: boolean;
-}
+/** Bao nhiêu cột vừa chỗ thì xếp bấy nhiêu, chữ phóng to thì tự về một cột. */
+const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,17.5rem),1fr))] gap-3 lg:gap-5';
 
 export default function ClassesPage() {
-  const [sections, setSections] = useState<Section[] | null>(null);
-  const [role, setRole] = useState<string>('');
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(() => {
-    apiFetch<{ items: Section[] }>('/sections')
-      .then((r) => setSections(r.items))
-      .catch((e: unknown) => setError(errorMessage(e, 'Không tải được danh sách lớp.')));
-  }, []);
-
-  useEffect(() => {
-    load();
-    apiFetch<{ role: string }>('/me')
-      .then((me) => setRole(me.role))
-      .catch(() => undefined);
-  }, [load]);
+  const qc = useQueryClient();
+  const sections = useSections();
+  const deadlines = useDeadlines();
+  const { data: me } = useMe();
 
   return (
     <section className="flex flex-col gap-4">
       <h1 className="text-2xl font-bold text-brand">Lớp học</h1>
-      {error && <ErrorNote>{error}</ErrorNote>}
-      {sections === null && !error && <p className="text-muted">Đang tải...</p>}
-      {sections?.length === 0 && <p className="text-muted">Bạn chưa thuộc lớp học phần nào.</p>}
-      <ul className="flex flex-col gap-3">
-        {sections?.map((s) => (
-          <li key={s.id}>
-            <article
-              data-testid="section-card"
-              className="rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4"
-            >
-              <p className="text-sm text-muted">{s.course.code}</p>
-              <h2 className="text-lg font-bold text-brand">
-                <Link href={`/classes/${s.id}`} className="flex min-h-11 items-center underline">
-                  {s.course.name}
-                </Link>
-              </h2>
-              <p>Lớp {s.code}</p>
-              <p className="text-muted">Giảng viên: {s.lecturer.name}</p>
-              <p className="text-muted">
-                {s.studentCount} sinh viên{s.isLeader ? ' · Bạn là lớp trưởng' : ''}
-              </p>
-            </article>
-          </li>
-        ))}
-      </ul>
-      {role === 'LECTURER' && <RosterImport onApplied={load} />}
+      <LoadState q={sections} label="Đang tải danh sách lớp…" message="Không tải được danh sách lớp.">
+        <div className={GRID}>
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
+      </LoadState>
+      {sections.data?.length === 0 && (
+        <EmptyState
+          title="Bạn chưa thuộc lớp học phần nào."
+          hint="Lớp hiện ra khi giảng viên nhập danh sách có tên bạn."
+        />
+      )}
+      {!!sections.data?.length && (
+        <ul className={GRID}>
+          {sections.data.map((s) => (
+            <ClassCard key={s.id} section={s} deadlines={deadlines} />
+          ))}
+        </ul>
+      )}
+      {me?.role === 'LECTURER' && (
+        <RosterImport onApplied={() => void qc.invalidateQueries({ queryKey: sectionsKey })} />
+      )}
     </section>
   );
 }

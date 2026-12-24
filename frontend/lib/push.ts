@@ -62,6 +62,15 @@ export async function enablePush(): Promise<boolean> {
   return true;
 }
 
+/** Đã đăng xuất: máy này thôi nhận thông báo của người vừa thoát. Máy chủ tự xóa đăng ký khi gửi tới mà bị trả về. */
+export async function dropSubscription(): Promise<void> {
+  try {
+    await (await currentSubscription())?.unsubscribe();
+  } catch {
+    // bỏ qua: đã thoát rồi, không giữ người dùng lại vì việc này
+  }
+}
+
 export async function disablePush(): Promise<void> {
   const sub = await currentSubscription();
   if (!sub) return;

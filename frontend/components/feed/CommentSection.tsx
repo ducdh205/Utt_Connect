@@ -8,7 +8,10 @@ import { useEffect, useRef, useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { Avatar } from '@/components/ui/Avatar';
 import { ErrorNote } from '@/components/ui/ErrorNote';
+import { LoadState } from '@/components/ui/LoadState';
+import { RowSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch, errorMessage } from '@/lib/api';
+import { useAutoHeight } from '@/lib/auto-height';
 import { useMe } from '@/lib/chat';
 import { formatRelative } from '@/lib/time';
 
@@ -16,11 +19,14 @@ import { formatRelative } from '@/lib/time';
 export function CommentSection({
   postId,
   onCommented,
+  onError = errorMessage,
   autoFocus,
   readOnly,
 }: {
   postId: string;
   onCommented: () => void;
+  /** Câu báo khi gửi hỏng; bài tải lại quyền trong đó nếu cần. */
+  onError?: (e: unknown, fallback: string) => string | Promise<string>;
   autoFocus?: boolean;
   /** Chỉ đọc: người ngoài xem bài của nhóm công khai. */
   readOnly?: boolean;
@@ -31,6 +37,8 @@ export function CommentSection({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
+
+  useAutoHeight(input, text);
 
   useEffect(() => {
     if (autoFocus) input.current?.focus();
@@ -56,7 +64,7 @@ export function CommentSection({
       onCommented();
       await qc.resetQueries({ queryKey: ['comments', postId] });
     } catch (err) {
-      setError(errorMessage(err, 'Không gửi được bình luận.'));
+      setError(await onError(err, 'Không gửi được bình luận.'));
     } finally {
       setBusy(false);
     }
@@ -64,14 +72,11 @@ export function CommentSection({
 
   return (
     <div className="flex flex-col gap-2 border-t border-line px-4 pt-2 pb-3">
+      <LoadState q={q} label="Đang tải bình luận…" message="Không tải được bình luận.">
+        <RowSkeleton rows={2} />
+      </LoadState>
       <ul className="flex flex-col gap-2" aria-label="Bình luận">
-        {q.isPending && <li className="text-sm text-muted">Đang tải bình luận...</li>}
-        {q.isError && (
-          <li>
-            <ErrorNote>Không tải được bình luận.</ErrorNote>
-          </li>
-        )}
-        {readOnly && q.isSuccess && comments.length === 0 && (
+        {readOnly && q.data && comments.length === 0 && (
           <li className="text-sm text-muted">Chưa có bình luận nào.</li>
         )}
         {comments.map((c) => (
@@ -107,7 +112,7 @@ export function CommentSection({
               type="button"
               onClick={() => void q.fetchNextPage()}
               disabled={q.isFetchingNextPage}
-              className="min-h-9 text-sm font-semibold text-muted hover:underline"
+              className="min-h-11 text-sm font-semibold text-muted hover:underline"
             >
               Xem thêm bình luận
             </button>
@@ -116,9 +121,10 @@ export function CommentSection({
       </ul>
       {error && <ErrorNote>{error}</ErrorNote>}
       {!readOnly && (
-        <form onSubmit={(e) => void submit(e)} className="flex items-start gap-2">
+        <form onSubmit={(e) => void submit(e)} className="flex flex-wrap items-start gap-2">
           {me && <Avatar name={me.name} id={me.id} src={me.avatarUrl} size="sm" />}
-          <div className="flex min-w-0 flex-1 items-end rounded-[20px] bg-hover pr-1 focus-within:ring-2 focus-within:ring-info">
+          {/* Chữ phóng to: ô nhập xuống dưới ảnh đại diện, nút gửi xuống dưới ô nhập, để ô nhập luôn đủ rộng. */}
+          <div className="flex min-w-0 flex-1 basis-52 flex-wrap items-end justify-end rounded-[20px] bg-hover pr-1 focus-within:ring-2 focus-within:ring-info">
             <textarea
               ref={input}
               value={text}
@@ -133,13 +139,13 @@ export function CommentSection({
               rows={1}
               aria-label="Viết bình luận"
               placeholder="Viết bình luận..."
-              className="max-h-40 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-base text-ink focus:outline-none focus-visible:outline-none"
+              className="max-h-40 min-h-11 min-w-0 flex-1 basis-40 resize-none bg-transparent px-3 py-2 text-base text-ink placeholder-shown:overflow-hidden placeholder-shown:whitespace-nowrap focus:outline-none focus-visible:outline-none"
             />
             <button
               type="submit"
               aria-label="Gửi bình luận"
-              disabled={busy || !text.trim()}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-brand disabled:text-muted disabled:opacity-60"
+              aria-disabled={busy || !text.trim()}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-brand aria-disabled:text-muted aria-disabled:opacity-60"
             >
               <SendHorizontal size={20} aria-hidden />
             </button>

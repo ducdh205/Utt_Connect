@@ -3,6 +3,7 @@ import { GROUP_ROLE_LABELS, GROUP_VISIBILITY_LABELS, type SocialGroupDto } from 
 import { Users } from 'lucide-react';
 import Link from 'next/link';
 import { Card } from '@/components/ui/Card';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 function statusOf(g: SocialGroupDto): string | null {
   const waiting = g.pendingMembers + g.pendingPosts;
@@ -17,7 +18,7 @@ function GroupCard({ group: g }: { group: SocialGroupDto }) {
   const status = statusOf(g);
   return (
     <Card as="li" data-testid="group-card">
-      <Link href={`/groups/${g.id}`} className="flex items-center gap-3 rounded-lg p-3 hover:bg-hover">
+      <Link href={`/groups/${g.id}`} className="flex items-center gap-3 rounded-2xl p-3 hover:bg-hover">
         <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-linear-to-br from-av1 to-av3 text-white">
           {g.coverUrl ? (
             <img src={g.coverUrl} alt="" className="h-full w-full object-cover" />
@@ -50,5 +51,21 @@ export function GroupList({ items, label }: { items: SocialGroupDto[]; label?: s
         <GroupCard key={g.id} group={g} />
       ))}
     </ul>
+  );
+}
+
+export function GroupListSkeleton() {
+  return (
+    <div aria-hidden className="flex flex-col gap-2">
+      {[0, 1, 2, 3].map((i) => (
+        <Card key={i} className="sheen flex items-center gap-3 p-3">
+          <Skeleton className="h-16 w-16 shrink-0 rounded-lg" />
+          <div className="flex flex-1 flex-col gap-2">
+            <Skeleton className="h-4 w-3/5" />
+            <Skeleton className="h-3.5 w-2/5" />
+          </div>
+        </Card>
+      ))}
+    </div>
   );
 }

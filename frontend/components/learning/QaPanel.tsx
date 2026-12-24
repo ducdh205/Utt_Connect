@@ -1,122 +1,126 @@
 'use client';
 
 import { MessageSquarePlus } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
-import { type QuestionDto, type QuestionPage } from '@utt/shared';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import type { QuestionDto, QuestionPage } from '@utt/shared';
+import { Activity, useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
-import { ErrorNote } from '@/components/ui/ErrorNote';
-import { apiFetch, errorMessage } from '@/lib/api';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { LoadState } from '@/components/ui/LoadState';
+import { MoreButton } from '@/components/ui/MoreButton';
+import { RowSkeleton } from '@/components/ui/Skeleton';
+import { apiFetch } from '@/lib/api';
 import { formatDate } from '@/lib/time';
 import { useModeration } from './useModeration';
-import { QuestionDetail } from './QuestionDetail';
+import { QuestionDetail, qaKey, useQuestion } from './QuestionDetail';
 import { AskDialog } from './AskDialog';
 
-/** Hỏi đáp của môn: mọi người dùng đã đăng nhập đọc, hỏi và trả lời; người hỏi hoặc giảng viên chọn câu trả lời đúng. */
+/**
+ * Hỏi đáp của môn: mọi người dùng đã đăng nhập đọc, hỏi và trả lời; người hỏi hoặc giảng viên chọn câu trả lời đúng.
+ * Câu mở từ thông báo (`openQuestionId`) luôn đứng đầu, vì có thể nó nằm ở trang sau của danh sách.
+ */
 export function QaPanel({ courseId, openQuestionId }: { courseId: string; openQuestionId?: string }) {
-  const [items, setItems] = useState<QuestionDto[] | null>(null);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const qc = useQueryClient();
+  const q = useInfiniteQuery({
+    queryKey: [...qaKey, 'list', courseId],
+    initialPageParam: '',
+    queryFn: ({ pageParam }) =>
+      apiFetch<QuestionPage>(
+        `/courses/${courseId}/questions${pageParam && `?cursor=${encodeURIComponent(pageParam)}`}`,
+      ),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+  const linked = useQuestion(openQuestionId);
+  const listed = q.data?.pages.flatMap((p) => p.items).filter((x) => x.id !== openQuestionId);
+  const items: QuestionDto[] = [...(linked.data ? [linked.data] : []), ...(listed ?? [])];
   const [openId, setOpenId] = useState<string | null>(openQuestionId ?? null);
+  /** Các câu đã mở: đóng lại chỉ ẩn đi, câu trả lời đang gõ còn nguyên. */
+  const [opened, setOpened] = useState(new Set([openId]));
+  if (!opened.has(openId)) setOpened(new Set([...opened, openId]));
   const [asking, setAsking] = useState(false);
   const mod = useModeration();
 
-  const load = useCallback(async () => {
-    try {
-      const r = await apiFetch<QuestionPage>(`/courses/${courseId}/questions`);
-      setItems(r.items);
-      setCursor(r.nextCursor);
-    } catch (e) {
-      setError(errorMessage(e, 'Không tải được danh sách câu hỏi.'));
-    }
-  }, [courseId]);
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  async function more() {
-    if (!cursor) return;
-    try {
-      const r = await apiFetch<QuestionPage>(`/courses/${courseId}/questions?cursor=${encodeURIComponent(cursor)}`);
-      setItems((cur) => [...(cur ?? []), ...r.items]);
-      setCursor(r.nextCursor);
-    } catch (e) {
-      setError(errorMessage(e, 'Không tải thêm được câu hỏi.'));
-    }
+  async function remove(id: string) {
+    await apiFetch(`/questions/${id}`, { method: 'DELETE' });
+    if (openId === id) setOpenId(null);
+    // Câu vừa xóa không còn để mở theo địa chỉ nữa.
+    if (openQuestionId === id) window.history.replaceState(null, '', `/courses/${courseId}?tab=qa`);
+    qc.removeQueries({ queryKey: [...qaKey, 'one', id] });
+    await qc.invalidateQueries({ queryKey: [...qaKey, 'list'] });
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-brand">Hỏi đáp</h2>
-        <button
-          type="button"
-          data-testid="ask-open"
-          onClick={() => setAsking(true)}
-          className="flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-on-accent"
-        >
+        <Button data-testid="ask-open" onClick={() => setAsking(true)}>
           <MessageSquarePlus size={20} aria-hidden />
           Đặt câu hỏi
-        </button>
+        </Button>
       </div>
-      {error && <ErrorNote>{error}</ErrorNote>}
-      {!items && !error && <p className="text-muted">Đang tải...</p>}
-      {items && items.length === 0 && <p className="text-muted">Chưa có câu hỏi nào. Hãy là người đầu tiên.</p>}
+      {openQuestionId && !linked.data && (
+        <LoadState q={linked} label="Đang mở câu hỏi…" message="Không tải được câu hỏi.">
+          <RowSkeleton rows={1} />
+        </LoadState>
+      )}
+      {!q.isFetchNextPageError && (
+        <LoadState q={q} label="Đang tải câu hỏi…" message="Không tải được danh sách câu hỏi.">
+          <RowSkeleton rows={3} />
+        </LoadState>
+      )}
+      {q.data && items.length === 0 && (
+        <EmptyState title="Chưa có câu hỏi nào." hint="Hãy là người đầu tiên hỏi về môn này." />
+      )}
       <ul className="flex flex-col gap-3">
-        {items?.map((q) => (
-          <li key={q.id} data-testid="question-item" className="rounded-lg border border-line bg-surface">
+        {items.map((item) => (
+          <Card as="li" key={item.id} data-testid="question-item">
             <div className="flex items-start">
               <button
                 type="button"
-                aria-expanded={openId === q.id}
-                onClick={() => setOpenId(openId === q.id ? null : q.id)}
-                className="flex min-h-11 min-w-0 flex-1 flex-col items-start gap-1 p-3 text-left"
+                aria-expanded={openId === item.id}
+                onClick={() => setOpenId(openId === item.id ? null : item.id)}
+                className="flex min-h-11 min-w-0 flex-1 flex-col items-start gap-1 p-4 pr-1 text-left"
               >
-                <span className="font-semibold break-words text-ink">{q.title}</span>
-                <span className="text-sm text-muted">
-                  {q.author.name} · {formatDate(q.createdAt)} · {q.answerCount} trả lời
-                  {q.acceptedAnswerId ? ' · Đã có đáp án' : ''}
+                <span className="max-w-full font-semibold break-words text-ink">{item.title}</span>
+                <span className="max-w-full text-sm text-muted">
+                  {item.author.name} · {formatDate(item.createdAt)} · {item.answerCount} trả lời
+                  {item.acceptedAnswerId ? ' · Đã có đáp án' : ''}
                 </span>
               </button>
               <SafetyMenu
-                className="shrink-0"
+                className="mt-2 mr-2 shrink-0"
                 targetType="QUESTION"
-                targetId={q.id}
+                targetId={item.id}
                 noun="câu hỏi"
-                report={!mod.mine(q.author.id)}
+                report={!mod.mine(item.author.id)}
                 remove={
-                  mod.canRemove(q.author.id)
+                  mod.canRemove(item.author.id)
                     ? {
                         confirm: 'Câu hỏi và các câu trả lời của nó sẽ không còn hiển thị với ai.',
-                        onConfirm: async () => {
-                          await apiFetch(`/questions/${q.id}`, { method: 'DELETE' });
-                          if (openId === q.id) setOpenId(null);
-                          await load();
-                        },
+                        onConfirm: () => remove(item.id),
                       }
                     : undefined
                 }
               />
             </div>
-            {openId === q.id && <QuestionDetail id={q.id} onChanged={() => void load()} />}
-          </li>
+            {opened.has(item.id) && (
+              <Activity mode={openId === item.id ? 'visible' : 'hidden'}>
+                <QuestionDetail id={item.id} />
+              </Activity>
+            )}
+          </Card>
         ))}
       </ul>
-      {cursor && (
-        <button
-          type="button"
-          onClick={() => void more()}
-          className="min-h-11 rounded-lg border border-brand px-4 font-semibold text-brand"
-        >
-          Xem thêm
-        </button>
-      )}
+      <MoreButton q={q} message="Không tải thêm được câu hỏi." />
       <AskDialog
         open={asking}
         courseId={courseId}
         onClose={() => setAsking(false)}
-        onAsked={(q) => {
-          setOpenId(q.id);
-          void load();
+        onAsked={(asked) => {
+          setOpenId(asked.id);
+          void qc.invalidateQueries({ queryKey: qaKey });
         }}
       />
     </div>

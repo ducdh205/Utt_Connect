@@ -36,10 +36,37 @@ test.describe('nhập danh sách lớp', () => {
     await expect(page.getByRole('heading', { name: 'Nhập danh sách' })).toHaveCount(0);
   });
 
+  test('tệp chỉ có tiêu đề, hoặc không thêm rút ai, thì nói rõ', async ({ page }) => {
+    await loginDemo(page, 'admin@demo.test');
+    await page.goto('/admin');
+    await page.locator('input[type=file]').setInputFiles(join(__dirname, 'fixtures', 'roster-chi-tieu-de.xlsx'));
+    await expect(page.locator('p[role=alert]')).toHaveText('Tệp chưa có sinh viên nào.');
+    await expect(page.getByTestId('roster-summary')).toHaveCount(0);
+    await page.locator('input[type=file]').setInputFiles(FIXTURE);
+    await expect(page.getByTestId('roster-summary')).toHaveText('Tệp có 8 lớp');
+    await expect(page.getByText('Không có sinh viên nào được thêm hay rút.')).toBeVisible();
+    await expect(page.locator('p[role=alert]')).toHaveCount(0);
+    // Vẫn áp dụng được: máy chủ còn điền mã SV cho tài khoản chưa có mã.
+    await expect(page.getByRole('button', { name: 'Áp dụng' })).toBeEnabled();
+  });
+
   test('tệp không phải Excel bị báo lỗi tiếng Việt', async ({ page }) => {
     await loginDemo(page, 'admin@demo.test');
     await page.goto('/admin');
     await page.locator('input[type=file]').setInputFiles({ name: 'x.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('không phải excel') });
     await expect(page.locator('p[role=alert]')).toHaveText('Tệp phải là Excel định dạng .xlsx.');
+    await expect(page.getByRole('button', { name: 'Thử lại', exact: true })).toHaveCount(0);
+  });
+
+  test('đang tải danh sách lên thì đứt mạng: bấm "Thử lại" gửi lại đúng tệp đó, không phải chọn lại', async ({ page }) => {
+    await loginDemo(page, 'admin@demo.test');
+    await page.goto('/admin');
+    await page.route('**/api/rosters/preview', (r) => r.abort());
+    await page.locator('input[type=file]').setInputFiles(FIXTURE);
+    await expect(page.getByRole('alert').filter({ hasText: 'Không tải được tệp lên.' })).toBeVisible();
+    await page.unroute('**/api/rosters/preview');
+    await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
+    await expect(page.getByTestId('roster-summary')).toHaveText('Tệp có 8 lớp');
+    await expect(page.getByRole('button', { name: 'Thử lại', exact: true })).toHaveCount(0);
   });
 });

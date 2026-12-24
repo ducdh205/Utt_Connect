@@ -4,10 +4,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type Page, type ReportDto, type ReportTargetType } from '@utt/shared';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { ErrorNote } from '@/components/ui/ErrorNote';
-import { apiFetch, errorMessage } from '@/lib/api';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { LoadState } from '@/components/ui/LoadState';
+import { PostSkeleton } from '@/components/ui/Skeleton';
+import { apiFetch } from '@/lib/api';
 import { formatRelative } from '@/lib/time';
-import { reportsKey, TARGET_LABELS, buttonClass } from './common';
+import { reportsKey, TARGET_LABELS } from './common';
 import { TargetPreview } from './TargetPreview';
 
 /** Loại nội dung khôi phục được (tài liệu đã gỡ thì mất phần chỉ mục của trợ lý nên không bỏ ẩn). */
@@ -41,18 +44,15 @@ export function ReportHistory() {
       );
     },
   });
-  if (q.isPending) return <p className="text-muted">Đang tải...</p>;
-  if (q.isError) return <ErrorNote>{errorMessage(q.error, 'Không tải được lịch sử xử lý.')}</ErrorNote>;
-  if (q.data.length === 0) return <p className="text-muted">Chưa xử lý báo cáo nào.</p>;
   return (
     <>
+      <LoadState compact q={q} label="Đang tải lịch sử xử lý…" message="Không tải được lịch sử xử lý.">
+        <PostSkeleton />
+      </LoadState>
+      {q.data?.length === 0 && <Card className="p-4 text-muted">Chưa xử lý báo cáo nào.</Card>}
       <ul className="flex flex-col gap-3">
-        {q.data.map((r) => (
-          <li
-            key={r.id}
-            data-testid="report-done"
-            className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-4"
-          >
+        {q.data?.map((r) => (
+          <Card as="li" key={r.id} data-testid="report-done" className="flex flex-col gap-2 p-4">
             <p className="flex flex-wrap items-center gap-x-2">
               <span className="rounded-full border border-info px-2 text-sm text-ink">
                 {TARGET_LABELS[r.targetType]}
@@ -60,21 +60,17 @@ export function ReportHistory() {
               <span className="text-sm font-semibold text-brand">{STATUS_LABEL[r.status] ?? r.status}</span>
               {r.resolvedAt && <span className="text-sm text-muted">{formatRelative(r.resolvedAt)}</span>}
             </p>
-            <p className="text-sm text-muted">
+            <p className="text-sm break-words text-muted">
               {r.reporter.name} báo cáo: {r.reason}
             </p>
             <TargetPreview report={r} />
-            {r.note && <p className="text-sm">Ghi chú: {r.note}</p>}
+            {r.note && <p className="text-sm break-words">Ghi chú: {r.note}</p>}
             {r.status === 'RESOLVED' && r.target.hidden && UNHIDABLE.has(r.targetType) && (
-              <button
-                type="button"
-                onClick={() => setUnhiding(r)}
-                className={`${buttonClass} self-start border border-brand bg-surface text-brand`}
-              >
+              <Button variant="outline" className="self-start" onClick={() => setUnhiding(r)}>
                 Bỏ ẩn
-              </button>
+              </Button>
             )}
-          </li>
+          </Card>
         ))}
       </ul>
       <ConfirmDialog

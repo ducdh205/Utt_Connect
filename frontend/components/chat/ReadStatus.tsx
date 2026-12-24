@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { MessageDto, ReadersDto } from '@utt/shared';
-import { useEffect, useRef, useState } from 'react';
+import { Popover } from '@/components/ui/Popover';
 import { apiFetch } from '@/lib/api';
 import { formatTime } from '@/lib/time';
 
@@ -14,8 +14,6 @@ const REFRESH_MS = 15_000;
  * (nhóm; bấm để xem tên ai đã xem, ai chưa) — như Messenger/Zalo.
  */
 export function ReadStatus({ message }: { message: MessageDto }) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
   const { data } = useQuery({
     queryKey: ['reads', message.id],
     queryFn: () => apiFetch<ReadersDto>(`/conversations/${message.conversationId}/messages/${message.id}/reads`),
@@ -23,56 +21,43 @@ export function ReadStatus({ message }: { message: MessageDto }) {
     retry: false,
   });
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: Event) => {
-      if (e.target instanceof Node && root.current?.contains(e.target)) return;
-      setOpen(false);
-    };
-    document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
-  }, [open]);
-
   const time = formatTime(message.createdAt);
   const read = data?.read ?? [];
-  const total = read.length + (data?.unread.length ?? 0);
+  const unread = data?.unread ?? [];
+  const total = read.length + unread.length;
   if (read.length === 0) return <span className="px-1 text-xs text-muted">đã gửi ✓ {time}</span>;
   if (total === 1) return <span className="px-1 text-xs text-muted">đã xem ✓✓ {time}</span>;
 
+  const status = `${unread.length ? `đã xem bởi ${read.length}/${total}` : 'mọi người đã xem ✓✓'} · ${time}`;
   return (
-    <div ref={root} className="relative px-1">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className="text-xs text-muted hover:underline"
-      >
-        {read.length === total ? `mọi người đã xem ✓✓` : `đã xem bởi ${read.length}/${total}`} · {time}
-      </button>
-      {open && data && (
-        <div
-          role="dialog"
-          aria-label="Ai đã xem"
-          className="absolute right-0 bottom-full z-30 mb-1 max-h-72 w-64 overflow-y-auto rounded-lg bg-surface p-3 text-sm text-ink shadow-[0_4px_16px_rgb(0_0_0/0.2)]"
-        >
-          <p className="font-semibold">Đã xem ({data.read.length})</p>
+    <Popover
+      label={`Ai đã xem: ${status}`}
+      placement="top-end"
+      button={status}
+      // Vùng bấm nới ra bằng ::after để dòng chữ vẫn thấp như "đã gửi".
+      buttonClassName="relative block px-1 text-xs text-muted after:absolute after:-inset-y-3.5 after:inset-x-0 hover:underline"
+      panelClassName="w-64 p-3 text-sm"
+    >
+      {() => (
+        <>
+          <p className="font-semibold">Đã xem ({read.length})</p>
           <ul className="mb-2 text-muted">
-            {data.read.map((u) => (
+            {read.map((u) => (
               <li key={u.id}>{u.name}</li>
             ))}
           </ul>
-          {data.unread.length > 0 && (
+          {unread.length > 0 && (
             <>
-              <p className="font-semibold">Chưa xem ({data.unread.length})</p>
+              <p className="font-semibold">Chưa xem ({unread.length})</p>
               <ul className="text-muted">
-                {data.unread.map((u) => (
+                {unread.map((u) => (
                   <li key={u.id}>{u.name}</li>
                 ))}
               </ul>
             </>
           )}
-        </div>
+        </>
       )}
-    </div>
+    </Popover>
   );
 }

@@ -17,42 +17,36 @@ import { GroupList } from '@/components/groups/GroupCard';
 import { ListingCard } from '@/components/market/ListingCard';
 import { Avatar } from '@/components/ui/Avatar';
 import { Card } from '@/components/ui/Card';
-import { ErrorNote } from '@/components/ui/ErrorNote';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { LoadError } from '@/components/ui/LoadError';
+import { Loading } from '@/components/ui/Loading';
+import { loadFailed } from '@/components/ui/LoadState';
+import { PersonRow } from '@/components/ui/PersonRow';
 import { RowSkeleton } from '@/components/ui/Skeleton';
-import { apiFetch, errorMessage } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { useConversations, useMe } from '@/lib/chat';
+import { personDetail, usePeople } from '@/lib/people';
 import { formatRelative } from '@/lib/time';
 
 export const TABS = [
-  { id: 'all', label: 'Tất cả' },
-  { id: 'people', label: 'Mọi người' },
-  { id: 'posts', label: 'Bài viết' },
-  { id: 'groups', label: 'Hội nhóm' },
-  { id: 'market', label: 'Chợ' },
-  { id: 'messages', label: 'Tin nhắn' },
+  { value: 'all', label: 'Tất cả' },
+  { value: 'people', label: 'Mọi người' },
+  { value: 'posts', label: 'Bài viết' },
+  { value: 'groups', label: 'Hội nhóm' },
+  { value: 'market', label: 'Chợ' },
+  { value: 'messages', label: 'Tin nhắn' },
 ] as const;
 
-export type Tab = (typeof TABS)[number]['id'];
+export type Tab = (typeof TABS)[number]['value'];
 
 /** Số kết quả mỗi loại ở tab "Tất cả". */
 const PREVIEW = 3;
-
-const ROLE_SHORT: Record<string, string | null> = {
-  LECTURER: 'Giảng viên',
-  STUDENT: 'Sinh viên',
-  MODERATOR: null,
-  ADMIN: null,
-};
 
 export const enc = encodeURIComponent;
 
 export function SearchResults({ term, tab, onMore }: { term: string; tab: Tab; onMore: (t: Tab) => void }) {
   const all = tab === 'all';
-  const people = useQuery({
-    queryKey: ['search', 'people', term],
-    queryFn: () => apiFetch<Page<PersonDto>>(`/search/people?q=${enc(term)}`),
-    enabled: all || tab === 'people',
-  });
+  const people = usePeople(term, all || tab === 'people');
   const posts = useQuery({
     queryKey: ['search', 'posts', term],
     queryFn: () => apiFetch<Page<PostDto>>(`/search/posts?q=${enc(term)}&limit=20`),
@@ -79,6 +73,7 @@ export function SearchResults({ term, tab, onMore }: { term: string; tab: Tab; o
     {
       id: 'people' as const,
       title: 'Mọi người',
+      noun: 'người',
       q: people,
       body: <PeopleList items={cut(people.data?.items)} />,
       count: people.data?.items.length,
@@ -86,6 +81,7 @@ export function SearchResults({ term, tab, onMore }: { term: string; tab: Tab; o
     {
       id: 'posts' as const,
       title: 'Bài viết',
+      noun: 'bài viết',
       q: posts,
       body: <PostList items={cut(posts.data?.items)} />,
       count: posts.data?.items.length,
@@ -93,6 +89,7 @@ export function SearchResults({ term, tab, onMore }: { term: string; tab: Tab; o
     {
       id: 'groups' as const,
       title: 'Hội nhóm',
+      noun: 'hội nhóm',
       q: groups,
       body: <GroupList items={cut(groups.data?.items)} />,
       count: groups.data?.items.length,
@@ -100,6 +97,7 @@ export function SearchResults({ term, tab, onMore }: { term: string; tab: Tab; o
     {
       id: 'market' as const,
       title: 'Chợ',
+      noun: 'tin bán',
       q: listings,
       body: (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -113,29 +111,47 @@ export function SearchResults({ term, tab, onMore }: { term: string; tab: Tab; o
     {
       id: 'messages' as const,
       title: 'Tin nhắn',
+      noun: 'tin nhắn',
       q: messages,
       body: <MessageList items={cut(messages.data?.items)} />,
       count: messages.data?.items.length,
     },
   ].filter((s) => all || s.id === tab);
 
-  const loaded = sections.every((s) => !s.q.isPending);
-  const empty = loaded && sections.every((s) => !s.count);
-  if (empty) return <p className="text-muted">Không tìm thấy kết quả nào cho “{term}”.</p>;
+  if (sections.every((s) => s.count === 0))
+    return <EmptyState title={`Không tìm thấy kết quả nào cho “${term}”.`} hint="Thử gõ ngắn hơn hoặc dùng từ khác." />;
+  const failed = sections.filter((s) => loadFailed(s.q));
+  const allFailed = failed.length === sections.length;
 
   return (
     <div className="flex flex-col gap-4">
+      {failed.length > 0 && (
+        <LoadError
+          compact={!allFailed}
+          message={allFailed ? 'Không tìm được.' : `Không tìm được ${failed.map((s) => s.noun).join(', ')}.`}
+          retrying={failed.some((s) => s.q.isFetching)}
+          onRetry={() => failed.forEach((s) => void s.q.refetch())}
+        />
+      )}
       {sections.map((s) =>
-        s.q.isPending ? (
-          <RowSkeleton key={s.id} rows={2} />
-        ) : s.q.isError ? (
-          <ErrorNote key={s.id}>{errorMessage(s.q.error, `Không tìm được ${s.title.toLowerCase()}.`)}</ErrorNote>
-        ) : s.count ? (
+        s.count === undefined ? (
+          !failed.includes(s) && (
+            <Loading key={s.id} label="Đang tìm…">
+              <Card>
+                <RowSkeleton rows={2} />
+              </Card>
+            </Loading>
+          )
+        ) : s.count > 0 ? (
           <section key={s.id} data-testid={`search-${s.id}`} className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg font-bold text-ink">{s.title}</h2>
-              {all && (s.count ?? 0) > PREVIEW && (
-                <button type="button" onClick={() => onMore(s.id)} className="font-semibold text-info hover:underline">
+              {all && s.count > PREVIEW && (
+                <button
+                  type="button"
+                  onClick={() => onMore(s.id)}
+                  className="min-h-11 font-semibold text-info hover:underline"
+                >
                   Xem tất cả
                 </button>
               )}
@@ -150,24 +166,10 @@ export function SearchResults({ term, tab, onMore }: { term: string; tab: Tab; o
 
 function PeopleList({ items }: { items: PersonDto[] }) {
   return (
-    <Card as="div" className="p-2">
-      <ul className="flex flex-col">
+    <Card className="px-4 py-2">
+      <ul className="flex flex-col divide-y divide-line">
         {items.map((p) => (
-          <li key={p.id}>
-            <Link
-              href={`/u/${p.id}`}
-              data-testid="person"
-              className="flex items-center gap-3 rounded-lg p-2 hover:bg-hover"
-            >
-              <Avatar name={p.name} id={p.id} src={p.avatarUrl} size="md" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-bold text-ink">{p.name}</span>
-                <span className="block truncate text-sm text-muted">
-                  {[ROLE_SHORT[p.role], p.studentCode, p.department].filter(Boolean).join(' · ')}
-                </span>
-              </span>
-            </Link>
-          </li>
+          <PersonRow key={p.id} user={p} detail={personDetail(p)} />
         ))}
       </ul>
     </Card>
@@ -198,7 +200,7 @@ function MessageList({ items }: { items: MessageDto[] }) {
   const { data: conversations } = useConversations();
   const titles = new Map((conversations ?? []).map((c) => [c.id, c.title]));
   return (
-    <Card as="div" className="p-2">
+    <Card className="p-2">
       <ul className="flex flex-col">
         {items.map((m) => (
           <li key={m.id}>
