@@ -28,7 +28,7 @@ import { unique } from '../utils/collections';
 import { invalid } from '../utils/errors';
 import { OLDEST_FIRST, type PageOptions } from '../utils/pagination';
 import { escapeLike } from '../utils/text';
-import { isBlank, parseInput, parseSearch, requireText } from '../utils/validation';
+import { INVISIBLE, isBlank, parseInput, parseSearch, requireText } from '../utils/validation';
 
 export const communityInclude = {
   author: { select: { id: true, name: true } },
@@ -139,7 +139,19 @@ export function parseCommunityFields(kind: CommunityKind, input: CommunityPostIn
 
 /** Giá trên thanh địa chỉ. Khác giá của bài: là chuỗi, và nhận cả 0. */
 const requirePriceBound = (value: unknown, label: string) =>
-  requireAmount(typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN, label, 0);
+  requireAmount(typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN, `Ô "${label}"`, 0);
+
+/** Dấu câu và ký tự vô hình ở đầu hay cuối từ. */
+const EDGE = String.raw`[${INVISIBLE},;:.…!?()"“”'‘’/\-–—]+`;
+const WORD_EDGE = new RegExp(`^${EDGE}|${EDGE}$`, 'gu');
+
+const searchWords = (q: unknown): string[] =>
+  unique(
+    parseSearch(q)
+      .split(' ')
+      .map((word) => word.replace(WORD_EDGE, ''))
+      .filter(Boolean),
+  );
 
 const cannotFilter = (kind: CommunityKind, label: string) =>
   invalid(`Mục ${COMMUNITY_KIND_LABELS[kind]} không lọc được theo ${label.toLowerCase()}.`);
@@ -168,14 +180,14 @@ export function parseCommunityFilter(input: CommunityFilterInput): Prisma.Commun
   const priced = !!rule.price && !rule.payUnit;
   const gte = read(input.priceFrom, 'Giá từ', priced, requirePriceBound);
   const lte = read(input.priceTo, 'Giá đến', priced, requirePriceBound);
-  if (gte !== undefined && lte !== undefined && gte > lte) throw invalid('Giá từ không được lớn hơn giá đến.');
+  if (gte !== undefined && lte !== undefined && gte > lte) throw invalid('Ô "Giá từ" không được lớn hơn ô "Giá đến".');
   return {
     kind,
     side,
     courseId,
     price: { gte, lte },
     // Đủ mọi từ, thứ tự nào cũng được: tiêu đề, nơi và nội dung là ba ô, người tìm không biết chữ nào nằm ở ô nào.
-    AND: unique(parseSearch(input.q).split(' ')).map((word) => ({ search: { contains: escapeLike(word) } })),
+    AND: searchWords(input.q).map((word) => ({ search: { contains: escapeLike(word) } })),
   };
 }
 

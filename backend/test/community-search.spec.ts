@@ -94,6 +94,27 @@ describe('tìm và lọc bài Cộng đồng', () => {
       expect(await found('ROOM', { q: 'phong _' })).toEqual([]);
     });
 
+    it('bỏ dấu câu và ký tự vô hình ở hai đầu mỗi từ, giữ nguyên bên trong từ', async () => {
+      const room = await make('ROOM', { place: 'Hà Đông', body: 'Giá 2.5tr' });
+      const other = await make('ROOM', { place: 'Đống Đa', body: 'Giá 2x5tr' });
+      for (const q of [
+        'phòng khép, hà đông',
+        '"khép kín" (hà đông)',
+        "“khép kín” ‘hà’ 'đông'!",
+        'hà\u200b \u2060đông\u3164',
+        'phòng; hà: đông. kín?',
+        'hà , đông \u200b.',
+        'phòng - hà đông',
+        'phòng – khép… / hà —đông',
+        '2.5tr',
+        '(2.5tr),',
+      ])
+        expect([q, await found('ROOM', { q })]).toEqual([q, [room]]);
+      for (const q of [',', '"" ... ?!', '\u200b.'])
+        expect([q, await found('ROOM', { q })]).toEqual([q, [other, room]]);
+      expect(await found('ROOM', { q: '%, phòng' })).toEqual([]);
+    });
+
     it('%, _ và \\ là chữ thường, không phải ký tự đại diện', async () => {
       await make('STUDY_BUDDY', { body: 'Góp 100 nghìn' });
       const percent = await make('STUDY_BUDDY', { body: 'Đi học 100% buổi' });
@@ -245,9 +266,11 @@ describe('tìm và lọc bài Cộng đồng', () => {
   });
 
   it('giá lọc sai thì nói rõ khoảng nhận được', async () => {
-    expect((await list('ROOM', { priceFrom: '2.5' })).body.message).toBe(
-      'Giá từ phải từ 0 đến 2.000.000.000 đồng, không có số lẻ.',
-    );
+    const messageOf = async (query: Input) => (await list('ROOM', query)).body.message;
+    const range = 'phải từ 0 đến 2.000.000.000 đồng, không có số lẻ.';
+    expect(await messageOf({ priceFrom: '2.5' })).toBe(`Ô "Giá từ" ${range}`);
+    expect(await messageOf({ priceTo: 'abc' })).toBe(`Ô "Giá đến" ${range}`);
+    expect(await messageOf({ priceFrom: 2, priceTo: 1 })).toBe('Ô "Giá từ" không được lớn hơn ô "Giá đến".');
   });
 
   it('chữ tìm chỉ gồm ký tự vô hình thì coi như để trống', async () => {

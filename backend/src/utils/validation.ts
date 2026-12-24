@@ -24,14 +24,15 @@ export const trimmedText = (messages: { invalid: string; empty: string; tooLong:
 /** Postgres không lưu, không so được chuỗi có ký tự này. */
 export const isStorable = (text: string) => !text.includes('\u0000');
 
-/** Khoảng trắng và ký tự không hiện ra màn hình. \u2800 là ô chữ nổi trống. */
-const INVISIBLE = /[\s\p{Cc}\p{Cf}\p{DI}\u2800]/gu;
+/** Khoảng trắng và ký tự không hiện ra màn hình. \u2800 là ô chữ nổi trống. Để ghép vào `[...]` của biểu thức. */
+export const INVISIBLE = String.raw`\s\p{Cc}\p{Cf}\p{DI}\u2800`;
+const ONLY_INVISIBLE = new RegExp(`^[${INVISIBLE}]*$`, 'u');
 
 /** Không có gì để đọc, kể cả khi chỉ toàn ký tự vô hình. Có \u0000 thì không tính là trống, để báo là ký tự sai. */
 export const isBlank = (value: unknown) =>
   value === undefined ||
   value === null ||
-  (typeof value === 'string' && isStorable(value) && value.replace(INVISIBLE, '') === '');
+  (typeof value === 'string' && isStorable(value) && ONLY_INVISIBLE.test(value));
 
 /** Chuỗi bắt buộc của trường `label`, đã chuẩn hóa. */
 export function requireText(value: unknown, label: string, max: number): string {
