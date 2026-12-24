@@ -122,7 +122,7 @@ export class ClassesService {
     if (value === undefined || value === null || value === '') return null;
     if (typeof value !== 'string' || !isStorable(value)) throw invalid('Môn học không hợp lệ.');
     const course = await this.prisma.course.findUnique({ where: { id: value }, select: { id: true } });
-    if (!course) throw invalid('Môn học không tồn tại.');
+    if (!course) throw invalid('Không còn môn này. Hãy chọn môn khác hoặc để trống.');
     return course.id;
   }
 

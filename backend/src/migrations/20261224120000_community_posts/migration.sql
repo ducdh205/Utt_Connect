@@ -23,6 +23,7 @@ CREATE TABLE "CommunityPost" (
     "editedAt" TIMESTAMP(3),
     "doneAt" TIMESTAMP(3),
     "hiddenAt" TIMESTAMP(3),
+    "deletedAt" TIMESTAMP(3),
 
     CONSTRAINT "CommunityPost_pkey" PRIMARY KEY ("id")
 );

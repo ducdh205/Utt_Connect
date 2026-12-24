@@ -61,7 +61,7 @@ export class AttachmentsService {
       where: { id: { in: ids }, uploaderId: userId, ...UNUSED_ATTACHMENT },
     });
     if (rows.length !== ids.length || rows.some((r) => !PHOTO_MIMES.includes(r.mime))) {
-      throw invalid('Ảnh đính kèm không hợp lệ: chỉ nhận ảnh PNG hoặc JPEG do bạn tải lên và chưa dùng.');
+      throw invalid('Có ảnh không dùng được. Hãy bỏ ảnh đó rồi thêm lại ảnh PNG hoặc JPEG.');
     }
   }
 

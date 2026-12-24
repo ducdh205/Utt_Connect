@@ -84,6 +84,16 @@ describe('tìm và lọc bài Cộng đồng', () => {
       expect(await found('ROOM', { q: 'ha dong' })).toEqual([]);
     });
 
+    it('nhiều từ: bài phải có đủ mọi từ, ở ô nào và theo thứ tự nào cũng được', async () => {
+      const both = await make('ROOM');
+      await make('ROOM', { place: 'Hà Đông' });
+      await make('ROOM', { title: 'Nhà nguyên căn' });
+      for (const q of ['phòng cầu giấy', 'giay  phong cau', 'phong phong giay'])
+        expect([q, await found('ROOM', { q })]).toEqual([q, [both]]);
+      expect(await found('ROOM', { q: 'phong 100%' })).toEqual([]);
+      expect(await found('ROOM', { q: 'phong _' })).toEqual([]);
+    });
+
     it('%, _ và \\ là chữ thường, không phải ký tự đại diện', async () => {
       await make('STUDY_BUDDY', { body: 'Góp 100 nghìn' });
       const percent = await make('STUDY_BUDDY', { body: 'Đi học 100% buổi' });
@@ -232,6 +242,17 @@ describe('tìm và lọc bài Cộng đồng', () => {
   ])('?%s → 422', async (query) => {
     const res = await viewer.get(`${POSTS}?${query}`);
     expect([res.status, res.body.code]).toEqual([422, 'VALIDATION']);
+  });
+
+  it('giá lọc sai thì nói rõ khoảng nhận được', async () => {
+    expect((await list('ROOM', { priceFrom: '2.5' })).body.message).toBe(
+      'Giá từ phải từ 0 đến 2.000.000.000 đồng, không có số lẻ.',
+    );
+  });
+
+  it('chữ tìm chỉ gồm ký tự vô hình thì coi như để trống', async () => {
+    const id = await make('ROOM');
+    expect(await found('ROOM', { q: '\u200b\u3164' })).toEqual([id]);
   });
 
   it('chữ tìm đúng 100 ký tự thì nhận', async () => {

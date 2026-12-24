@@ -826,7 +826,10 @@ model CommunityPost {
   editedAt   DateTime?
   /// Tác giả đánh dấu đã xong: rời danh sách chung, ai có link vẫn đọc được.
   doneAt     DateTime?
+  /// Bài không còn hiện với ai: tác giả xóa, hoặc kiểm duyệt viên xóa hay ẩn.
   hiddenAt   DateTime?
+  /// Tác giả tự xóa; luôn đi cùng hiddenAt. Có thì kiểm duyệt viên không bỏ ẩn được.
+  deletedAt  DateTime?
 
   author User            @relation(fields: [authorId], references: [id])
   course Course?         @relation(fields: [courseId], references: [id])

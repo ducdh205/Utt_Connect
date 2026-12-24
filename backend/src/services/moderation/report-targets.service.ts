@@ -3,7 +3,7 @@ import { communityReportType, type ReportTargetPreview, type ReportTargetType } 
 import { CLOCK, type Clock } from '../../config/clock';
 import { PrismaService } from '../../config/prisma.service';
 import { communityInclude, toPhotoDtos } from '../../models/community.model';
-import { notFound } from '../../utils/errors';
+import { conflict, notFound } from '../../utils/errors';
 import { excerpt } from '../../utils/text';
 import { ChatAccessService } from '../chat/chat-access.service';
 import { MessageActionsService } from '../chat/message-actions.service';
@@ -243,11 +243,16 @@ export class ReportTargetsService {
       find: async (id) => {
         const post = await this.prisma.communityPost.findUnique({ where: { id }, include: communityInclude });
         if (!post || communityReportType(post.kind) !== type) return null;
-        const summary = excerpt([post.title, post.body].filter(Boolean).join(': '));
+        const heading = [post.title, post.place].filter(Boolean).join(', ');
+        const summary = [heading, excerpt(post.body)].filter(Boolean).join(': ');
         return { authorId: post.authorId, summary, hidden: !!post.hiddenAt, photos: toPhotoDtos(post) };
       },
       visibleTo: async (userId, id) => !!(await this.community.find(userId, id)),
-      update: (args) => this.prisma.communityPost.updateMany(args),
+      update: async ({ where, data }) => {
+        if (data.hiddenAt) return this.prisma.communityPost.updateMany({ where, data });
+        const { count } = await this.prisma.communityPost.updateMany({ where: { ...where, deletedAt: null }, data });
+        if (!count) throw conflict('Tác giả đã xóa bài này nên không bỏ ẩn được.');
+      },
     });
   }
 

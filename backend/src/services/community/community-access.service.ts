@@ -59,9 +59,13 @@ export class CommunityAccessService {
   }
 
   /** Khóa dòng của bài tới hết giao dịch rồi đọc lại; bài vừa bị xóa hay ẩn thì 404. Gọi sau `requireOwn`. */
-  async lock(tx: Prisma.TransactionClient, id: string): Promise<CommunityRow> {
+  async lock(tx: Prisma.TransactionClient, id: string) {
     await tx.$executeRaw`SELECT 1 FROM "CommunityPost" WHERE "id" = ${id} FOR UPDATE`;
-    const post = await tx.communityPost.findFirst({ where: { id, hiddenAt: null }, include: communityInclude });
+    const post = await tx.communityPost.findFirst({
+      where: { id, hiddenAt: null },
+      // Chỉ một quan hệ: Prisma đọc nhiều quan hệ song song, trong giao dịch thì chỉ có một kết nối.
+      include: { photos: communityInclude.photos },
+    });
     if (!post) throw notFound(POST_NOT_FOUND);
     return post;
   }

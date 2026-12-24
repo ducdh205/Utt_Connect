@@ -109,32 +109,72 @@ describe('bài Cộng đồng: đăng, xem, sửa, xóa, liên hệ', () => {
     });
 
     it.each<[CommunityKind, string, string, string]>([
-      ['TUTOR', 'OFFER', 'side', 'Bên đăng'],
-      ['ROOM', 'OFFER', 'side', 'Bên đăng'],
       ['ROOM', 'OFFER', 'title', 'Tiêu đề'],
       ['ROOM', 'OFFER', 'place', 'Khu vực'],
       ['ROOM', 'SEEK', 'place', 'Khu vực'],
       ['ROOM', 'OFFER', 'price', 'Giá mỗi tháng'],
-      ['ROOMMATE', 'OFFER', 'side', 'Bên đăng'],
       ['ROOMMATE', 'OFFER', 'title', 'Tiêu đề'],
       ['ROOMMATE', 'OFFER', 'place', 'Khu vực'],
       ['ROOMMATE', 'SEEK', 'place', 'Khu vực'],
       ['ROOMMATE', 'OFFER', 'price', 'Giá mỗi người mỗi tháng'],
-      ['LOST_FOUND', 'OFFER', 'side', 'Bên đăng'],
       ['LOST_FOUND', 'OFFER', 'title', 'Tiêu đề'],
       ['LOST_FOUND', 'OFFER', 'place', 'Nơi nhặt được'],
       ['LOST_FOUND', 'SEEK', 'place', 'Nơi mất'],
       ['LOST_FOUND', 'OFFER', 'happenedOn', 'Ngày nhặt được'],
       ['LOST_FOUND', 'SEEK', 'happenedOn', 'Ngày mất'],
-      ['JOB', 'OFFER', 'side', 'Bên đăng'],
       ['JOB', 'SEEK', 'title', 'Tiêu đề'],
       ['STUDY_BUDDY', '', 'body', 'Nội dung'],
       ['JOB', 'OFFER', 'body', 'Nội dung'],
     ])('%s bên "%s" thiếu %s → 422 nêu tên ô "%s"', async (kind, side, field, label) => {
-      for (const missing of [undefined, null, '  ']) {
+      for (const missing of [
+        undefined,
+        null,
+        '  ',
+        ...(field === 'price' ? [] : ['\u200b', '\u3164 \ufe0f\u2060', '\u2800']),
+      ]) {
         const res = await post(kind, { side: side || undefined, [field]: missing });
         expect([res.status, res.body.message]).toEqual([422, `${label} không được để trống.`]);
       }
+    });
+
+    it.each<[CommunityKind, string]>([
+      ['TUTOR', 'Hãy chọn Nhận dạy hoặc Cần gia sư.'],
+      ['ROOM', 'Hãy chọn Cho thuê hoặc Cần thuê.'],
+      ['ROOMMATE', 'Hãy chọn Có phòng, tìm người hoặc Tìm chỗ ở.'],
+      ['LOST_FOUND', 'Hãy chọn Nhặt được hoặc Bị mất.'],
+      ['JOB', 'Hãy chọn Tuyển người hoặc Tìm việc.'],
+    ])('%s thiếu bên đăng → 422 "%s"', async (kind, message) => {
+      for (const side of [undefined, null, ' ']) {
+        const res = await post(kind, { side });
+        expect([res.status, res.body.message]).toEqual([422, message]);
+      }
+    });
+
+    it('chữ có emoji ghép, dấu nối không in được: giữ nguyên từng ký tự', async () => {
+      const text = 'Nhà 👨‍👩‍👧 ❤️ vui\u200bvẻ';
+      expect(await make('ROOM', { title: text, place: text, body: text })).toMatchObject({
+        title: text,
+        place: text,
+        body: text,
+      });
+      expect((await make('STUDY_BUDDY', { body: '👍🏽' })).body).toBe('👍🏽');
+    });
+
+    it.each<[CommunityKind, Input, string]>([
+      ['JOB', { price: 25_000 }, 'Hãy chọn lương tính theo giờ, ca hay tháng.'],
+      ['JOB', { payUnit: 'HOUR' }, 'Hãy ghi số tiền lương, hoặc bỏ chọn theo giờ, ca, tháng.'],
+      ['JOB', { price: 0, payUnit: 'HOUR' }, 'Lương phải từ 1 đến 2.000.000.000 đồng, không có số lẻ.'],
+      ['ROOM', { price: 2.5 }, 'Giá mỗi tháng phải từ 1 đến 2.000.000.000 đồng, không có số lẻ.'],
+      ['LOST_FOUND', { happenedOn: '2026-12-09' }, 'Ngày mất không đúng. Hãy chọn ngày từ năm 2000 tới hôm nay.'],
+      ['LOST_FOUND', { happenedOn: '1999-12-31' }, 'Ngày mất không đúng. Hãy chọn ngày từ năm 2000 tới hôm nay.'],
+      ['TUTOR', { courseId: NIL }, 'Không còn môn này. Hãy chọn môn khác hoặc để trống.'],
+      ['ROOM', { title: 'Phòng vcl' }, 'Tiêu đề có từ không phù hợp ("vcl").'],
+      ['ROOM', { place: 'vcl' }, 'Khu vực có từ không phù hợp ("vcl").'],
+      ['LOST_FOUND', { place: 'vcl' }, 'Nơi mất có từ không phù hợp ("vcl").'],
+      ['ROOM', { body: 'Đẹp VCL' }, 'Nội dung có từ không phù hợp ("VCL").'],
+    ])('%s %j → 422 "%s"', async (kind, change, message) => {
+      const res = await post(kind, change);
+      expect([res.status, res.body.message]).toEqual([422, message]);
     });
 
     it.each(['ROOM', 'ROOMMATE'] as const)('%s bên cần: không ghi giá vẫn đăng được', async (kind) => {
@@ -286,7 +326,11 @@ describe('bài Cộng đồng: đăng, xem, sửa, xóa, liên hệ', () => {
       const { id } = await make('ROOM');
       expect((await edit(id, { body: 'Sửa trộm' }, viewer)).status).toBe(403);
       expect((await edit(id, { body: 'Sửa trộm' }, mod)).status).toBe(403);
-      expect((await edit(id, { kind: 'ROOMMATE' })).status).toBe(422);
+      const moved = await edit(id, { kind: 'ROOMMATE' });
+      expect([moved.status, moved.body.message]).toEqual([
+        422,
+        'Không đổi được mục của bài đã đăng. Hãy đăng bài mới ở mục đúng.',
+      ]);
       expect((await edit(NIL, { body: 'x' })).status).toBe(404);
       expect((await get(id)).body).toMatchObject({ kind: 'ROOM', body: 'Gần trường', editedAt: null });
     });
@@ -407,6 +451,17 @@ describe('bài Cộng đồng: đăng, xem, sửa, xóa, liên hệ', () => {
       expect((await direct()).status).toBe(403);
     });
 
+    it('người đăng bị khóa tài khoản → 404 nói rõ lý do, không tạo hội thoại', async () => {
+      const { id } = await make('ROOM');
+      await ctx.prisma.user.update({ where: { id: ids.author }, data: { status: 'LOCKED' } });
+      const res = await contact(id);
+      expect([res.status, res.body.message]).toEqual([
+        404,
+        'Người đăng hiện không dùng được tài khoản, nên bạn chưa nhắn được.',
+      ]);
+      expect(await ctx.prisma.conversation.count()).toBe(0);
+    });
+
     it('hai bài của cùng một người mở cùng một hội thoại; tự liên hệ → 422; bài không có → 404', async () => {
       const [a, b] = [await make('ROOM'), await make('TUTOR')];
       expect((await contact(a.id)).body.id).toBe((await contact(b.id)).body.id);
@@ -433,6 +488,85 @@ describe('bài Cộng đồng: đăng, xem, sửa, xóa, liên hệ', () => {
       expect((await get(id)).status).toBe(200);
       const log = await ctx.prisma.auditLog.findMany({ where: { targetType: 'CommunityPost', targetId: id } });
       expect(log.map((l) => l.action).sort()).toEqual(['community_post.hide', 'community_post.unhide']);
+    });
+
+    describe('tác giả đã tự xóa thì không bỏ ẩn được', () => {
+      const act = (reportId: string, action: string) =>
+        mod.post(`/api/moderation/reports/${reportId}/${action}`).send({});
+      const row = (id: string) => ctx.prisma.communityPost.findUniqueOrThrow({ where: { id } });
+      const hiddenByAuthor = { hiddenAt: expect.any(Date), deletedAt: expect.any(Date) };
+      async function expectStaysDeleted(id: string, reportId: string) {
+        expect(await row(id)).toMatchObject(hiddenByAuthor);
+        const before = await ctx.prisma.report.findUniqueOrThrow({ where: { id: reportId } });
+        expect(before.status).toBe('RESOLVED');
+        const res = await act(reportId, 'unhide');
+        expect([res.status, res.body.message]).toEqual([409, 'Tác giả đã xóa bài này nên không bỏ ẩn được.']);
+        expect(await row(id)).toMatchObject(hiddenByAuthor);
+        expect(await ctx.prisma.report.findUnique({ where: { id: reportId } })).toEqual(before);
+        expect(await ctx.prisma.auditLog.count({ where: { action: 'community_post.unhide' } })).toBe(0);
+        expect((await get(id)).status).toBe(404);
+      }
+
+      it.each(['TUTOR', 'ROOM'] as const)('%s: xóa trước, kiểm duyệt viên ẩn sau', async (kind) => {
+        const { id } = await make(kind);
+        const { id: reportId } = (await report(communityReportType(kind), id)).body;
+        expect((await remove(id)).status).toBe(200);
+        expect((await act(reportId, 'hide')).status).toBe(200);
+        await expectStaysDeleted(id, reportId);
+      });
+
+      it('kiểm duyệt viên ẩn trước, tác giả xóa sau; xóa lần nữa → 404', async () => {
+        const { id } = await make('ROOM');
+        const { id: reportId } = (await report('CLASSIFIED', id)).body;
+        await act(reportId, 'hide');
+        expect((await row(id)).deletedAt).toBeNull();
+        expect((await remove(id)).status).toBe(200);
+        expect((await remove(id)).status).toBe(404);
+        await expectStaysDeleted(id, reportId);
+      });
+
+      it('tác giả xóa đúng lúc kiểm duyệt viên vừa ẩn', async () => {
+        const { id } = await make('ROOM');
+        const { id: reportId } = (await report('CLASSIFIED', id)).body;
+        const statuses = await whileLocked(ctx.prisma, 'CommunityPost', id, [
+          () => act(reportId, 'hide').then((r) => r.status),
+          () => remove(id).then((r) => r.status),
+        ]);
+        expect(statuses).toEqual([200, 200]);
+        await expectStaysDeleted(id, reportId);
+      });
+
+      it('bỏ ẩn đúng lúc tác giả vừa xóa → 409, bài vẫn là đã xóa', async () => {
+        const { id } = await make('ROOM');
+        const { id: reportId } = (await report('CLASSIFIED', id)).body;
+        await act(reportId, 'hide');
+        const [status] = await whileLocked(
+          ctx.prisma,
+          'CommunityPost',
+          id,
+          [() => act(reportId, 'unhide').then((r) => r.status)],
+          (tx) => tx.communityPost.update({ where: { id }, data: { deletedAt: ctx.clock.now() } }),
+        );
+        expect(status).toBe(409);
+        await expectStaysDeleted(id, reportId);
+      });
+
+      it('kiểm duyệt viên xóa bằng nút Xóa thì không tính là tác giả xóa, bỏ ẩn được', async () => {
+        const { id } = await make('ROOM');
+        const { id: reportId } = (await report('CLASSIFIED', id)).body;
+        await remove(id, mod);
+        expect((await row(id)).deletedAt).toBeNull();
+        await act(reportId, 'hide');
+        expect((await act(reportId, 'unhide')).status).toBe(200);
+        expect((await get(id)).status).toBe(200);
+      });
+    });
+
+    it('tóm tắt có cả nơi, dù tiêu đề và nội dung dài', async () => {
+      const [title, place] = ['t'.repeat(120), 'n'.repeat(100)];
+      const { id } = await make('ROOM', { title, place, body: 'b'.repeat(2000) });
+      const { summary } = (await report('CLASSIFIED', id)).body.target;
+      expect(summary).toBe(`${title}, ${place}: ${'b'.repeat(200)}…`);
     });
 
     it('ký tự \\u0000 trong lý do hoặc mã nội dung → 422', async () => {

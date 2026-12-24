@@ -113,7 +113,7 @@ describe('migration gộp bài Cộng đồng', () => {
     );
     const blank = await db.query(`
       SELECT 1 FROM "CommunityPost"
-      WHERE num_nonnulls("side", "price", "payUnit", "place", "happenedOn", "editedAt", "doneAt") = 0`);
+      WHERE num_nonnulls("side", "price", "payUnit", "place", "happenedOn", "editedAt", "doneAt", "deletedAt") = 0`);
     expect(blank.rowCount).toBe(4);
 
     expect((await db.query('SELECT * FROM "Report"')).rows).toEqual(reports);

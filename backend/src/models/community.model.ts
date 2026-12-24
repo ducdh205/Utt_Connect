@@ -11,6 +11,7 @@ import {
   COMMUNITY_SIDES,
   COMMUNITY_TITLE_MAX,
   fieldLabel,
+  findProfanity,
   isRequired,
   PAY_UNITS,
   toSearch,
@@ -23,9 +24,10 @@ import {
 } from '@utt/shared';
 import { z } from 'zod';
 import type { Prisma } from '../generated/prisma/client';
+import { unique } from '../utils/collections';
 import { invalid } from '../utils/errors';
 import { OLDEST_FIRST, type PageOptions } from '../utils/pagination';
-import { assertClean, escapeLike } from '../utils/text';
+import { escapeLike } from '../utils/text';
 import { isBlank, parseInput, parseSearch, requireText } from '../utils/validation';
 
 export const communityInclude = {
@@ -63,17 +65,27 @@ function requireOneOf<T extends string>(value: unknown, allowed: readonly T[], l
 
 export const requireKind = (value: unknown): CommunityKind => requireOneOf(value, COMMUNITY_KINDS, 'Mục');
 
-function requirePrice(value: unknown, label: string): number {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > COMMUNITY_PRICE_MAX)
-    throw invalid(`${label} phải là số nguyên từ 1 đến ${COMMUNITY_PRICE_MAX.toLocaleString('vi-VN')} đồng.`);
+function requireAmount(value: unknown, label: string, min: number): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > COMMUNITY_PRICE_MAX)
+    throw invalid(`${label} phải từ ${min} đến ${COMMUNITY_PRICE_MAX.toLocaleString('vi-VN')} đồng, không có số lẻ.`);
   return value;
+}
+
+const requirePrice = (value: unknown, label: string) => requireAmount(value, label, 1);
+
+/** Chữ hiện ra cho người khác đọc. */
+function requireCleanText(value: unknown, label: string, max: number): string {
+  const text = requireText(value, label, max);
+  const word = findProfanity(text);
+  if (word) throw invalid(`${label} có từ không phù hợp ("${word}").`);
+  return text;
 }
 
 /** Ngày có thật, từ năm 2000 tới `today`. */
 function requirePastDay(value: unknown, label: string, today: string): string {
   const day = typeof value === 'string' && /^2\d{3}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00Z`) : null;
-  if (!day || Number.isNaN(day.getTime()) || dayOf(day) !== value) throw invalid(`${label} không hợp lệ.`);
-  if (value > today) throw invalid(`${label} không được ở tương lai.`);
+  if (!day || Number.isNaN(day.getTime()) || dayOf(day) !== value || value > today)
+    throw invalid(`${label} không đúng. Hãy chọn ngày từ năm 2000 tới hôm nay.`);
   return value;
 }
 
@@ -100,35 +112,34 @@ export function parseCommunityFields(kind: CommunityKind, input: CommunityPostIn
     if (label === null) throw invalid(`Bài gửi lên có ô không thuộc mục ${COMMUNITY_KIND_LABELS[kind]}.`);
     return parse(value, label);
   };
-  const side = read(input.side, rule.sides && COMMUNITY_SIDE_LABEL, !!rule.sides, (value, label) =>
+  const side = read(input.side, rule.sides && COMMUNITY_SIDE_LABEL, false, (value, label) =>
     requireOneOf(value, COMMUNITY_SIDES, label),
   );
+  if (rule.sides && !side) throw invalid(`Hãy chọn ${COMMUNITY_SIDES.map((s) => rule.sides![s]).join(' hoặc ')}.`);
   const readField = <T>(value: unknown, field: CommunityField | null, parse: (value: unknown, label: string) => T) =>
     read(value, field && fieldLabel(field, side), isRequired(field, side), parse);
 
   const title = read(input.title, rule.title ? 'Tiêu đề' : null, rule.title, (value, label) =>
-    requireText(value, label, COMMUNITY_TITLE_MAX),
+    requireCleanText(value, label, COMMUNITY_TITLE_MAX),
   );
-  const place = readField(input.place, rule.place, (value, label) => requireText(value, label, COMMUNITY_PLACE_MAX));
+  const place = readField(input.place, rule.place, (value, label) =>
+    requireCleanText(value, label, COMMUNITY_PLACE_MAX),
+  );
   const happenedOn = readField(input.happenedOn, rule.date, (value, label) => requirePastDay(value, label, today));
   const price = readField(input.price, rule.price, requirePrice);
-  const payUnit = read(input.payUnit, rule.payUnit ? 'Đơn vị' : null, rule.payUnit && price !== null, (value, label) =>
+  const payUnit = read(input.payUnit, rule.payUnit ? 'Đơn vị' : null, false, (value, label) =>
     requireOneOf(value, PAY_UNITS, label),
   );
-  if (payUnit && price === null) throw invalid('Đã chọn đơn vị thì phải ghi số tiền.');
+  if (rule.payUnit && price !== null && !payUnit) throw invalid('Hãy chọn lương tính theo giờ, ca hay tháng.');
+  if (payUnit && price === null) throw invalid('Hãy ghi số tiền lương, hoặc bỏ chọn theo giờ, ca, tháng.');
   const courseId = read(input.courseId, rule.course ? COURSE_LABEL : null, false, parseCourseId);
-  const body = requireText(input.body, 'Nội dung', COMMUNITY_BODY_MAX);
-  assertClean(title, place, body);
+  const body = requireCleanText(input.body, 'Nội dung', COMMUNITY_BODY_MAX);
   return { side, title, body, courseId, price, payUnit, place, happenedOn };
 }
 
 /** Giá trên thanh địa chỉ. Khác giá của bài: là chuỗi, và nhận cả 0. */
-function requirePriceBound(value: unknown, label: string): number {
-  const price = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN;
-  if (!(price <= COMMUNITY_PRICE_MAX))
-    throw invalid(`${label} phải là số nguyên từ 0 đến ${COMMUNITY_PRICE_MAX.toLocaleString('vi-VN')} đồng.`);
-  return price;
-}
+const requirePriceBound = (value: unknown, label: string) =>
+  requireAmount(typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN, label, 0);
 
 const cannotFilter = (kind: CommunityKind, label: string) =>
   invalid(`Mục ${COMMUNITY_KIND_LABELS[kind]} không lọc được theo ${label.toLowerCase()}.`);
@@ -158,13 +169,13 @@ export function parseCommunityFilter(input: CommunityFilterInput): Prisma.Commun
   const gte = read(input.priceFrom, 'Giá từ', priced, requirePriceBound);
   const lte = read(input.priceTo, 'Giá đến', priced, requirePriceBound);
   if (gte !== undefined && lte !== undefined && gte > lte) throw invalid('Giá từ không được lớn hơn giá đến.');
-  const needle = parseSearch(input.q);
   return {
     kind,
     side,
     courseId,
     price: { gte, lte },
-    search: { contains: escapeLike(needle) },
+    // Đủ mọi từ, thứ tự nào cũng được: tiêu đề, nơi và nội dung là ba ô, người tìm không biết chữ nào nằm ở ô nào.
+    AND: unique(parseSearch(input.q).split(' ')).map((word) => ({ search: { contains: escapeLike(word) } })),
   };
 }
 
@@ -179,7 +190,7 @@ export const parsePhotoIds = (value: unknown): string[] => parseInput(photoIdsSc
 
 export const dayOf = (date: Date): string => date.toISOString().slice(0, 10);
 
-export const fieldsOf = (p: CommunityRow): CommunityFields => ({
+export const fieldsOf = (p: Pick<CommunityRow, keyof CommunityFields>): CommunityFields => ({
   side: p.side,
   title: p.title,
   body: p.body,

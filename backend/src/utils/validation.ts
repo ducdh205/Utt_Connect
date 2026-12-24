@@ -24,13 +24,19 @@ export const trimmedText = (messages: { invalid: string; empty: string; tooLong:
 /** Postgres không lưu, không so được chuỗi có ký tự này. */
 export const isStorable = (text: string) => !text.includes('\u0000');
 
+/** Khoảng trắng và ký tự không hiện ra màn hình. \u2800 là ô chữ nổi trống. */
+const INVISIBLE = /[\s\p{Cc}\p{Cf}\p{DI}\u2800]/gu;
+
+/** Không có gì để đọc, kể cả khi chỉ toàn ký tự vô hình. Có \u0000 thì không tính là trống, để báo là ký tự sai. */
 export const isBlank = (value: unknown) =>
-  value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
+  value === undefined ||
+  value === null ||
+  (typeof value === 'string' && isStorable(value) && value.replace(INVISIBLE, '') === '');
 
 /** Chuỗi bắt buộc của trường `label`, đã chuẩn hóa. */
 export function requireText(value: unknown, label: string, max: number): string {
   const text = typeof value === 'string' ? value.normalize('NFC').trim() : '';
-  if (!text) throw invalid(`${label} không được để trống.`);
+  if (isBlank(text)) throw invalid(`${label} không được để trống.`);
   if (text.length > max) throw invalid(`${label} tối đa ${max} ký tự.`);
   if (!isStorable(text)) throw invalid(`${label} có ký tự không hợp lệ.`);
   return text;

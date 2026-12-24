@@ -20,7 +20,7 @@ import {
   type CommunityPostInput,
   type CommunityRow,
 } from '../../models/community.model';
-import { conflict, invalid } from '../../utils/errors';
+import { conflict, invalid, notFound } from '../../utils/errors';
 import { clampLimit, cursorPage, NEWEST_FIRST, olderThanCursor, type PageOptions } from '../../utils/pagination';
 import { VN_OFFSET_MS } from '../../utils/time';
 import { AttachmentsService } from '../chat/attachments.service';
@@ -52,14 +52,14 @@ export class CommunityPostsService {
     const fields = parseCommunityFields(kind, input, this.today());
     const photoIds = parsePhotoIds(input.photoIds);
     await this.classes.findCourseId(fields.courseId);
-    const post = await this.prisma.$transaction(async (tx) => {
+    const id = await this.prisma.$transaction(async (tx) => {
       const { id } = await tx.communityPost.create({
         data: { authorId: userId, kind, ...toColumns(fields), createdAt: this.clock.now() },
       });
       await this.attachPhotos(tx, userId, id, photoIds);
-      return tx.communityPost.findUniqueOrThrow({ where: { id }, include: communityInclude });
+      return id;
     });
-    return this.toDto(userId, post);
+    return this.get(userId, id);
   }
 
   async get(userId: string, id: string): Promise<CommunityPostDto> {
@@ -97,10 +97,11 @@ export class CommunityPostsService {
   async update(userId: string, id: string, input: CommunityPostInput): Promise<CommunityPostDto> {
     const { kind } = await this.access.requireOwn(userId, id);
     await this.safety.assertNotRestricted(userId, 'POST');
-    if (input.kind !== undefined && input.kind !== kind) throw invalid('Không đổi được mục của bài đã đăng.');
+    if (input.kind !== undefined && input.kind !== kind)
+      throw invalid('Không đổi được mục của bài đã đăng. Hãy đăng bài mới ở mục đúng.');
     await this.classes.findCourseId(parseCourseId(input.courseId));
     const photoIds = input.photoIds === undefined ? null : parsePhotoIds(input.photoIds);
-    const { post, dropped } = await this.prisma.$transaction(async (tx) => {
+    const dropped = await this.prisma.$transaction(async (tx) => {
       const before = await this.access.lock(tx, id);
       const old = fieldsOf(before);
       const names = Object.keys(old) as (keyof CommunityFields)[];
@@ -108,19 +109,17 @@ export class CommunityPostsService {
       const fields = parseCommunityFields(kind, merged, this.today());
       const dropped = photoIds ? before.photos.filter((p) => !photoIds.includes(p.id)) : [];
       const added = photoIds ? photoIds.filter((photoId) => !before.photos.some((p) => p.id === photoId)) : [];
-      if (names.every((n) => fields[n] === old[n]) && !dropped.length && !added.length)
-        return { post: before, dropped };
+      if (names.every((n) => fields[n] === old[n]) && !dropped.length && !added.length) return [];
       await this.attachPhotos(tx, userId, id, added);
       await tx.attachment.deleteMany({ where: { id: { in: dropped.map((p) => p.id) } } });
-      const post = await tx.communityPost.update({
+      await tx.communityPost.update({
         where: { id },
         data: { ...toColumns(fields), editedAt: this.clock.now() },
-        include: communityInclude,
       });
-      return { post, dropped };
+      return dropped;
     });
     await this.attachments.removeFiles(dropped);
-    return this.toDto(userId, post);
+    return this.get(userId, id);
   }
 
   /** Bài rời danh sách chung và hết nhận liên hệ. Đã xong rồi thì giữ nguyên lúc xong. */
@@ -144,20 +143,28 @@ export class CommunityPostsService {
     return this.get(userId, id);
   }
 
+  /** Tác giả xóa được cả bài đang bị ẩn, để sau đó không ai bỏ ẩn được nữa. */
   async remove(actorId: string, id: string): Promise<void> {
-    const post = await this.access.requireVisible(actorId, id);
-    const byStaff = await this.users.actsAsStaff(actorId, post.authorId, 'Bạn chỉ xóa được bài đăng của mình.');
+    const now = this.clock.now();
+    const own = await this.prisma.communityPost.updateMany({
+      where: { id, authorId: actorId, deletedAt: null },
+      data: { hiddenAt: now, deletedAt: now },
+    });
+    if (own.count) return;
+    await this.access.requireVisible(actorId, id);
+    await this.users.assertStaff(actorId, 'Bạn chỉ xóa được bài đăng của mình.');
     const { count } = await this.prisma.communityPost.updateMany({
       where: { id, hiddenAt: null },
-      data: { hiddenAt: this.clock.now() },
+      data: { hiddenAt: now },
     });
-    if (byStaff && count)
-      await this.safety.audit(actorId, 'community_post.hide', 'CommunityPost', id, { via: 'delete' });
+    if (count) await this.safety.audit(actorId, 'community_post.hide', 'CommunityPost', id, { via: 'delete' });
   }
 
   async contact(userId: string, id: string): Promise<ConversationDto> {
     const { authorId, doneAt } = await this.access.requireVisible(userId, id);
     if (doneAt && authorId !== userId) throw conflict('Bài này đã xong.');
+    if ((await this.users.findById(authorId))?.status !== 'ACTIVE')
+      throw notFound('Người đăng hiện không dùng được tài khoản, nên bạn chưa nhắn được.');
     return this.conversations.contactAuthor(userId, authorId);
   }
 

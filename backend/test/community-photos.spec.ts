@@ -122,6 +122,14 @@ describe('ảnh trong bài Cộng đồng', () => {
       expect(await photosOf(id)).toEqual([photo]);
     });
 
+    it('ảnh không dùng được thì nói cách sửa', async () => {
+      const res = await post([await upload(viewer)]);
+      expect([res.status, res.body.message]).toEqual([
+        422,
+        'Có ảnh không dùng được. Hãy bỏ ảnh đó rồi thêm lại ảnh PNG hoặc JPEG.',
+      ]);
+    });
+
     it('hai lần đăng cùng lúc cùng một ảnh: đúng một lần thành công', async () => {
       const photo = await upload();
       const statuses = await whileLocked(ctx.prisma, 'Attachment', photo, [
