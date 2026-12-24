@@ -1,4 +1,4 @@
-/** Thẻ phẳng: nền trắng, bo 8px, bóng nhẹ (thay cho viền). */
+/** Thẻ phẳng: nền thẻ, bo 16px, không viền, không bóng (bóng chỉ dành cho lớp nổi). */
 export function Card({
   as: Tag = 'div',
   className = '',
@@ -6,7 +6,7 @@ export function Card({
   ...rest
 }: { as?: 'div' | 'section' | 'article' | 'aside' | 'li' } & React.HTMLAttributes<HTMLElement>) {
   return (
-    <Tag className={`rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] ${className}`} {...rest}>
+    <Tag className={`rounded-2xl bg-surface ${className}`} {...rest}>
       {children}
     </Tag>
   );

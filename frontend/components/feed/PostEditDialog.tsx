@@ -2,6 +2,7 @@
 
 import { POST_BODY_MAX, TOPICS, TOPIC_LABELS, type PostDto, type Topic } from '@utt/shared';
 import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { ComposerDialog } from '@/components/ui/ComposerDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
@@ -64,7 +65,7 @@ export function PostEditDialog({
         <select
           value={topic}
           onChange={(e) => setTopic(e.target.value as Topic)}
-          className="min-h-9 rounded-md bg-hover px-2 text-sm font-semibold text-ink"
+          className="min-h-11 rounded-lg bg-hover px-2 text-sm font-semibold text-ink"
         >
           {TOPICS.map((t) => (
             <option key={t} value={t}>
@@ -80,7 +81,7 @@ export function PostEditDialog({
         maxLength={POST_BODY_MAX}
         rows={6}
         autoFocus
-        className="w-full resize-y rounded-lg border border-line bg-surface p-3 text-base text-ink focus:outline-none"
+        className="w-full resize-y rounded-lg border border-field bg-surface p-3 text-base text-ink"
       />
       {post.editNeedsApproval && (
         <p className="text-sm text-muted">
@@ -88,13 +89,15 @@ export function PostEditDialog({
         </p>
       )}
       {error && <ErrorNote>{error}</ErrorNote>}
-      <button
+      <Button
         type="submit"
-        disabled={busy || !body.trim()}
-        className="min-h-10 w-full rounded-md bg-accent font-bold text-on-accent disabled:bg-hover disabled:text-muted"
+        busy={busy}
+        busyLabel={post.editNeedsApproval ? 'Đang gửi…' : 'Đang lưu…'}
+        disabled={!body.trim()}
+        className="w-full"
       >
-        {post.editNeedsApproval ? (busy ? 'Đang gửi…' : 'Gửi duyệt') : busy ? 'Đang lưu…' : 'Lưu'}
-      </button>
+        {post.editNeedsApproval ? 'Gửi duyệt' : 'Lưu'}
+      </Button>
     </ComposerDialog>
   );
 }

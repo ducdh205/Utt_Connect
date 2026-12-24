@@ -4,9 +4,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { RESTRICTION_LABELS, type RestrictionDto } from '@utt/shared';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { ErrorNote } from '@/components/ui/ErrorNote';
-import { apiFetch, errorMessage } from '@/lib/api';
-import { restrictionsKey, buttonClass } from './common';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { LoadState } from '@/components/ui/LoadState';
+import { RowSkeleton } from '@/components/ui/Skeleton';
+import { apiFetch } from '@/lib/api';
+import { formatDateTime } from '@/lib/time';
+import { restrictionsKey } from './common';
 
 export function Restrictions() {
   const qc = useQueryClient();
@@ -15,30 +19,30 @@ export function Restrictions() {
     queryKey: restrictionsKey,
     queryFn: () => apiFetch<{ items: RestrictionDto[] }>('/moderation/restrictions'),
   });
-  if (q.isPending) return <p className="text-muted">Đang tải...</p>;
-  if (q.isError) return <ErrorNote>{errorMessage(q.error, 'Không tải được danh sách hạn chế.')}</ErrorNote>;
-  if (q.data.items.length === 0) return <p className="text-muted">Không có ai đang bị hạn chế.</p>;
   return (
     <>
+      <LoadState compact q={q} label="Đang tải danh sách hạn chế…" message="Không tải được danh sách hạn chế.">
+        <Card>
+          <RowSkeleton rows={2} />
+        </Card>
+      </LoadState>
+      {q.data?.items.length === 0 && <Card className="p-4 text-muted">Không có ai đang bị hạn chế.</Card>}
       <ul className="flex flex-col gap-2">
-        {q.data.items.map((r) => (
-          <li
+        {q.data?.items.map((r) => (
+          <Card
+            as="li"
             key={r.id}
             data-testid="restriction"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface p-3 shadow-[0_1px_2px_rgb(0_0_0/0.12)]"
+            className="flex flex-wrap items-center justify-between gap-2 p-4"
           >
-            <span>
+            <span className="min-w-0 break-words">
               <span className="font-bold">{r.userName}</span>: không được {RESTRICTION_LABELS[r.feature]} đến{' '}
               {formatDateTime(r.until)}
             </span>
-            <button
-              type="button"
-              onClick={() => setLifting(r)}
-              className={`${buttonClass} border border-brand bg-surface text-brand`}
-            >
+            <Button variant="outline" onClick={() => setLifting(r)}>
               Gỡ hạn chế
-            </button>
-          </li>
+            </Button>
+          </Card>
         ))}
       </ul>
       <ConfirmDialog
@@ -59,15 +63,4 @@ export function Restrictions() {
       </ConfirmDialog>
     </>
   );
-}
-
-function formatDateTime(iso: string): string {
-  return new Intl.DateTimeFormat('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(iso));
 }

@@ -1,11 +1,14 @@
 'use client';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { CLASSIFIED_KIND_LABELS, STUDY_KIND_LABELS } from '@utt/shared';
 import { Plus } from 'lucide-react';
-import { useRef, useState } from 'react';
-import { apiFetch } from '@/lib/api';
-import { PostComposer, type CourseOption } from './PostComposer';
+import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
+import { SlideIn } from '@/components/ui/SlideIn';
+import { Tabs } from '@/components/ui/Tabs';
+import { useSections } from '@/lib/sections';
+import { PostComposer } from './PostComposer';
 import { CommunityList, type Tab } from './CommunityList';
 
 const TABS: Tab[] = [
@@ -17,69 +20,44 @@ const TABS: Tab[] = [
   { id: 'job', label: CLASSIFIED_KIND_LABELS.JOB, type: 'classified', kind: 'JOB' },
 ];
 
-interface SectionItem {
-  course: CourseOption;
-}
-
 export function CommunityView() {
   const qc = useQueryClient();
   const [active, setActive] = useState(0);
   const [composing, setComposing] = useState(false);
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const tab = TABS[active];
 
-  const sections = useQuery({ queryKey: ['sections'], queryFn: () => apiFetch<{ items: SectionItem[] }>('/sections') });
-  const courses = Array.from(new Map((sections.data?.items ?? []).map((s) => [s.course.id, s.course])).values());
-
-  function onKey(e: React.KeyboardEvent, i: number) {
-    const next =
-      e.key === 'ArrowRight'
-        ? (i + 1) % TABS.length
-        : e.key === 'ArrowLeft'
-          ? (i + TABS.length - 1) % TABS.length
-          : e.key === 'Home'
-            ? 0
-            : e.key === 'End'
-              ? TABS.length - 1
-              : -1;
-    if (next < 0) return;
-    e.preventDefault();
-    setActive(next);
-    tabRefs.current[next]?.focus();
-  }
+  const sections = useSections();
+  const courses = Array.from(new Map((sections.data ?? []).map((s) => [s.course.id, s.course])).values());
 
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold text-brand">Cộng đồng</h1>
-      <div role="tablist" aria-label="Chuyên mục cộng đồng" className="-mx-4 flex gap-1 overflow-x-auto px-4">
-        {TABS.map((t, i) => (
-          <button
-            key={t.id}
-            ref={(el) => {
-              tabRefs.current[i] = el;
-            }}
-            id={`tab-${t.id}`}
-            type="button"
-            role="tab"
-            aria-selected={i === active}
-            aria-controls="community-panel"
-            tabIndex={i === active ? 0 : -1}
-            onClick={() => setActive(i)}
-            onKeyDown={(e) => onKey(e, i)}
-            className={`min-h-11 shrink-0 border-b-4 px-3 font-medium whitespace-nowrap ${i === active ? 'border-accent font-bold text-brand' : 'border-transparent text-ink'}`}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold text-brand">Cộng đồng</h1>
+        <Button aria-label={`Đăng bài: ${tab.label}`} onClick={() => setComposing(true)} className="hidden lg:grid">
+          <Plus size={20} aria-hidden />
+          Đăng bài
+        </Button>
       </div>
-      <div id="community-panel" role="tabpanel" aria-labelledby={`tab-${tab.id}`} className="flex flex-col gap-3">
-        <CommunityList key={tab.id} tab={tab} />
+      <div className="-mx-4">
+        <Tabs
+          label="Chuyên mục cộng đồng"
+          idPrefix="tab"
+          panelId="community-panel"
+          value={tab.id}
+          onChange={(id) => setActive(TABS.findIndex((t) => t.id === id))}
+          items={TABS.map((t) => ({ value: t.id, label: t.label }))}
+        />
       </div>
+      <SlideIn id={tab.id} index={active}>
+        <div id="community-panel" role="tabpanel" aria-labelledby={`tab-${tab.id}`} className="flex flex-col gap-3">
+          <CommunityList tab={tab} />
+        </div>
+      </SlideIn>
       <button
         type="button"
         aria-label={`Đăng bài: ${tab.label}`}
         onClick={() => setComposing(true)}
-        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg lg:bottom-8"
+        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-on-accent shadow-float lg:hidden"
       >
         <Plus size={28} aria-hidden />
       </button>

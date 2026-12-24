@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { SOCKET_EVENTS, type ConversationDto, type MessageDto } from '@utt/shared';
+import { SOCKET_EVENTS, type AttachmentDto, type ConversationDto, type MessageDto } from '@utt/shared';
 import { useCallback } from 'react';
 import { apiFetch } from './api';
 import { getSocket } from './socket';
@@ -17,6 +17,8 @@ const PAGE = 30;
 export const threadKey = (id: string) => ['thread', id] as const;
 export const conversationsKey = ['conversations'] as const;
 export const meKey = ['me'] as const;
+/** Số hội thoại gần đây ở cột phải và ở nút "Đoạn chat". */
+export const RECENT_CHATS = 12;
 
 const compareMessages = (a: MessageDto, b: MessageDto) =>
   a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
@@ -85,12 +87,20 @@ export function useConversation(id: string) {
 
   const loadOlder = useCallback(async () => {
     const data = qc.getQueryData<ThreadData>(threadKey(id));
-    if (!data?.olderCursor) return;
-    const page = await apiFetch<{ items: MessageDto[]; nextCursor: string | null }>(
-      `/conversations/${id}/messages?limit=${PAGE}&cursor=${encodeURIComponent(data.olderCursor)}`,
-    );
+    if (!data) return;
+    const known = new Set(data.messages.map((m) => m.id));
+    const older: MessageDto[] = [];
+    let cursor = data.olderCursor;
+    // syncThread có thể đã kéo về cả tin trước con trỏ: gặp trang toàn tin đã có thì tải tiếp, ghi một lần khi xong.
+    while (cursor && older.every((m) => known.has(m.id))) {
+      const page: { items: MessageDto[]; nextCursor: string | null } = await apiFetch(
+        `/conversations/${id}/messages?limit=${PAGE}&cursor=${encodeURIComponent(cursor)}`,
+      );
+      older.push(...page.items);
+      cursor = page.nextCursor;
+    }
     qc.setQueryData<ThreadData>(threadKey(id), (old) =>
-      old ? { messages: mergeMessages(old.messages, page.items), olderCursor: page.nextCursor } : old,
+      old ? { messages: mergeMessages(old.messages, older), olderCursor: cursor } : old,
     );
   }, [qc, id]);
 
@@ -105,8 +115,16 @@ export function useConversations() {
   });
 }
 
-export function markReadOnServer(conversationId: string, messageId: string) {
-  getSocket().emit(SOCKET_EVENTS.clientToServer.messageRead, { conversationId, messageId });
+/** Số hội thoại có tin chưa đọc. */
+export const useUnreadChats = () => useConversations().data?.filter((c) => c.unreadCount > 0).length ?? 0;
+
+/** Báo đã đọc tới tin này; máy chủ ghi xong thì làm mới số chưa đọc. */
+export function markReadOnServer(qc: QueryClient, conversationId: string, messageId: string) {
+  getSocket().emit(
+    SOCKET_EVENTS.clientToServer.messageRead,
+    { conversationId, messageId },
+    () => void qc.invalidateQueries({ queryKey: conversationsKey }),
+  );
 }
 
 /** Tài khoản hiện tại (dùng chung một cache cho mọi nơi cần biết "tôi là ai"). */
@@ -152,25 +170,18 @@ export function usePinned(conversationId: string) {
   });
 }
 
-const draftKey = (conversationId: string) => `chat-draft:${conversationId}`;
-
-/** Gửi kèm một câu soạn sẵn cho lần mở hội thoại kế tiếp (ô nhập sẽ điền sẵn, người dùng vẫn sửa được trước khi gửi). */
-export function setDraft(conversationId: string, text: string) {
-  try {
-    sessionStorage.setItem(draftKey(conversationId), text);
-  } catch {
-    /* trình duyệt chặn lưu trữ: bỏ qua, chỉ là tiện ích */
-  }
+/** Phần đang soạn dở của một hội thoại. */
+export interface Draft {
+  text: string;
+  files: AttachmentDto[];
+  replyTo: MessageDto | null;
+  /** Tệp chưa tải lên xong khi rời hội thoại: mở lại thì tải tiếp; bản ghi âm (`voice`) tải xong là gửi. */
+  uploading: { file: File; voice: boolean } | null;
 }
+const EMPTY_DRAFT: Draft = { text: '', files: [], replyTo: null, uploading: null };
+/** Chỉ trong bộ nhớ: đăng xuất hay hết phiên đều tải lại trang nên người sau không thấy. */
+const drafts = new Map<string, Draft>();
 
-/** Lấy và xóa câu soạn sẵn của hội thoại (rỗng nếu không có). */
-export function takeDraft(conversationId: string): string {
-  if (typeof window === 'undefined') return '';
-  try {
-    const t = sessionStorage.getItem(draftKey(conversationId)) ?? '';
-    sessionStorage.removeItem(draftKey(conversationId));
-    return t;
-  } catch {
-    return '';
-  }
-}
+export const getDraft = (conversationId: string): Draft => drafts.get(conversationId) ?? EMPTY_DRAFT;
+export const saveDraft = (conversationId: string, draft: Partial<Draft>): void =>
+  void drafts.set(conversationId, { ...getDraft(conversationId), ...draft });

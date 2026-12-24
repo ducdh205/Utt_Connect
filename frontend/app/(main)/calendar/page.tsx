@@ -1,71 +1,60 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
 import type { DeadlineDto } from '@utt/shared';
 import { DeadlineItem } from '@/components/classes/DeadlineList';
-import { ErrorNote } from '@/components/ui/ErrorNote';
-import { apiFetch, errorMessage } from '@/lib/api';
-import { formatDayHeading, shortDayKey, vnDayKey, vnWeekStart } from '@/lib/time';
+import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { LoadState } from '@/components/ui/LoadState';
+import { RowSkeleton } from '@/components/ui/Skeleton';
+import { useDeadlines } from '@/lib/deadlines';
+import { shortDayKey, vnWeekStart } from '@/lib/time';
 
-interface Day {
-  key: string;
-  heading: string;
-  items: DeadlineDto[];
-}
-interface Week {
-  start: string;
-  days: Day[];
-}
-
-/** Gom theo tuần (thứ Hai đến Chủ nhật), trong tuần gom theo ngày; mọi thứ theo giờ Việt Nam, đầu vào đã sắp theo hạn. */
-function groupByWeek(items: DeadlineDto[]): Week[] {
-  const weeks: Week[] = [];
+/** Gom theo tuần (thứ Hai đến Chủ nhật, giờ Việt Nam); đầu vào đã sắp theo hạn. */
+function groupByWeek(items: DeadlineDto[]): Map<string, DeadlineDto[]> {
+  const weeks = new Map<string, DeadlineDto[]>();
   for (const d of items) {
     const start = vnWeekStart(d.dueAt);
-    let week = weeks.find((w) => w.start === start);
-    if (!week) weeks.push((week = { start, days: [] }));
-    const key = vnDayKey(d.dueAt);
-    let day = week.days.find((x) => x.key === key);
-    if (!day) week.days.push((day = { key, heading: formatDayHeading(d.dueAt), items: [] }));
-    day.items.push(d);
+    weeks.set(start, [...(weeks.get(start) ?? []), d]);
   }
   return weeks;
 }
 
 export default function CalendarPage() {
-  const { data, error, isLoading } = useQuery({
-    queryKey: ['deadlines', 'mine'],
-    queryFn: () => apiFetch<{ items: DeadlineDto[] }>('/deadlines').then((r) => r.items),
-  });
-  const weeks = groupByWeek(data ?? []);
+  const q = useDeadlines();
   return (
     <section className="flex flex-col gap-4">
       <h1 className="text-2xl font-bold text-brand">Lịch hạn nộp</h1>
-      {isLoading && <p className="text-muted">Đang tải...</p>}
-      {error && <ErrorNote>{errorMessage(error, 'Không tải được lịch.')}</ErrorNote>}
-      {data && data.length === 0 && <p className="text-muted">Chưa có hạn nộp hay lịch thi nào sắp tới.</p>}
-      {weeks.map((w) => (
-        <section
-          key={w.start}
-          data-testid="calendar-week"
-          aria-label={`Tuần ${shortDayKey(w.start)} đến ${shortDayKey(w.start, 6)}`}
-          className="flex flex-col gap-3"
-        >
-          <h2 className="text-lg font-bold text-brand">
-            Tuần {shortDayKey(w.start)} – {shortDayKey(w.start, 6)}
-          </h2>
-          {w.days.map((day) => (
-            <div key={day.key} className="flex flex-col gap-2">
-              <h3 className="font-semibold text-ink">{day.heading}</h3>
-              <ul className="flex flex-col gap-2">
-                {day.items.map((d) => (
-                  <DeadlineItem key={d.id} d={d} showClass />
-                ))}
-              </ul>
-            </div>
-          ))}
-        </section>
-      ))}
+      <LoadState q={q} label="Đang tải lịch…" message="Không tải được lịch.">
+        <Card>
+          <RowSkeleton />
+        </Card>
+      </LoadState>
+      {q.data?.length === 0 && (
+        <EmptyState
+          title="Chưa có hạn nộp hay lịch thi nào sắp tới."
+          hint="Khi giảng viên đặt hạn cho lớp, bạn thấy ở đây."
+        />
+      )}
+      {[...groupByWeek(q.data ?? [])].map(([start, items]) => {
+        const [from, to] = [shortDayKey(start), shortDayKey(start, 6)];
+        return (
+          <section
+            key={start}
+            data-testid="calendar-week"
+            aria-label={`Tuần ${from} đến ${to}`}
+            className="flex flex-col gap-3"
+          >
+            <h2 className="text-lg font-bold text-brand">
+              Tuần {from} – {to}
+            </h2>
+            <ul className="flex flex-col gap-3">
+              {items.map((d) => (
+                <DeadlineItem key={d.id} d={d} showClass />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
     </section>
   );
 }

@@ -1,67 +1,74 @@
 'use client';
 
-import { CheckCircle2 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ANSWER_BODY_MAX, type QuestionDetailDto } from '@utt/shared';
+import { CheckCircle2 } from 'lucide-react';
+import { useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
+import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
+import { LoadState } from '@/components/ui/LoadState';
+import { TextSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { formatDate } from '@/lib/time';
 import { useModeration } from './useModeration';
 
-export function QuestionDetail({ id, onChanged }: { id: string; onChanged: () => void }) {
-  const [q, setQ] = useState<QuestionDetailDto | null>(null);
+/** Khóa chung: danh sách câu hỏi và từng câu. Trả lời, chọn đáp án hay xóa thì làm mới cả hai. */
+export const qaKey = ['qa'] as const;
+
+export const useQuestion = (id: string | undefined) =>
+  useQuery({
+    queryKey: [...qaKey, 'one', id],
+    queryFn: () => apiFetch<QuestionDetailDto>(`/questions/${id}`),
+    enabled: !!id,
+  });
+
+export function QuestionDetail({ id }: { id: string }) {
+  const qc = useQueryClient();
+  const query = useQuestion(id);
+  const q = query.data;
   const [error, setError] = useState<string | null>(null);
   const [body, setBody] = useState('');
-  const [busy, setBusy] = useState(false);
+  /** Việc đang chờ: gửi câu trả lời, hoặc id câu trả lời đang được chọn. */
+  const [busy, setBusy] = useState<string | null>(null);
   const mod = useModeration();
 
-  const load = useCallback(
-    () =>
-      apiFetch<QuestionDetailDto>(`/questions/${id}`)
-        .then(setQ)
-        .catch((e: unknown) => setError(errorMessage(e, 'Không tải được câu hỏi.'))),
-    [id],
-  );
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const refresh = () => qc.invalidateQueries({ queryKey: qaKey });
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
     if (busy || !body.trim()) return;
-    setBusy(true);
+    setBusy('send');
     setError(null);
     try {
       await apiFetch(`/questions/${id}/answers`, { method: 'POST', body: JSON.stringify({ body }) });
       setBody('');
-      await load();
-      onChanged();
+      await refresh();
     } catch (err) {
       setError(errorMessage(err, 'Không gửi được câu trả lời.'));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   async function accept(answerId: string) {
-    setBusy(true);
+    setBusy(answerId);
     setError(null);
     try {
       await apiFetch(`/answers/${answerId}/accept`, { method: 'POST' });
-      await load();
-      onChanged();
+      await refresh();
     } catch (err) {
       setError(errorMessage(err, 'Không chọn được câu trả lời.'));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   return (
-    <div className="flex flex-col gap-3 border-t border-line p-3" data-testid="question-detail">
-      {error && <ErrorNote>{error}</ErrorNote>}
-      {!q && !error && <p className="text-muted">Đang tải...</p>}
+    <div className="flex flex-col gap-3 border-t border-line p-4" data-testid="question-detail">
+      <LoadState q={query} label="Đang tải câu hỏi…" message="Không tải được câu hỏi.">
+        <TextSkeleton lines={3} />
+      </LoadState>
       {q && (
         <>
           <p className="break-words whitespace-pre-wrap text-ink">{q.body}</p>
@@ -70,11 +77,11 @@ export function QuestionDetail({ id, onChanged }: { id: string; onChanged: () =>
               <li
                 key={a.id}
                 data-testid="answer-item"
-                className={`rounded-lg border p-3 ${a.accepted ? 'border-accent' : 'border-line'}`}
+                className={`rounded-lg border p-3 ${a.accepted ? 'border-ok' : 'border-line'}`}
               >
                 {a.accepted && (
-                  <p className="mb-1 flex items-center gap-1 font-semibold text-brand">
-                    <CheckCircle2 size={18} aria-hidden className="text-accent" />
+                  <p className="mb-1 flex items-center gap-1 font-semibold text-ok">
+                    <CheckCircle2 size={18} aria-hidden />
                     Đáp án được chọn
                   </p>
                 )}
@@ -92,8 +99,7 @@ export function QuestionDetail({ id, onChanged }: { id: string; onChanged: () =>
                             confirm: 'Câu trả lời này sẽ không còn hiển thị với ai.',
                             onConfirm: async () => {
                               await apiFetch(`/answers/${a.id}`, { method: 'DELETE' });
-                              await load();
-                              onChanged();
+                              await refresh();
                             },
                           }
                         : undefined
@@ -104,14 +110,16 @@ export function QuestionDetail({ id, onChanged }: { id: string; onChanged: () =>
                   {a.author.name} · {formatDate(a.createdAt)}
                 </p>
                 {q.canAccept && !a.accepted && (
-                  <button
-                    type="button"
-                    disabled={busy}
+                  <Button
+                    variant="outline"
+                    busy={busy === a.id}
+                    busyLabel="Đang chọn…"
+                    disabled={!!busy}
                     onClick={() => void accept(a.id)}
-                    className="mt-2 min-h-11 rounded-lg border border-brand px-3 font-semibold text-brand disabled:opacity-60"
+                    className="mt-2"
                   >
                     Chọn là đáp án
-                  </button>
+                  </Button>
                 )}
               </li>
             ))}
@@ -125,16 +133,19 @@ export function QuestionDetail({ id, onChanged }: { id: string; onChanged: () =>
                 onChange={(e) => setBody(e.target.value)}
                 maxLength={ANSWER_BODY_MAX}
                 rows={3}
-                className="rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink"
+                className="rounded-lg border border-field bg-surface px-3 py-2 text-base text-ink"
               />
             </label>
-            <button
+            {error && <ErrorNote>{error}</ErrorNote>}
+            <Button
               type="submit"
-              disabled={busy || !body.trim()}
-              className="min-h-11 rounded-lg bg-accent px-4 font-bold text-on-accent disabled:opacity-50"
+              busy={busy === 'send'}
+              busyLabel="Đang gửi…"
+              disabled={!!busy || !body.trim()}
+              className="lg:self-end"
             >
               Gửi trả lời
-            </button>
+            </Button>
           </form>
         </>
       )}

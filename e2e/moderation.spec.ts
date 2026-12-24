@@ -91,4 +91,39 @@ test('tài khoản PENDING mở trang chính → về /pending', async ({ page }
   });
   await page.goto('/');
   await expect(page).toHaveURL(/\/pending$/);
+  // Còn yêu cầu /api/me đang đi dở lúc hết bài thì không tính là lỗi.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('đang gõ ghi chú và mở "Hạn chế" mà hàng đợi tự làm mới, có thêm báo cáo hoặc bị lỗi: không mất chữ', async ({ page }) => {
+  await loginDemo(page, 'mod@demo.test');
+  const row = (id: string, reason: string) => ({
+    id, createdAt: '2026-12-01T00:00:00Z', targetType: 'POST', targetId: 't', reason, status: 'OPEN', reporter: { id: id, name: 'An' },
+    target: { summary: 'Bài bị báo cáo', authorId: 'y', authorName: 'Bình' }, resolvedAt: null, note: null,
+  });
+  let items: object[] | null = [row('r1', 'Nội dung rác')];
+  await page.route('**/api/moderation/reports?status=OPEN*', (r) =>
+    items ? r.fulfill({ json: { items, nextCursor: null } }) : r.fulfill({ status: 500, json: { message: 'lỗi thử' } }),
+  );
+  const refresh = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+  await page.goto('/moderation');
+  const note = page.getByLabel(/^Ghi chú xử lý/);
+  await note.fill('Đang gõ dở');
+  await page.getByRole('button', { name: 'Hạn chế', exact: true }).click();
+  await page.getByLabel('Trong').selectOption({ label: '7 ngày' });
+
+  // Báo cáo mới về cùng bài đứng trước báo cáo cũ.
+  items = [row('r2', 'Lừa đảo'), row('r1', 'Nội dung rác')];
+  await refresh();
+  const count = page.getByText('2 lượt báo cáo');
+  await expect(count).toBeVisible();
+  await expect(count).not.toHaveCSS('background-color', 'rgb(247, 148, 33)');
+  await expect(note).toHaveValue('Đang gõ dở');
+  await expect(page.getByLabel('Trong')).toHaveValue('168');
+
+  items = null;
+  await refresh();
+  await expect(page.getByText('Không cập nhật được.', { exact: false })).toBeVisible();
+  await expect(note).toHaveValue('Đang gõ dở');
+  await expect(page.getByLabel('Trong')).toHaveValue('168');
 });

@@ -61,9 +61,12 @@ export function onDelivered(l: (m: MessageDto) => void): () => void {
 function schedule() {
   if (timer) clearTimeout(timer);
   timer = null;
-  const due = [...items.values()].filter((e) => e.status === 'pending').map((e) => e.nextAttemptAt);
-  if (due.length === 0) return;
-  timer = setTimeout(() => void flush(), Math.max(0, Math.min(...due) - Date.now()));
+  // Chỉ tính tin đầu của mỗi hội thoại, các tin sau phải đợi nó.
+  const due = new Map<string, number>();
+  for (const e of snapshot)
+    if (e.status === 'pending' && !due.has(e.conversationId)) due.set(e.conversationId, e.nextAttemptAt);
+  if (due.size === 0) return;
+  timer = setTimeout(() => void flush(), Math.max(0, Math.min(...due.values()) - Date.now()));
 }
 
 async function sendOne(e: OutboxEntry): Promise<boolean> {
@@ -109,9 +112,11 @@ function retryLater(e: OutboxEntry): boolean {
 async function run(): Promise<void> {
   const socket = getSocket();
   if (!socket.connected || !isOnline() || !currentUserId) return;
+  /** Hội thoại có tin chưa đi được vì lỗi tạm thời: tin sau đợi để đúng thứ tự. */
+  const waiting = new Set<string>();
   for (const e of snapshot) {
-    if (e.userId !== currentUserId || e.status !== 'pending' || e.nextAttemptAt > Date.now()) continue;
-    if (!(await sendOne(e))) break; // lỗi tạm thời: dừng để tin đi đúng thứ tự
+    if (e.userId !== currentUserId || e.status !== 'pending' || waiting.has(e.conversationId)) continue;
+    if (e.nextAttemptAt > Date.now() || !(await sendOne(e))) waiting.add(e.conversationId);
   }
   schedule();
 }

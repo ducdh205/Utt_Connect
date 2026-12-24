@@ -5,17 +5,75 @@
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 :root {
-  --brand: #262262;
-  --accent: #f79421;
-  --info: #477cbf;
-  --ink: #3e3e3e;
-  --line: #ccc;
+  /* Nền: trang, thẻ, lớp nổi (menu, hộp thoại). */
+  --canvas: #f2f2f8;
   --surface: #fff;
-  --canvas: #f5f5f5;
-  --muted: #666;
+  --raised: #fff;
   /* Nền nút xám, hàng đang rê chuột; nền nhạt của brand cho mục đang chọn. */
-  --hover: #e9eaf0;
-  --brand-soft: #e6e6f2;
+  --hover: #ecebf4;
+  --brand-soft: #e7e6f6;
+  /* Đường kẻ, viền ô nhập, khung chờ. */
+  --line: #dcdbe8;
+  --field: #8a89a3;
+  --sk: #e4e3ee;
+  --sheen: rgb(242 242 248 / 0.85);
+
+  /* Chữ, nhận diện, liên kết. */
+  --ink: #1d1c30;
+  --muted: #5b5a72;
+  --brand: #262262;
+  --on-brand: #fff;
+  --info: #4a43b5;
+
+  /* Cam: chỉ dùng cho việc cần người dùng để ý (hạn gần, chưa đọc, nút chính). */
+  --accent: #f79421;
+  --on-accent: #262262;
+  --accent-soft: #ffeed8;
+  --accent-ink: #8a4700;
+
+  --bad: #b3261e;
+  --bad-soft: #fdebe9;
+  --ok: #1d6f42;
+  --online: var(--ok);
+
+  /* Thanh trên cùng; mảng màu lớn ở landing và đăng nhập. */
+  --bar: var(--surface);
+  --on-bar: var(--ink);
+  --hero: #262262;
+
+  /* Trang giới thiệu: màu khối tính năng, màu trời năm mốc trong ngày và chữ trên trời. */
+  --f-pink: #ff9dbb;
+  --f-green: #6fdcae;
+  --f-blue: #8cc6ff;
+  --f-yellow: #ffd447;
+  --f-violet: #c3bdff;
+  --sky1: #dfe4fb;
+  --sky2: #cfe3f7;
+  --sky3: #fbe3bd;
+  --sky4: #f3b277;
+  --sky5: #262262;
+  --on-sky: #262262;
+
+  /* Ô màu theo chủ đề bài viết; -2 là hình vẽ trong ô. */
+  --t-study: #dcebfd;
+  --t-study-2: #c6defa;
+  --t-life: #fde3eb;
+  --t-life-2: #fad0de;
+  --t-qa: #d8f3e6;
+  --t-qa-2: #c0e9d5;
+  --t-event: #e8e3ff;
+  --t-event-2: #d8d0fd;
+  --t-other: #e8e7f0;
+  --t-other-2: #dad8e6;
+
+  /* Bìa lớp học, -2 là hình trên bìa. Chữ trên bìa luôn trắng nên hai giao diện dùng chung. */
+  --cov1: #262262;
+  --cov1-2: #3b36a0;
+  --cov2: #1f5c99;
+  --cov2-2: #2f6fae;
+  --cov3: #7b2d6b;
+  --cov3-2: #944380;
+
   /* Nền ảnh đại diện chữ cái: chữ trắng trên các màu này đều đạt ≥ 4,5:1. */
   --av1: #262262;
   --av2: #1f5c99;
@@ -23,13 +81,28 @@
   --av4: #2e6b3a;
   --av5: #8a3b12;
   --av6: #4a4a8f;
-  --online: #2e7d32;
-  --on-brand: #fff;
-  --on-accent: #262262;
-  --bar: #262262;
-  --on-bar: #fff;
+
   --white: #fff;
   --black: #000;
+  /* Lớp phủ sau hộp thoại. */
+  --scrim: rgb(17 16 40 / 0.55);
+
+  /* Bóng, chỉ dành cho lớp nổi. */
+  --float: 0 1px 2px rgb(29 28 48 / 0.08), 0 12px 32px -8px rgb(29 28 48 / 0.28);
+
+  /* Chuyển động: --spring có nảy, chỉ dùng cho vật nhỏ. */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --spring: linear(
+    0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163,
+    1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%,
+    1.003 76.9%, 1
+  );
+  --t-press: 120ms;
+  --t-pop: 200ms;
+  --t-page: 320ms;
+  --t-morph: 420ms;
+  --t-spring: 460ms;
 }
 
 html {
@@ -37,41 +110,460 @@ html {
 }
 
 /*
- * Giao diện tối (kiểu Facebook/Messenger): đặt data-theme="dark" trên <html>, hoặc theo hệ điều hành khi chọn "Theo thiết bị".
+ * Giao diện tối: đặt data-theme="dark" trên <html>, hoặc theo hệ điều hành khi chọn "Theo thiết bị".
  * Brand sáng lên thành tím nhạt để đọc được trên nền tối; chữ trên nền brand/accent chuyển sang tối.
  */
 html[data-theme='dark'] {
   color-scheme: dark;
-  --brand: #b9b5ff;
-  --accent: #f79421;
-  --info: #7fb0ff;
-  --ink: #e4e6eb;
-  --line: #3e4042;
-  --surface: #242526;
-  --canvas: #18191a;
-  --muted: #b0b3b8;
-  --hover: #3a3b3c;
-  --brand-soft: #34335a;
-  --online: #4caf50;
-  /* Nền chữ cái ảnh đại diện: av1 gốc quá tối trên nền tối. */
+  --canvas: #11101a;
+  --surface: #1b1a28;
+  --raised: #262538;
+  --hover: #33324a;
+  --brand-soft: #302e55;
+  --line: #343349;
+  --field: #7f7d9c;
+  --sk: #2b2a3e;
+  --sheen: rgb(255 255 255 / 0.06);
+
+  --ink: #edecf6;
+  --muted: #aeacc4;
+  --brand: #bdb9ff;
+  --on-brand: #17162a;
+  --info: #a9a4ff;
+
+  --on-accent: #1d1a45;
+  --accent-soft: #3f2c14;
+  --accent-ink: #ffba70;
+
+  --bad: #ffb0a8;
+  --bad-soft: #42201e;
+  --ok: #74cf9b;
+
+  --hero: #1c1949;
+
+  --sky1: #1f2657;
+  --sky2: #1b3a5c;
+  --sky3: #1f4a5e;
+  --sky4: #5a2c40;
+  --sky5: #100e2e;
+  --on-sky: #fff;
+
+  --t-study: #1c3350;
+  --t-study-2: #24426a;
+  --t-life: #472336;
+  --t-life-2: #5b2d46;
+  --t-qa: #173b2d;
+  --t-qa-2: #1f4f3c;
+  --t-event: #322b62;
+  --t-event-2: #40387c;
+  --t-other: #2f2e42;
+  --t-other-2: #3b3a53;
+
+  /* av1 gốc quá tối trên nền tối. */
   --av1: #4a47a3;
-  --on-brand: #18191a;
-  --on-accent: #18191a;
-  --bar: #242526;
-  --on-bar: #e4e6eb;
+
+  /* Trên nền tối bóng khó thấy nên thêm một viền mảnh. */
+  --float: 0 0 0 1px #3a3953, 0 16px 40px -8px rgb(0 0 0 / 0.7);
 }
 
 body {
   background: var(--canvas);
   color: var(--ink);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  font-size: 16px;
+  /* Hai biến phông do app/layout.tsx khai báo. Phông Việt chỉ có chữ mang dấu, chữ còn lại rơi xuống phông Latin. */
+  font-family: var(--font-vi), var(--font-latin), system-ui, sans-serif;
+  font-size: 1rem;
   line-height: 1.5;
 }
 
-:focus-visible {
-  outline: 2px solid var(--info);
-  outline-offset: 2px;
+@layer base {
+  /* Bằng chỗ thanh trên và lề đầu trang: mở trang mới khi đang cuộn dở thì Next biết đầu trang bị che mà cuộn về đầu. */
+  html {
+    scroll-padding-top: calc(56px + 1rem);
+  }
+  /* Vùng được đưa tiêu điểm về khi nút vừa dùng biến mất (lib/focus.ts): không viền cả một vùng lớn. */
+  [tabindex='-1']:focus-visible {
+    outline: none;
+  }
+  /* Lớp focus:outline-none thắng được; ô nào tắt viền này thì khung bao phải tự báo tiêu điểm. */
+  :focus-visible {
+    outline: 3px solid var(--info);
+    outline-offset: 2px;
+  }
+  /* Mặc định chỉ bằng nửa màu chữ, quá mờ để đọc. */
+  ::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+}
+
+@layer components {
+  /* Mảng màu lớn: nền tím đậm ở cả hai giao diện, nên logo, nút viền, chữ phụ và viền tiêu điểm đều đổi sang sáng. */
+  .on-hero {
+    --brand: #fff;
+    --on-brand: #262262;
+    --muted: #d9d7f2;
+    --info: #fff;
+    background: var(--hero);
+    color: var(--white);
+  }
+
+  /*
+   * Hộp thoại <dialog>: điện thoại trượt từ đáy lên, máy tính hiện giữa màn hình. Mở và đóng đều có chuyển động;
+   * trình duyệt chưa có @starting-style thì hiện ngay. Đang đóng thì không nhận bấm nữa.
+   */
+  .modal {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    width: 100%;
+    max-width: none;
+    height: fit-content;
+    max-height: 92dvh;
+    margin: auto 0 0;
+    padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+    border-radius: 24px 24px 0 0;
+    background: var(--raised);
+    color: var(--ink);
+    box-shadow: var(--float);
+    transform: translateY(100%);
+    transition:
+      transform var(--t-pop) var(--ease-in),
+      opacity var(--t-pop) var(--ease-in),
+      overlay var(--t-pop) allow-discrete,
+      display var(--t-pop) allow-discrete;
+  }
+  .modal::backdrop {
+    background: var(--scrim);
+    opacity: 0;
+    transition:
+      opacity var(--t-pop),
+      overlay var(--t-pop) allow-discrete,
+      display var(--t-pop) allow-discrete;
+  }
+  .modal[open] {
+    transform: none;
+    transition-duration: var(--t-page);
+    transition-timing-function: var(--ease-out);
+  }
+  .modal[open]::backdrop {
+    opacity: 1;
+  }
+  .modal:not([open]),
+  .modal:not([open])::backdrop {
+    pointer-events: none;
+  }
+  /* Soạn nội dung dài: điện thoại chiếm cả màn hình. */
+  .modal-full {
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+  }
+  @media (width >= 64rem) {
+    .modal {
+      max-width: 28rem;
+      margin: auto;
+      border-radius: 24px;
+      opacity: 0;
+      transform: scale(0.96);
+    }
+    .modal[open] {
+      opacity: 1;
+      transition-duration: var(--t-pop);
+    }
+    .modal-full {
+      max-width: 500px;
+      height: fit-content;
+      max-height: 90dvh;
+    }
+  }
+  @starting-style {
+    .modal[open] {
+      transform: translateY(100%);
+    }
+    .modal[open]::backdrop {
+      opacity: 0;
+    }
+    @media (width >= 64rem) {
+      .modal[open] {
+        opacity: 0;
+        transform: scale(0.96);
+      }
+    }
+  }
+
+  /* Menu và bảng thả xuống: nở ra từ phía nút (đặt transform-origin bằng lớp origin-*). */
+  .menu-pop {
+    animation: menu-pop var(--t-pop) var(--ease-out) backwards;
+  }
+  /* Nội dung vừa đổi: trượt nhẹ từ --from, hoặc chỉ mờ vào. */
+  .slide-in {
+    animation: slide-in 300ms var(--ease-out) backwards;
+  }
+  .fade-in {
+    animation: fade-in 300ms var(--ease-out) backwards;
+  }
+
+  /* Cảm xúc vừa chọn nảy lên một lần. */
+  .pop {
+    display: block;
+    animation: pop var(--t-spring) var(--spring);
+  }
+
+  /* Tiêu đề trang giới thiệu: hai dòng trượt lên, rồi chấm cam rơi xuống làm dấu nặng. */
+  .line-up {
+    animation: line-up 700ms var(--ease-out) backwards;
+  }
+  .line-in {
+    animation: line-in 700ms var(--ease-out) 80ms backwards;
+  }
+  .dot-drop {
+    animation: dot-drop 950ms 900ms backwards;
+  }
+  /*
+   * Phần bên dưới mờ vào và trồi lên theo tay cuộn; trình duyệt chưa có animation-timeline thì đứng sẵn.
+   * Vào màn hình được 3rem là rõ hẳn, để dừng tay ở đâu cũng không có chữ mờ.
+   */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .rise {
+        animation:
+          fade-in linear backwards,
+          rise linear backwards;
+        animation-timeline: view();
+        animation-range:
+          entry 0 entry 3rem,
+          entry 0 entry 12rem;
+      }
+    }
+  }
+
+  /* Máy tính: chữ mục "Một ngày" nằm thẳng trên nền trời; data-night là lúc trời tối. */
+  @media (width >= 64rem) {
+    .day-text {
+      /* Trời đổi dần trong 700ms; chữ đổi hẳn ở giữa chừng, vì đổi dần cùng nhau thì có lúc chữ và nền cùng màu. */
+      transition:
+        --ink 0s 350ms allow-discrete,
+        --muted 0s 350ms allow-discrete,
+        --info 0s 350ms allow-discrete;
+      --muted: #45445e;
+      --info: #3a339c;
+      color: var(--ink);
+    }
+    html[data-theme='dark'] .day-text,
+    .day-text[data-night='true'] {
+      --ink: #fff;
+      --muted: #d3d1ef;
+      --info: #ffba70;
+    }
+  }
+
+  /* Khung chờ chỉ hiện sau 200ms; vệt sáng chạy ngang qua từng khung. */
+  .loading {
+    animation: fade-in 200ms var(--ease-out) 200ms backwards;
+  }
+  .sheen {
+    position: relative;
+    overflow: hidden;
+  }
+  .sheen::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 30%, var(--sheen) 50%, transparent 70%);
+    transform: translateX(-100%);
+    animation: sheen 1.5s ease-in-out infinite;
+  }
+
+  /* Hình ở màn trống và màn lỗi: vòng tròn và chấm cam. .dot-out: chấm rơi xuống rồi lăn ra ngoài. */
+  .dot-art {
+    position: relative;
+    width: 150px;
+    height: 98px;
+  }
+  .dot-art::before {
+    content: '';
+    position: absolute;
+    left: 39px;
+    top: 0;
+    width: 72px;
+    height: 72px;
+    border: 15px solid var(--sk);
+    border-radius: 50%;
+  }
+  .dot-art::after {
+    content: '';
+    position: absolute;
+    left: 67px;
+    top: 82px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    transition: transform 520ms var(--ease-out);
+  }
+  .dot-out::after {
+    transform: translateX(52px);
+    animation: dot-out 900ms var(--ease-out) backwards;
+  }
+}
+@keyframes menu-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@keyframes pop {
+  from {
+    transform: scale(0.5);
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from));
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes line-up {
+  from {
+    transform: translateY(60%);
+  }
+}
+@keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5em);
+  }
+}
+@keyframes dot-drop {
+  0% {
+    transform: translateY(-6em) scale(0.9, 1.15);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  48% {
+    transform: scale(1.35, 0.65);
+    animation-timing-function: cubic-bezier(0.1, 0.6, 0.4, 1);
+  }
+  70% {
+    transform: translateY(-0.32em);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6);
+  }
+  90% {
+    transform: scale(1.14, 0.86);
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(28px);
+  }
+}
+@keyframes sheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes dot-out {
+  0% {
+    transform: translateY(-90px);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  40% {
+    transform: none;
+  }
+  55% {
+    transform: translate(12px, -10px);
+  }
+  70% {
+    transform: translateX(26px);
+  }
+}
+
+/* Chuyển trang thật (thẻ <a>) giữa trang giới thiệu và đăng nhập: trang mờ sang nhau, chấm cam ở tiêu đề bay tới chỗ mới. */
+h1 .accent-dot {
+  view-transition-name: dau-nang;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+::view-transition-group(dau-nang) {
+  z-index: 1;
+  animation-duration: 620ms;
+  animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1);
+}
+
+/* Bìa lớp nở từ thẻ thành đầu trang lớp: khung lớn dần, chữ giữ nguyên cỡ, bìa cũ ở trên mờ đi để lộ bìa mới. */
+::view-transition-group(.morph) {
+  z-index: 1;
+  animation-duration: var(--t-morph);
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-old(.morph),
+::view-transition-new(.morph) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: 0 0;
+  overflow: clip;
+  mix-blend-mode: normal;
+}
+::view-transition-old(.morph) {
+  z-index: 1;
+  animation-duration: 140ms;
+}
+::view-transition-new(.morph) {
+  animation: none;
+}
+
+/* Lớp loang khi đăng nhập xong, dựng ở lib/bloom.ts. Trang sau tới chậm quá 2 giây thì hiện chữ. */
+.bloom {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bloom i {
+  position: absolute;
+  border-radius: 12px;
+  background: var(--accent);
+}
+.bloom i + i {
+  border-radius: 50%;
+}
+.bloom p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--on-accent);
+  animation: fade-in 300ms 2s backwards;
+}
+
+/* Vùng cuộn dọc: mép nào còn nội dung thì có bóng. Hai lớp đầu cuộn theo nội dung nên che bóng khi đã tới mép. */
+.scroll-more {
+  --shade: color-mix(in srgb, var(--ink) 16%, transparent);
+  background:
+    linear-gradient(var(--surface) 40%, transparent) top / 100% 40px local,
+    linear-gradient(transparent, var(--surface) 60%) bottom / 100% 40px local,
+    linear-gradient(var(--shade), transparent) top / 100% 14px scroll,
+    linear-gradient(transparent, var(--shade)) bottom / 100% 14px scroll;
+  background-repeat: no-repeat;
+}
+
+/* Hàng tab cuộn ngang trên nền thẻ: còn mục bên phải thì mép phải mờ đi. Cùng cách với .scroll-more. */
+.more-right > [role='tablist'] {
+  background:
+    linear-gradient(to right, transparent, var(--surface) 70%) right / 56px 100% local,
+    linear-gradient(to right, transparent, color-mix(in srgb, var(--ink) 22%, transparent)) right / 28px 100% scroll;
+  background-repeat: no-repeat;
 }
 
 /* Ẩn thanh cuộn cho hàng chip cuộn ngang. */
@@ -80,4 +572,29 @@ body {
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* Lớp phủ lúc chuyển trang không được chặn thao tác bấm. */
+::view-transition {
+  pointer-events: none;
+}
+
+/* Máy đặt giảm chuyển động: mọi thứ đứng sẵn ở vị trí cuối. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::view-transition-group(*),
+  ::view-transition-image-pair(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0s !important;
+  }
+  /* Khung chờ vẫn đợi 200ms, nếu không mạng nhanh sẽ nháy. */
+  .loading {
+    animation-delay: 200ms !important;
+  }
 }

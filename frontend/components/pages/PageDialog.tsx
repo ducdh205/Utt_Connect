@@ -2,6 +2,7 @@
 
 import { TOPICS, TOPIC_LABELS, type Topic } from '@utt/shared';
 import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { useModalDialog } from '@/lib/dialog';
@@ -59,12 +60,7 @@ export function PageDialog({
 
   const label = kind === 'post' ? 'Đăng bài cho trang' : 'Tạo sự kiện';
   return (
-    <dialog
-      ref={ref}
-      aria-label={label}
-      onClose={onClose}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface p-4 text-ink backdrop:bg-black/50"
-    >
+    <dialog ref={ref} aria-label={label} onClose={onClose} className="modal">
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
         <p className="text-lg font-bold text-brand">{label}</p>
         {kind === 'post' ? (
@@ -74,7 +70,7 @@ export function PageDialog({
               <select
                 value={topic}
                 onChange={(e) => setTopic(e.target.value as Topic)}
-                className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+                className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
               >
                 {TOPICS.map((t) => (
                   <option key={t} value={t}>
@@ -90,7 +86,7 @@ export function PageDialog({
                 onChange={(e) => setBody(e.target.value)}
                 rows={5}
                 required
-                className="rounded-lg border border-line bg-surface px-3 py-2 text-base"
+                className="rounded-lg border border-field bg-surface px-3 py-2 text-base"
               />
             </label>
           </>
@@ -102,7 +98,7 @@ export function PageDialog({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 required
-                className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+                className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
               />
             </label>
             <label className="flex flex-col gap-1">
@@ -111,7 +107,7 @@ export function PageDialog({
                 value={place}
                 onChange={(e) => setPlace(e.target.value)}
                 required
-                className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+                className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
               />
             </label>
             <label className="flex flex-col gap-1">
@@ -121,27 +117,19 @@ export function PageDialog({
                 value={startsAt}
                 onChange={(e) => setStartsAt(e.target.value)}
                 required
-                className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+                className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
               />
             </label>
           </>
         )}
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => ref.current?.close()}
-            className="min-h-11 rounded-lg border border-line px-4"
-          >
+          <Button variant="outline" disabled={busy} onClick={() => ref.current?.close()}>
             Hủy
-          </button>
-          <button
-            type="submit"
-            disabled={busy}
-            className="min-h-11 rounded-lg bg-accent px-6 font-bold text-on-accent disabled:opacity-50"
-          >
+          </Button>
+          <Button type="submit" busy={busy} busyLabel={kind === 'post' ? 'Đang đăng…' : 'Đang tạo…'}>
             {kind === 'post' ? 'Đăng' : 'Tạo'}
-          </button>
+          </Button>
         </div>
       </form>
     </dialog>

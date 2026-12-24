@@ -1,16 +1,15 @@
 'use client';
 
-import { attachmentUrl, type MessageDto } from '@utt/shared';
-import { Forward, Paperclip, Pin, Reply } from 'lucide-react';
-import { useState } from 'react';
-import { SafetyMenu } from '@/components/safety/SafetyMenu';
+import type { MessageDto } from '@utt/shared';
+import { Forward, Pin } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '@/components/ui/Avatar';
 import { formatDateTime, formatTime } from '@/lib/time';
-import { ForwardButton } from './ForwardDialog';
+import { Attachments } from './Attachments';
+import { MessageEditBox } from './MessageEditBox';
 import { MessageMenu } from './MessageMenu';
 import { PollCard } from './PollCard';
 import { ReadStatus } from './ReadStatus';
-import { MessageEditBox } from './MessageEditBox';
 
 /** Vị trí của tin trong một cụm tin liên tiếp cùng người gửi. */
 export type GroupPos = 'single' | 'first' | 'middle' | 'last';
@@ -20,10 +19,11 @@ interface BubbleProps {
   mine: boolean;
   showSender: boolean;
   replyTo?: MessageDto;
-  onReply: (m: MessageDto) => void;
-  /** Giảng viên hoặc lớp trưởng của lớp: hiện nút ghim. */
+  /** Bỏ trống: kênh chỉ đọc. */
+  onReply?: (m: MessageDto) => void;
+  /** Giảng viên hoặc lớp trưởng của lớp: có mục ghim. */
   canPin?: boolean;
-  onTogglePin?: (m: MessageDto) => void;
+  onTogglePin: (m: MessageDto) => void;
   /** Hội thoại thuộc một lớp: tin của mình có menu lưu thành câu hỏi / lưu tệp. */
   inClass?: boolean;
   group?: GroupPos;
@@ -31,15 +31,14 @@ interface BubbleProps {
   showStatus?: boolean;
 }
 
-const isImage = (mime: string) => mime.startsWith('image/');
-
-const isAudio = (mime: string) => mime.startsWith('audio/');
-
-/** Bo góc kiểu bong bóng: góc phía người gửi nhỏ lại ở giữa cụm. */
-function radius(mine: boolean, g: GroupPos): string {
-  const top = g === 'middle' || g === 'last' ? (mine ? 'rounded-tr-md' : 'rounded-tl-md') : '';
-  const bottom = g === 'first' || g === 'middle' ? (mine ? 'rounded-br-md' : 'rounded-bl-md') : '';
-  return `rounded-[18px] ${top} ${bottom}`;
+/** Khung bong bóng: góc dưới phía người gửi nhỏ lại, tin sau trong cụm thì cả góc trên. */
+export function bubbleClass(mine: boolean, g: GroupPos): string {
+  const joined = g === 'middle' || g === 'last';
+  const corners = mine
+    ? `rounded-br-[6px] ${joined ? 'rounded-tr-[6px]' : ''}`
+    : `rounded-bl-[6px] ${joined ? 'rounded-tl-[6px]' : ''}`;
+  const color = mine ? 'bg-brand text-on-brand' : 'bg-hover text-ink';
+  return `max-w-[min(80%,30rem)] min-w-0 rounded-[20px] px-[14px] py-2 wrap-anywhere whitespace-pre-wrap ${corners} ${color}`;
 }
 
 export function MessageBubble({
@@ -55,162 +54,97 @@ export function MessageBubble({
   showStatus,
 }: BubbleProps) {
   const [editing, setEditing] = useState(false);
-  const pinButton = canPin && onTogglePin && (
-    <PinButton pinned={!!message.pinnedAt} onClick={() => onTogglePin(message)} />
-  );
+  const root = useRef<HTMLDivElement>(null);
+  /** Ô nhập của khung chat này: tin bị thu hồi thì nút vừa bấm mất theo, tiêu điểm về đó. */
+  const composer = useRef<HTMLElement>(null);
+  useEffect(() => () => {
+    if (document.activeElement === document.body) composer.current?.focus();
+  }, []);
   const startsGroup = group === 'single' || group === 'first';
   const endsGroup = group === 'single' || group === 'last';
-  const avatarSlot = !mine && (
-    <span className="w-7 shrink-0 self-end">
-      {endsGroup && (
-        <Avatar name={message.sender.name} id={message.sender.id} src={message.sender.avatarUrl} size="xs" />
-      )}
+  const menu = (
+    // Hiện khi rê chuột, hoặc khi chạm vào tin trên điện thoại (bong bóng nhận focus). Vẫn bấm được bằng bàn phím.
+    <span className="shrink-0 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+      <MessageMenu
+        message={message}
+        mine={mine}
+        inClass={inClass}
+        onReply={onReply && (() => onReply(message))}
+        onEdit={() => setEditing(true)}
+        onTogglePin={canPin ? () => onTogglePin(message) : undefined}
+        onRecall={() =>
+          (composer.current = root.current?.closest('section')?.querySelector('[aria-label="Nhập tin nhắn"]') ?? null)
+        }
+      />
     </span>
   );
-  const sender = showSender && !mine && startsGroup && (
-    <span className="pl-10 text-xs text-muted">{message.sender.name}</span>
-  );
-  const time = <span className="sr-only">{formatTime(message.createdAt)}</span>;
 
-  if (message.pollId) {
-    return (
-      <div
-        data-testid="message"
-        className={`group flex flex-col ${mine ? 'items-end' : 'items-start'} ${startsGroup ? 'mt-2' : ''}`}
-      >
-        {sender}
-        <div className="flex w-full items-end gap-1">
-          {avatarSlot}
-          <PollCard pollId={message.pollId} />
-          {pinButton}
-        </div>
-        <span className="px-1 text-xs text-muted">{formatTime(message.createdAt)}</span>
-      </div>
-    );
+  function stopEditing() {
+    setEditing(false);
+    root.current?.querySelector<HTMLElement>('[aria-haspopup=menu]')?.focus();
   }
-  // Nút thao tác hiện khi rê chuột, hoặc khi chạm vào tin trên điện thoại (bong bóng nhận focus). Vẫn bấm được bằng bàn phím.
-  const actions = 'flex shrink-0 items-center opacity-0 group-focus-within:opacity-100 group-hover:opacity-100';
+
   return (
     <div
+      ref={root}
       data-testid="message"
       className={`group flex flex-col ${mine ? 'items-end' : 'items-start'} ${startsGroup ? 'mt-2' : ''}`}
     >
-      {sender}
+      {showSender && !mine && startsGroup && (
+        <span className="pl-12 text-[0.8125rem] font-semibold text-muted">{message.sender.name}</span>
+      )}
       <div className={`flex w-full items-end gap-1 ${mine ? 'justify-end' : ''}`}>
-        {avatarSlot}
-        {mine && (
-          <span className={actions}>
-            {pinButton}
-            <MessageMenu message={message} inClass={inClass} onEdit={() => setEditing(true)} />
-            <ForwardButton message={message} />
-            <ReplyButton onClick={() => onReply(message)} />
-          </span>
-        )}
-        <div
-          title={formatTime(message.createdAt)}
-          tabIndex={0}
-          className={`${radius(mine, group)} min-w-0 max-w-[75%] px-3 py-2 focus:outline-none focus-visible:outline-2 focus-visible:outline-info lg:max-w-[65%] break-words whitespace-pre-wrap ${mine ? 'bg-brand text-on-brand' : 'bg-hover text-ink'}`}
-        >
-          {message.forwarded && (
-            <span
-              className={`mb-0.5 flex items-center gap-1 text-xs italic ${mine ? 'text-on-brand/80' : 'text-muted'}`}
-            >
-              <Forward size={12} aria-hidden /> Đã chuyển tiếp
-            </span>
-          )}
-          {replyTo && (
-            <p
-              className={`mb-1 truncate border-l-4 border-accent pl-2 text-sm ${mine ? 'text-on-brand' : 'text-muted'}`}
-            >
-              {replyTo.sender.name}: {replyTo.body || '[Tệp đính kèm]'}
-            </p>
-          )}
-          {editing ? <MessageEditBox message={message} onDone={() => setEditing(false)} /> : message.body}
-          {message.editedAt && !editing && (
-            <span
-              title={`Sửa lúc ${formatDateTime(message.editedAt)}`}
-              className={`ml-1 text-xs ${mine ? 'text-on-brand/70' : 'text-muted'}`}
-            >
-              (đã chỉnh sửa)
-            </span>
-          )}
-          {time}
-          {message.attachments.map((a) =>
-            isAudio(a.mime) ? (
-              <audio
-                key={a.id}
-                controls
-                preload="metadata"
-                src={attachmentUrl(a.id)}
-                aria-label="Tin nhắn thoại"
-                className="mt-1 block h-10 w-60 max-w-full"
-              />
-            ) : isImage(a.mime) ? (
-              <a key={a.id} href={attachmentUrl(a.id)} target="_blank" rel="noreferrer" className="mt-1 block">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={attachmentUrl(a.id)} alt={a.name} className="max-h-60 rounded-lg" />
-              </a>
-            ) : (
-              <a
-                key={a.id}
-                href={attachmentUrl(a.id)}
-                download={a.name}
-                className="mt-1 flex min-h-11 items-center gap-2 underline"
-              >
-                <Paperclip size={18} aria-hidden />
-                <span className="truncate">{a.name}</span>
-              </a>
-            ),
-          )}
-        </div>
         {!mine && (
-          <span className={actions}>
-            <ReplyButton onClick={() => onReply(message)} />
-            <ForwardButton message={message} />
-            {pinButton}
-            <SafetyMenu
-              targetType="MESSAGE"
-              targetId={message.id}
-              noun="tin nhắn"
-              block={{ userId: message.sender.id, name: message.sender.name }}
-            />
+          <span className="w-7 shrink-0">
+            {endsGroup && (
+              <Avatar name={message.sender.name} id={message.sender.id} src={message.sender.avatarUrl} size="xs" />
+            )}
           </span>
         )}
+        {mine && menu}
+        {message.pollId ? (
+          <PollCard pollId={message.pollId} />
+        ) : (
+          <div data-bubble title={formatTime(message.createdAt)} tabIndex={0} className={bubbleClass(mine, group)}>
+            {message.forwarded && (
+              <span
+                className={`mb-0.5 flex items-center gap-1 text-xs italic ${mine ? 'text-on-brand/80' : 'text-muted'}`}
+              >
+                <Forward size={12} aria-hidden /> Đã chuyển tiếp
+              </span>
+            )}
+            {replyTo && (
+              <p
+                className={`mb-1 truncate border-l-4 border-current/40 pl-2 text-sm ${mine ? 'text-on-brand' : 'text-muted'}`}
+              >
+                {replyTo.sender.name}: {replyTo.body || '[Tệp đính kèm]'}
+              </p>
+            )}
+            {editing ? <MessageEditBox message={message} onDone={stopEditing} /> : message.body}
+            {message.editedAt && !editing && (
+              <span
+                title={`Sửa lúc ${formatDateTime(message.editedAt)}`}
+                className={`ml-1 text-xs ${mine ? 'text-on-brand/70' : 'text-muted'}`}
+              >
+                (đã chỉnh sửa)
+              </span>
+            )}
+            <span className="sr-only">{formatTime(message.createdAt)}</span>
+            <Attachments items={message.attachments} />
+          </div>
+        )}
+        {!mine && menu}
       </div>
+      {message.pollId && (
+        <span className={`px-1 text-xs text-muted ${mine ? '' : 'pl-9'}`}>{formatTime(message.createdAt)}</span>
+      )}
       {message.pinnedAt && (
-        <span className={`flex items-center gap-1 px-1 text-xs text-brand ${mine ? '' : 'pl-10'}`}>
+        <span className={`flex items-center gap-1 px-1 text-xs text-brand ${mine ? '' : 'pl-9'}`}>
           <Pin size={12} aria-hidden />
           Đã ghim
         </span>
       )}
-      {mine && showStatus && <ReadStatus message={message} />}
+      {mine && showStatus && !message.pollId && <ReadStatus message={message} />}
     </div>
-  );
-}
-
-function ReplyButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-label="Trả lời tin nhắn"
-      onClick={onClick}
-      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-hover"
-    >
-      <Reply size={18} aria-hidden />
-    </button>
-  );
-}
-
-function PinButton({ pinned, onClick }: { pinned: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-label={pinned ? 'Bỏ ghim tin nhắn' : 'Ghim tin nhắn'}
-      aria-pressed={pinned}
-      onClick={onClick}
-      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-hover"
-    >
-      <Pin size={18} aria-hidden className={pinned ? 'text-brand' : undefined} />
-    </button>
   );
 }

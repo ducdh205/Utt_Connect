@@ -2,10 +2,18 @@
 
 import type { MessageDto, ReadersDto } from '@utt/shared';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Attachments } from '@/components/chat/Attachments';
+import { PollCard } from '@/components/chat/PollCard';
+import { Avatar } from '@/components/ui/Avatar';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorNote } from '@/components/ui/ErrorNote';
+import { LoadState } from '@/components/ui/LoadState';
+import { PostSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { addToThread, markReadOnServer, useConversation } from '@/lib/chat';
-import { formatShort } from '@/lib/time';
+import { formatRelative } from '@/lib/time';
 import { useQueryClient } from '@tanstack/react-query';
 
 function Readers({ conversationId, messageId }: { conversationId: string; messageId: string }) {
@@ -59,46 +67,54 @@ function Readers({ conversationId, messageId }: { conversationId: string; messag
   );
 }
 
-/** Kênh Thông báo của lớp: ai cũng đọc, giảng viên đăng (ẩn khi lớp ARCHIVED) và xem đã đọc/chưa đọc theo từng tin. */
+/** Kênh Thông báo của lớp: ai cũng đọc, giảng viên đăng (`canPost`) và xem đã đọc/chưa đọc theo từng tin. */
 export function AnnouncementsTab({
   conversationId,
   isLecturer,
-  archived,
+  canPost,
   meId,
 }: {
   conversationId: string;
   isLecturer: boolean;
-  archived: boolean;
+  canPost: boolean;
   meId: string | undefined;
 }) {
   const qc = useQueryClient();
-  const { data, error, isLoading } = useConversation(conversationId);
+  const q = useConversation(conversationId);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
+  /** Mã của bản đang gửi, chưa đăng được thì gửi lại bằng đúng mã này để máy chủ không tạo bản thứ hai. */
+  const clientId = useRef('');
   const lastRead = useRef<string | null>(null);
 
   // Tin mới nhất ở trên cùng của danh sách hiển thị.
-  const messages = [...(data?.messages ?? [])].reverse();
+  const messages = [...(q.data?.messages ?? [])].reverse();
   const newestOther = messages.find((m) => m.sender.id !== meId);
   useEffect(() => {
     if (!newestOther || !meId || lastRead.current === newestOther.id || document.visibilityState !== 'visible') return;
     lastRead.current = newestOther.id;
-    markReadOnServer(conversationId, newestOther.id);
-  }, [newestOther, meId, conversationId]);
+    markReadOnServer(qc, conversationId, newestOther.id);
+  }, [newestOther, meId, conversationId, qc]);
+
+  function edit(value: string) {
+    setText(value);
+    clientId.current = '';
+  }
 
   async function post(e: FormEvent) {
     e.preventDefault();
     if (!text.trim() || busy) return;
     setBusy(true);
     setPostError(null);
+    clientId.current ||= crypto.randomUUID();
     try {
       const m = await apiFetch<MessageDto>(`/conversations/${conversationId}/messages`, {
         method: 'POST',
-        body: JSON.stringify({ clientId: crypto.randomUUID(), body: text }),
+        body: JSON.stringify({ clientId: clientId.current, body: text }),
       });
       addToThread(qc, m);
-      setText('');
+      edit('');
     } catch (err) {
       setPostError(errorMessage(err, 'Không đăng được thông báo.'));
     } finally {
@@ -107,51 +123,51 @@ export function AnnouncementsTab({
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <h2 className="text-lg font-bold text-brand">Thông báo của lớp</h2>
-      {isLecturer && !archived && (
-        <form
-          onSubmit={post}
-          className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3"
-        >
+    <>
+      {canPost && (
+        <form onSubmit={post} className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
           <label className="flex flex-col gap-1">
             <span>Đăng thông báo cho cả lớp</span>
             <textarea
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => edit(e.target.value)}
               rows={3}
               maxLength={4000}
-              className="min-h-11 w-full rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink"
+              className="min-h-11 w-full rounded-lg border border-field bg-surface px-3 py-2 text-base text-ink"
             />
           </label>
           {postError && <ErrorNote>{postError}</ErrorNote>}
-          <button
-            type="submit"
-            disabled={busy || !text.trim()}
-            className="min-h-11 rounded-lg bg-accent px-4 font-bold text-on-accent disabled:opacity-50"
-          >
+          <Button type="submit" busy={busy} busyLabel="Đang đăng…" disabled={!text.trim()} className="lg:self-end">
             Đăng thông báo
-          </button>
+          </Button>
         </form>
       )}
-      {isLoading && <p className="text-muted">Đang tải...</p>}
-      {error && <ErrorNote>{errorMessage(error, 'Không tải được thông báo.')}</ErrorNote>}
-      {data && messages.length === 0 && <p className="text-muted">Chưa có thông báo nào.</p>}
+      <LoadState q={q} label="Đang tải thông báo…" message="Không tải được thông báo.">
+        <PostSkeleton />
+      </LoadState>
+      {q.data && messages.length === 0 && (
+        <EmptyState title="Chưa có thông báo nào." hint="Khi giảng viên đăng, cả lớp đều nhận được." />
+      )}
       <ul className="flex flex-col gap-3">
         {messages.map((m) => (
-          <li
-            key={m.id}
-            data-testid="announcement"
-            className="flex flex-col gap-2 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)] p-3"
-          >
-            <p className="text-sm text-muted">
-              {m.sender.name} · {formatShort(m.createdAt)}
-            </p>
-            <p className="break-words whitespace-pre-wrap text-ink">{m.body}</p>
+          <Card as="li" key={m.id} data-testid="announcement" className="flex flex-col gap-3 p-4">
+            <div className="flex items-center gap-3">
+              <Avatar name={m.sender.name} id={m.sender.id} src={m.sender.avatarUrl} />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold break-words text-ink">{m.sender.name}</p>
+                <p className="text-sm text-muted">{formatRelative(m.createdAt)}</p>
+              </div>
+            </div>
+            {m.pollId ? (
+              <PollCard pollId={m.pollId} />
+            ) : (
+              m.body && <p className="break-words whitespace-pre-wrap text-ink">{m.body}</p>
+            )}
+            <Attachments items={m.attachments} />
             {isLecturer && <Readers conversationId={conversationId} messageId={m.id} />}
-          </li>
+          </Card>
         ))}
       </ul>
-    </div>
+    </>
   );
 }

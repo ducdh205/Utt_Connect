@@ -11,11 +11,12 @@ import {
   type SocialGroupDto,
 } from '@utt/shared';
 import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { ComposerDialog } from '@/components/ui/ComposerDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 
-const field = 'rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink';
+const field = 'rounded-lg border border-field bg-surface px-3 py-2 text-base text-ink';
 
 /** Tạo nhóm mới, hoặc sửa nhóm khi có `group`. */
 export function GroupFormDialog({
@@ -149,13 +150,15 @@ export function GroupFormDialog({
         </span>
       </label>
       {error && <ErrorNote>{error}</ErrorNote>}
-      <button
+      <Button
         type="submit"
-        disabled={busy || !form.name.trim()}
-        className="min-h-11 w-full shrink-0 rounded-md bg-accent font-bold text-on-accent disabled:bg-hover disabled:text-muted"
+        busy={busy}
+        busyLabel={group ? 'Đang lưu…' : 'Đang tạo…'}
+        disabled={!form.name.trim()}
+        className="w-full"
       >
         {group ? 'Lưu' : 'Tạo nhóm'}
-      </button>
+      </Button>
     </ComposerDialog>
   );
 }

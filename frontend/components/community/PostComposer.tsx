@@ -10,6 +10,7 @@ import {
 } from '@utt/shared';
 import { X } from 'lucide-react';
 import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { useModalDialog } from '@/lib/dialog';
@@ -80,17 +81,15 @@ export function PostComposer({
       ref={ref}
       aria-label={heading}
       onClose={onClose}
-      onCancel={(e) => {
-        if (busy) e.preventDefault();
-      }}
-      className="m-0 w-full max-w-none overflow-y-auto bg-surface p-0 text-ink backdrop:bg-surface/70 max-lg:h-dvh max-lg:max-h-none lg:m-auto lg:max-h-[90dvh] lg:max-w-[500px] lg:rounded-lg lg:shadow-[0_12px_28px_rgb(0_0_0/0.2)]"
+      className="modal modal-full"
     >
-      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 p-4">
+      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <p className="text-xl font-bold text-ink">{heading}</p>
           <button
             type="button"
             aria-label="Đóng"
+            disabled={busy}
             onClick={() => ref.current?.close()}
             className="flex h-10 w-10 items-center justify-center rounded-full bg-hover text-muted"
           >
@@ -105,7 +104,7 @@ export function PostComposer({
               onChange={(e) => setTitle(e.target.value)}
               maxLength={CLASSIFIED_TITLE_MAX}
               required
-              className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+              className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
             />
           </label>
         )}
@@ -117,7 +116,7 @@ export function PostComposer({
             maxLength={COMMUNITY_BODY_MAX}
             required
             rows={5}
-            className="rounded-lg border border-line bg-surface p-3 text-base"
+            className="rounded-lg border border-field bg-surface p-3 text-base"
           />
         </label>
         {target.type === 'study' && (
@@ -126,7 +125,7 @@ export function PostComposer({
             <select
               value={courseId}
               onChange={(e) => setCourseId(e.target.value)}
-              className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+              className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
             >
               <option value="">Không thuộc môn nào</option>
               {courses.map((c) => (
@@ -138,13 +137,15 @@ export function PostComposer({
           </label>
         )}
         {error && <ErrorNote>{error}</ErrorNote>}
-        <button
+        <Button
           type="submit"
-          disabled={busy || !body.trim() || (target.type === 'classified' && !title.trim())}
-          className="min-h-11 self-end rounded-lg bg-accent px-6 font-bold text-on-accent disabled:opacity-50"
+          busy={busy}
+          busyLabel="Đang đăng…"
+          disabled={!body.trim() || (target.type === 'classified' && !title.trim())}
+          className="self-end"
         >
           Đăng bài
-        </button>
+        </Button>
       </form>
     </dialog>
   );

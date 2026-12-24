@@ -1,9 +1,14 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import type { Page } from '@utt/shared';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
+import { LoadError } from '@/components/ui/LoadError';
+import { loadFailed } from '@/components/ui/LoadState';
 import { apiFetch, errorMessage } from '@/lib/api';
+import { useModalDialog } from '@/lib/dialog';
 
 /** Chọn người mua trong số những người đã nhắn tin cho người bán (tùy chọn) rồi đánh dấu đã bán. */
 export function SellDialog({
@@ -17,26 +22,17 @@ export function SellDialog({
   onClose: () => void;
   onDone: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const [peers, setPeers] = useState<{ id: string; name: string }[]>([]);
+  const q = useQuery({
+    queryKey: ['market', 'buyers', listingId],
+    queryFn: () => apiFetch<Page<{ id: string; name: string }>>(`/market/listings/${listingId}/buyer-candidates`),
+    enabled: open,
+  });
+  const peers = q.data?.items ?? [];
   const [buyerId, setBuyerId] = useState('');
-  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) {
-      d.showModal();
-      setLoaded(false);
-      apiFetch<Page<{ id: string; name: string }>>(`/market/listings/${listingId}/buyer-candidates`)
-        .then((r) => setPeers(r.items))
-        .catch(() => setPeers([]))
-        .finally(() => setLoaded(true));
-    }
-    if (!open && d.open) d.close();
-  }, [open, listingId]);
+  const ref = useModalDialog(open, () => setError(null));
 
   async function confirm() {
     setBusy(true);
@@ -56,12 +52,7 @@ export function SellDialog({
   }
 
   return (
-    <dialog
-      ref={ref}
-      aria-label="Đánh dấu đã bán"
-      onClose={onClose}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface p-4 text-ink backdrop:bg-black/50"
-    >
+    <dialog ref={ref} aria-label="Đánh dấu đã bán" onClose={onClose} className="modal">
       <div className="flex flex-col gap-3">
         <p className="text-lg font-bold text-brand">Đánh dấu đã bán</p>
         <label className="flex flex-col gap-1">
@@ -69,7 +60,7 @@ export function SellDialog({
           <select
             value={buyerId}
             onChange={(e) => setBuyerId(e.target.value)}
-            className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
+            className="min-h-11 w-full min-w-0 rounded-lg border border-field bg-surface px-3 text-base"
           >
             <option value="">Không ghi người mua</option>
             {peers.map((p) => (
@@ -79,7 +70,15 @@ export function SellDialog({
             ))}
           </select>
         </label>
-        {loaded && peers.length === 0 && (
+        {loadFailed(q) && (
+          <LoadError
+            compact
+            message="Không tải được danh sách người đã nhắn."
+            onRetry={() => void q.refetch()}
+            retrying={q.isFetching}
+          />
+        )}
+        {q.data && peers.length === 0 && (
           <p data-testid="no-buyers" className="text-sm text-muted">
             Chưa có ai nhắn tin cho bạn về tin này. Hãy chờ người mua nhắn qua nút "Nhắn người bán" rồi mới chọn họ ở
             đây.
@@ -87,21 +86,12 @@ export function SellDialog({
         )}
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => ref.current?.close()}
-            className="min-h-11 rounded-lg border border-line px-4"
-          >
+          <Button variant="outline" disabled={busy} onClick={() => ref.current?.close()}>
             Hủy
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void confirm()}
-            className="min-h-11 rounded-lg bg-accent px-6 font-bold text-on-accent disabled:opacity-50"
-          >
+          </Button>
+          <Button busy={busy} onClick={() => void confirm()}>
             Xác nhận
-          </button>
+          </Button>
         </div>
       </div>
     </dialog>

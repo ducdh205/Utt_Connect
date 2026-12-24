@@ -5,7 +5,7 @@ import { ArrowLeft, Info, Maximize2, Minus, X } from 'lucide-react';
 import Link from 'next/link';
 import { ConversationAvatar } from './ConversationRow';
 
-const iconBtn = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-brand hover:bg-hover';
+const iconBtn = 'flex size-[44px] shrink-0 items-center justify-center rounded-full text-brand hover:bg-hover';
 
 function subtitle(conv: ConversationDto | undefined): string {
   if (!conv) return '';
@@ -55,7 +55,7 @@ export function ThreadHeader({
         <div className="flex min-w-0 flex-1 items-center gap-2 p-1">
           {conv && <ConversationAvatar c={conv} size="md" />}
           <div className="min-w-0">
-            <h1 className="truncate text-lg font-bold" data-testid="thread-title">
+            <h1 className="truncate text-[1.0625rem] font-bold" data-testid="thread-title">
               {conv?.title ?? 'Hội thoại'}
             </h1>
             <p className="truncate text-sm text-muted">{subtitle(conv)}</p>

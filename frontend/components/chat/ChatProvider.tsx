@@ -23,7 +23,10 @@ import { ensureConnected } from '@/lib/socket';
 
 /** QueryClient + socket + hàng đợi gửi lại cho toàn bộ khu vực đã đăng nhập. */
 export function ChatProvider({ children }: { children: React.ReactNode }) {
-  const [qc] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1 } } }));
+  // networkMode 'always': mất mạng thì báo lỗi ngay, mặc định của thư viện là im lặng chờ có mạng (khung chờ quay mãi).
+  const [qc] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { retry: 1, networkMode: 'always', refetchOnReconnect: true } } }),
+  );
   const router = useRouter();
 
   useEffect(() => {

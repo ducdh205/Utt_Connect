@@ -2,6 +2,7 @@
 
 import { BIO_MAX, type ProfileDto } from '@utt/shared';
 import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { ComposerDialog } from '@/components/ui/ComposerDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
@@ -41,6 +42,7 @@ export function EditProfileDialog({
       title="Chỉnh sửa trang cá nhân"
       onClose={onClose}
       dirty={bio !== (profile.bio ?? '')}
+      onDiscard={() => setBio(profile.bio ?? '')}
       busy={busy}
       onSubmit={(e) => void submit(e)}
     >
@@ -53,20 +55,16 @@ export function EditProfileDialog({
           maxLength={BIO_MAX}
           rows={4}
           placeholder="Mô tả về bạn"
-          className="resize-none rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink"
+          className="resize-none rounded-lg border border-field bg-surface px-3 py-2 text-base text-ink"
         />
         <span className="self-end text-sm text-muted">
           {bio.length}/{BIO_MAX}
         </span>
       </label>
       {error && <ErrorNote>{error}</ErrorNote>}
-      <button
-        type="submit"
-        disabled={busy}
-        className="min-h-10 w-full rounded-md bg-accent font-bold text-on-accent disabled:opacity-50"
-      >
+      <Button type="submit" busy={busy} busyLabel="Đang lưu…" className="w-full">
         Lưu
-      </button>
+      </Button>
     </ComposerDialog>
   );
 }

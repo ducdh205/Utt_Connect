@@ -4,15 +4,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { SocialGroupDto, SocialGroupMemberDto } from '@utt/shared';
 import { useState } from 'react';
 import { PostList } from '@/components/feed/PostList';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { groupPostsKey, refreshGroup } from '@/lib/groups';
 import { MemberConfirmDialog } from './MemberConfirmDialog';
 import { MemberList } from './MemberList';
-
-const primary = 'min-h-11 rounded-lg bg-accent px-4 font-bold text-on-accent disabled:opacity-50';
-const plain = 'min-h-11 rounded-lg bg-hover px-4 font-semibold text-ink disabled:opacity-50';
 
 /** Việc của trưởng và phó nhóm: yêu cầu vào, bài chờ duyệt, lời mời, người bị cấm; trưởng nhóm có thêm cài đặt. */
 export function GroupManage({
@@ -26,11 +24,11 @@ export function GroupManage({
 }) {
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const [banning, setBanning] = useState<SocialGroupMemberDto | null>(null);
 
   async function act(m: SocialGroupMemberDto, approve: boolean) {
-    setBusy(true);
+    setBusy(`${m.user.id} ${approve}`);
     setError(null);
     try {
       const path = `/groups/${group.id}/members/${m.user.id}`;
@@ -42,9 +40,23 @@ export function GroupManage({
     } finally {
       // Lỗi thường là do người khác vừa xử lý xong: tải lại để thấy đúng.
       await refreshGroup(qc, group.id);
-      setBusy(false);
+      setBusy(null);
     }
   }
+
+  /** Nút của một người: chỉ có vòng xoay, không chữ "Đang…", để ba nút vừa một hàng ở điện thoại. */
+  const actButton = (m: SocialGroupMemberDto, approve: boolean, label: string) => (
+    <Button
+      variant={approve ? 'primary' : 'quiet'}
+      busy={busy === `${m.user.id} ${approve}`}
+      busyLabel=""
+      disabled={!!busy}
+      aria-label={`${label} ${m.user.name}`}
+      onClick={() => void act(m, approve)}
+    >
+      {label}
+    </Button>
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -58,33 +70,11 @@ export function GroupManage({
           emptyText="Không có yêu cầu nào đang chờ."
           actions={(m) => (
             <>
-              <button
-                type="button"
-                disabled={busy}
-                aria-label={`Duyệt ${m.user.name}`}
-                onClick={() => void act(m, true)}
-                className={primary}
-              >
-                Duyệt
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                aria-label={`Từ chối ${m.user.name}`}
-                onClick={() => void act(m, false)}
-                className={plain}
-              >
-                Từ chối
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                aria-label={`Cấm ${m.user.name}`}
-                onClick={() => setBanning(m)}
-                className={plain}
-              >
+              {actButton(m, true, 'Duyệt')}
+              {actButton(m, false, 'Từ chối')}
+              <Button variant="quiet" disabled={!!busy} aria-label={`Cấm ${m.user.name}`} onClick={() => setBanning(m)}>
                 Cấm
-              </button>
+              </Button>
             </>
           )}
         />
@@ -106,17 +96,7 @@ export function GroupManage({
           status="INVITED"
           label="Lời mời đã gửi"
           emptyText="Không có lời mời nào chưa trả lời."
-          actions={(m) => (
-            <button
-              type="button"
-              disabled={busy}
-              aria-label={`Rút lời mời ${m.user.name}`}
-              onClick={() => void act(m, false)}
-              className={plain}
-            >
-              Rút lời mời
-            </button>
-          )}
+          actions={(m) => actButton(m, false, 'Rút lời mời')}
         />
       </Card>
       <Card as="section" className="flex flex-col gap-2 p-4">
@@ -126,17 +106,7 @@ export function GroupManage({
           status="BANNED"
           label="Người bị cấm"
           emptyText="Chưa cấm ai."
-          actions={(m) => (
-            <button
-              type="button"
-              disabled={busy}
-              aria-label={`Bỏ cấm ${m.user.name}`}
-              onClick={() => void act(m, false)}
-              className={plain}
-            >
-              Bỏ cấm
-            </button>
-          )}
+          actions={(m) => actButton(m, false, 'Bỏ cấm')}
         />
       </Card>
       {group.myRole === 'LEADER' && (
@@ -148,16 +118,12 @@ export function GroupManage({
               : 'Thành viên đăng bài là hiện ngay.'}
           </p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={onEdit} className={plain}>
+            <Button variant="quiet" onClick={onEdit}>
               Sửa thông tin nhóm
-            </button>
-            <button
-              type="button"
-              onClick={onDisband}
-              className="min-h-11 rounded-lg border border-brand px-4 font-bold text-brand"
-            >
+            </Button>
+            <Button variant="outline" onClick={onDisband}>
               Giải tán nhóm
-            </button>
+            </Button>
           </div>
         </Card>
       )}
