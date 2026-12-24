@@ -19,7 +19,7 @@ export function logout(): Promise<never> {
 async function leave(): Promise<never> {
   ignoreExpiry(true);
   try {
-    await apiFetch('/auth/logout', { method: 'POST' });
+    await apiFetch('/auth/logout', { method: 'POST', signal: AbortSignal.timeout(10_000) });
   } catch (e) {
     // 401: phiên đã hết từ trước, coi như đã thoát.
     if (!(e instanceof ApiError && e.status === 401)) {
@@ -29,7 +29,8 @@ async function leave(): Promise<never> {
   }
   resetSocket();
   await clearOutbox();
-  await dropSubscription();
+  // Đã thoát rồi, không bắt người dùng chờ lâu vì việc này.
+  await Promise.race([dropSubscription(), new Promise((done) => setTimeout(done, 2000))]);
   window.location.replace('/login');
   return new Promise(() => undefined);
 }

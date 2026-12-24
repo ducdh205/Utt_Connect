@@ -29,6 +29,7 @@ export function PostComposer({
   onClose,
   onPosted,
   pickOnOpen,
+  defaultTopic = 'STUDY',
   group,
 }: {
   open: boolean;
@@ -36,12 +37,14 @@ export function PostComposer({
   onPosted: (p: PostDto) => void;
   /** Mở xong thì bật luôn hộp chọn ảnh (bấm "Ảnh" ở ô soạn bài). */
   pickOnOpen?: boolean;
+  /** Chủ đề chọn sẵn mỗi lần mở hộp mà chưa soạn gì (vd. đang lọc chủ đề đó). */
+  defaultTopic?: Topic;
   /** Đăng vào hội nhóm này thay vì bảng tin. */
   group?: SocialGroupDto;
 }) {
   const { data: me } = useMe();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [topic, setTopic] = useState<Topic>('STUDY');
+  const [topic, setTopic] = useState<Topic>(defaultTopic);
   const [body, setBody] = useState('');
   const [images, setImages] = useState<AttachmentDto[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -53,6 +56,13 @@ export function PostComposer({
   useEffect(() => {
     if (open && pickOnOpen) fileRef.current?.click();
   }, [open, pickOnOpen]);
+
+  const dirty = !!body.trim() || images.length > 0;
+  useEffect(() => {
+    if (open && !dirty) setTopic(defaultTopic);
+    // Chỉ xét lúc mở.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   async function addImages(files: File[]) {
     if (busy) return;
@@ -103,7 +113,7 @@ export function PostComposer({
         cancel();
         onClose();
       }}
-      dirty={!!body.trim() || images.length > 0}
+      dirty={dirty}
       onDiscard={clear}
       busy={sending}
       onSubmit={(e) => void submit(e)}

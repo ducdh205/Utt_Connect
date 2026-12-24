@@ -42,6 +42,8 @@ export function Composer({
   const busy = percent !== null;
   const [error, setError] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
+  /** Bản ghi âm gửi hỏng, giữ lại để thử lại. */
+  const [unsentVoice, setUnsentVoice] = useState<{ file: File; why: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const { data: me } = useMe();
@@ -84,6 +86,7 @@ export function Composer({
   /** Tải một tệp lên rồi đính vào ô soạn; bản ghi âm thì gửi luôn như tin có tệp. */
   async function add(file: File, voice = false) {
     setError(null);
+    setUnsentVoice(null);
     uploading.current = { file, voice };
     // Chưa biết mình là ai thì để đó, hiệu ứng ở trên tải tiếp khi có.
     if (!me) return;
@@ -96,8 +99,10 @@ export function Composer({
         onClearReply();
       });
     } catch (err) {
+      // Bản ghi âm thì giữ trong `uploading`: rời hội thoại rồi quay lại sẽ tự gửi tiếp.
+      if (voice) return setUnsentVoice({ file, why: errorMessage(err, '') });
       uploading.current = null;
-      setError(errorMessage(err, voice ? 'Không gửi được tin nhắn thoại.' : 'Không tải được tệp lên.'));
+      setError(errorMessage(err, 'Không tải được tệp lên.'));
     }
   }
 
@@ -149,6 +154,34 @@ export function Composer({
         }}
       />
       {error && <ErrorNote>{error}</ErrorNote>}
+      {unsentVoice && (
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
+          <ErrorNote>Tin nhắn thoại chưa gửi được. {unsentVoice.why}</ErrorNote>
+          <div className="flex">
+            <button
+              type="button"
+              onClick={() => {
+                void add(unsentVoice.file, true);
+                inputRef.current?.focus();
+              }}
+              className="min-h-11 px-3 font-bold text-brand underline"
+            >
+              Thử lại
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                uploading.current = null;
+                setUnsentVoice(null);
+                inputRef.current?.focus();
+              }}
+              className="min-h-11 px-3 text-ink underline"
+            >
+              Bỏ
+            </button>
+          </div>
+        </div>
+      )}
       {/* Không bọc bằng <form>: PollDialog có <form> riêng, form lồng form làm lệch hydrate (React #418) và nút
           "Đăng bình chọn" không chạy. Gửi bằng nút Gửi, hoặc Enter ở màn rộng. */}
       <div className="flex items-end gap-1">
@@ -159,8 +192,8 @@ export function Composer({
               type="button"
               aria-label="Đính kèm tệp"
               onClick={() => fileRef.current?.click()}
-              disabled={busy}
-              className="flex size-[44px] shrink-0 items-center justify-center rounded-full text-brand hover:bg-hover"
+              disabled={busy || !!unsentVoice}
+              className="flex size-[44px] shrink-0 items-center justify-center rounded-full text-brand hover:bg-hover disabled:opacity-40"
             >
               <Paperclip size={22} aria-hidden />
             </button>
@@ -185,7 +218,7 @@ export function Composer({
         {/* Chưa gõ gì: nút micro thay nút Gửi, như Messenger/Zalo. */}
         {recording || (!text.trim() && files.length === 0) ? (
           <VoiceRecorder
-            disabled={busy || !me}
+            disabled={busy || !me || !!unsentVoice}
             onRecorded={(f) => void add(f, true)}
             onRecordingChange={setRecording}
             onError={setError}

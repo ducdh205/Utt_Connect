@@ -110,6 +110,7 @@ export function FeedView() {
       <PostComposer
         open={composing !== false}
         pickOnOpen={composing === 'image'}
+        defaultTopic={topic ?? undefined}
         onClose={() => setComposing(false)}
         onPosted={() => {
           void reloadPosts(qc, ['feed']);

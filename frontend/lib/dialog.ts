@@ -31,16 +31,22 @@ function reopen(e: Event) {
  */
 export function useModalDialog(open: boolean, onOpen?: () => void) {
   const ref = useRef<HTMLDialogElement>(null);
+  const opener = useRef<Element>(null);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) {
       onOpen?.();
+      opener.current = document.activeElement;
       showModal(d);
     }
     if (!open && d.open) d.close();
     // Chỉ chạy khi `open` đổi; onOpen là hàm mới mỗi lần render nên không đưa vào deps.
   }, [open]);
+  // Hộp bị gỡ khỏi trang lúc còn mở thì trình duyệt không trả tiêu điểm: tự trả.
+  useEffect(() => () => {
+    if (document.activeElement === document.body && opener.current instanceof HTMLElement) opener.current.focus();
+  }, []);
   return ref;
 }
 

@@ -477,3 +477,63 @@ for (const size of ['100%', '200%'])
     });
     expect(gap).toBeGreaterThanOrEqual(0);
   });
+
+test('nút nằm trong khung có hiệu ứng lặp mãi: bấm vẫn mở được menu', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  const post = await openFeedWithPost(page);
+  await post.evaluate((el) => el.animate([{ opacity: 1 }, { opacity: 0.99 }], { duration: 500, iterations: Infinity }));
+  await post.getByRole('button', { name: 'Tùy chọn cho bài viết' }).click();
+  await expect(page.getByRole('menuitem').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('menu "⋯": mũi tên, Home, End đi giữa các mục; Esc trả tiêu điểm về nút', async ({ page }) => {
+  const post = await openFeedWithPost(page);
+  const button = post.getByRole('button', { name: 'Tùy chọn cho bài viết' });
+  await button.focus();
+  await page.keyboard.press('Enter');
+  const items = page.getByRole('menuitem');
+  const last = (await items.count()) - 1;
+  expect(last).toBeGreaterThan(0);
+  for (const [key, i] of [['ArrowDown', 0], ['ArrowDown', 1], ['End', last], ['ArrowDown', 0], ['ArrowUp', last], ['Home', 0]] as const) {
+    await page.keyboard.press(key);
+    await expect(items.nth(i), key).toBeFocused();
+  }
+  await page.keyboard.press('Escape');
+  await expect(button).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowUp');
+  await expect(items.nth(last)).toBeFocused();
+});
+
+test('lưu bài sửa, thả cảm xúc bằng bàn phím: tiêu điểm ở lại nút vừa dùng', async ({ page }) => {
+  await loginDemo(page);
+  const body = `Tiêu điểm ${Date.now()}`;
+  expect((await page.request.post('/api/posts', { data: { topic: 'LIFE', body } })).ok()).toBeTruthy();
+  await page.goto('/');
+  const post = page.getByRole('article').filter({ hasText: body });
+  const more = post.getByRole('button', { name: /^Tùy chọn cho bài viết/ });
+  await more.click();
+  await page.getByRole('menuitem', { name: 'Sửa bài viết' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Sửa bài viết' });
+  await dialog.getByLabel('Nội dung').fill(`${body} đã sửa`);
+  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(post).toContainText('đã sửa');
+  await expect(more).toBeFocused();
+
+  const like = post.getByRole('button', { name: 'Thích', exact: true });
+  await like.focus();
+  await page.keyboard.press('ArrowUp');
+  const heart = post.getByRole('toolbar').getByRole('button').nth(1);
+  await heart.focus();
+  await page.keyboard.press('Enter');
+  const mine = post.getByRole('button', { name: /^Bỏ / });
+  await expect(mine).toBeFocused();
+  await expect(post.getByTestId('like-count')).toHaveText('1');
+  await expect(mine).toBeEnabled();
+  await expect(mine).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(like).toBeFocused();
+});

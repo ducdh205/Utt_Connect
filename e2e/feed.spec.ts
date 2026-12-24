@@ -59,6 +59,22 @@ test('cuộn vô hạn tải trang 2; thích và bình luận', async ({ page })
   await expect(first.getByTestId('comment-count')).not.toHaveText('0');
 });
 
+test('đang lọc chủ đề nào thì hộp Tạo bài viết chọn sẵn chủ đề đó', async ({ page }) => {
+  await loginDemo(page, 'sv1@demo.test');
+  await page.goto('/');
+  const dialog = page.getByRole('dialog', { name: 'Tạo bài viết' });
+  const topic = dialog.getByLabel('Chủ đề');
+  const open = () => page.getByRole('button', { name: /bạn đang nghĩ gì/ }).click();
+  const filter = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  await filter('Sự kiện');
+  await open();
+  await expect(topic).toHaveValue('EVENT');
+  await dialog.getByRole('button', { name: 'Đóng' }).click();
+  await filter('Tất cả');
+  await open();
+  await expect(topic).toHaveValue('STUDY');
+});
+
 test('lọc theo chủ đề', async ({ page }) => {
   await loginDemo(page, 'sv1@demo.test');
   const body = `sukien-${Date.now()}`;
@@ -118,6 +134,25 @@ test('có bài mới: báo bằng nút, không tự chen vào; bấm thì lên �
   await expect(posts.nth(1)).toContainText(`${text} một`);
   await expect(pill).toHaveCount(0);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('nút báo bài mới ở đầu trang: không che hàng chủ đề, không che chữ bài đầu, không đẩy bài đang đọc', async ({ page }) => {
+  await loginDemo(page, 'sv1@demo.test');
+  await createPost(page, `bai-dau-${Date.now()}`);
+  await openFeed(page);
+  const pill = page.getByTestId('new-posts');
+  const first = page.getByTestId('post').first();
+  const before = (await first.boundingBox())!.y;
+  await createPost(page, `moi-${Date.now()}`);
+  await page.clock.fastForward(61_000);
+  await expect(pill).toBeInViewport();
+  expect((await first.boundingBox())!.y).toBe(before);
+  const topics = (await page.getByRole('group', { name: 'Lọc theo chủ đề' }).getByRole('button').first().boundingBox())!;
+  const button = (await pill.boundingBox())!;
+  const name = (await first.getByRole('link').first().boundingBox())!;
+  expect(button.height).toBeGreaterThanOrEqual(44);
+  expect(button.y).toBeGreaterThanOrEqual(topics.y + topics.height);
+  expect(button.y + button.height).toBeLessThanOrEqual(name.y);
 });
 
 test('bấm xem bài mới lúc mất mạng: giữ nguyên danh sách, bấm lại được', async ({ page }) => {
@@ -292,11 +327,11 @@ const deadline = (id: string, hours: number, more: object = {}) => ({
   ...more,
 });
 
-test('hạn gần nhất nằm trên ô soạn bài, tên dài vẫn đủ giờ và ngày; từ 1280px chỉ có ở cột phải; không có hạn thì không có khối', async ({ page }) => {
+test('hạn gần nhất nằm trên ô soạn bài, tên dài vẫn đủ giờ và ngày; từ 1280px chỉ có ở cột phải', async ({ page }) => {
   await loginDemo(page, 'sv1@demo.test');
   const long = 'Bài tập lớn thiết kế cơ sở dữ liệu quản lý thư viện trường đại học '.repeat(2).trim();
   const first = deadline('gan', 24, { title: long, courseName: `Phân tích ${long}` });
-  let items = [deadline('qua', -1), first, deadline('xa', 100)];
+  const items = [deadline('qua', -1), first, deadline('xa', 100)];
   await page.route('**/api/deadlines', (r) => r.fulfill({ json: { items, nextCursor: null } }));
   const box = page.getByRole('region', { name: 'Hạn gần nhất' });
   const p = Object.fromEntries(
@@ -329,14 +364,46 @@ test('hạn gần nhất nằm trên ô soạn bài, tên dài vẫn đủ giờ
   const rail = page.getByRole('complementary', { name: 'Bên lề' });
   await expect(rail.getByTestId('date-box')).toHaveCount(2);
   await expect(rail).toContainText(when);
-
-  items = [];
-  await page.setViewportSize({ width: 375, height: 800 });
-  await page.reload();
-  await expect(page.getByTestId('post').first()).toBeVisible();
-  await expect(box).toHaveCount(0);
-  await expect(page.getByTestId('date-box')).toHaveCount(0);
 });
+
+for (const [name, reply, text, action] of [
+  ['không có hạn nào', { json: { items: [], nextCursor: null } }, 'Chưa có hạn nộp nào sắp tới', 'Xem lịch'],
+  ['máy chủ lỗi', { status: 500, body: 'x' }, 'Không tải được hạn nộp', 'Thử lại'],
+] as const) {
+  test(`hạn gần nhất, ${name}: vẫn giữ chỗ nên bài không nhảy lên, có "${action}"`, async ({ page }) => {
+    await loginDemo(page, 'sv1@demo.test');
+    let fixed = false;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/api/deadlines', async (r) => {
+      await held;
+      await r.fulfill(fixed ? { json: { items: [deadline('gan', 24)], nextCursor: null } } : reply);
+    });
+    for (const width of [320, 375]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/');
+      const post = page.getByTestId('post').first();
+      await expect(post).toBeVisible();
+      const y = async () => (await post.boundingBox())!.y;
+      const before = await y();
+      release();
+      const box = page.getByRole('region', { name: 'Hạn gần nhất' });
+      await expect(box).toContainText(text, { timeout: 15_000 });
+      expect(await y()).toBe(before);
+      const target = box.getByRole(action === 'Xem lịch' ? 'link' : 'button', { name: action });
+      expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      const big = await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+      const [card, button] = [(await box.boundingBox())!, (await target.boundingBox())!];
+      expect(button.x + button.width, 'chữ 200%').toBeLessThanOrEqual(card.x + card.width);
+      await big.evaluate((el) => (el as Element).remove());
+      if (width === 320 || action === 'Xem lịch') continue;
+      fixed = true;
+      await target.click();
+      await expect(box).toContainText('Bài tập gan');
+      expect(await y()).toBe(before);
+    }
+  });
+}
 
 test('hạn nộp tới chậm 2 giây: bài đang hiện không bị đẩy; mở bài từ thông báo thì bài đó nằm trên cùng', async ({ page }) => {
   await loginDemo(page, 'sv1@demo.test');

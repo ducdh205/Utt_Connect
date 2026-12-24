@@ -91,4 +91,6 @@ test('tài khoản PENDING mở trang chính → về /pending', async ({ page }
   });
   await page.goto('/');
   await expect(page).toHaveURL(/\/pending$/);
+  // Còn yêu cầu /api/me đang đi dở lúc hết bài thì không tính là lỗi.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });

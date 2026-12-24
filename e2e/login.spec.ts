@@ -282,7 +282,7 @@ test.describe('trang đăng nhập mới', () => {
       await leave.click();
       const note = page.getByRole('alert').filter({ hasText: 'Chưa đăng xuất được, bạn vẫn đang đăng nhập' });
       await expect(note).toBeInViewport({ ratio: 1 });
-      await expect(leave).toBeEnabled();
+      await expect(leave).toBeFocused();
       // Lời báo đẩy nút xuống nhưng nút vẫn nằm trên thanh dưới, bấm lại được ngay.
       const [button, bar] = [await leave.boundingBox(), await page.getByTestId('bottom-nav').boundingBox()];
       expect(button!.y + button!.height).toBeLessThanOrEqual(bar!.y);
@@ -294,6 +294,71 @@ test.describe('trang đăng nhập mới', () => {
     await expect(page).toHaveURL(/\/login$/);
     expect([await queued(), await unsubscribed()]).toEqual([0, '1']);
     expect((await page.request.get('/api/me')).status()).toBe(401);
+  });
+
+  test('còn tin chưa gửi được mà đăng xuất: hỏi lại trước; "Ở lại" thì không mất gì', async ({ page }) => {
+    await submitLogin(page, 'sv1@demo.test', PASSCODE);
+    await expect(inside(page)).toBeVisible();
+    const { items } = (await (await page.request.get('/api/conversations?limit=100')).json()) as { items: { id: string; type: string }[] };
+    let sent = 0;
+    await page.route('**/api/auth/logout', (r) => {
+      sent++;
+      return r.fulfill({ status: 503, body: 'x' });
+    });
+    await page.goto('/chat');
+    await page.locator(`a[href="/chat/${items.find((c) => c.type === 'SECTION')!.id}"]`).click();
+    // Có mạng nhưng máy chủ nhắn tin không nhận: tin nằm lại hàng đợi.
+    await page.evaluate(() => dispatchEvent(new Event('offline')));
+    for (const text of ['Tin chờ một', 'Tin chờ hai']) {
+      await page.getByLabel('Nhập tin nhắn').fill(text);
+      await page.getByRole('button', { name: 'Gửi', exact: true }).click();
+    }
+    await expect(page.getByTestId('pending-message')).toHaveCount(2);
+    await page.getByRole('link', { name: 'Quay lại danh sách' }).click();
+    await page.getByTestId('bottom-nav').getByRole('link', { name: 'Menu' }).click();
+    const leave = page.getByRole('button', { name: 'Đăng xuất', exact: true });
+    const ask = page.getByRole('dialog', { name: 'Đăng xuất?' });
+    await leave.click();
+    await expect(ask).toContainText('Còn 2 tin chưa gửi được. Đăng xuất thì các tin này sẽ mất.');
+    await ask.getByRole('button', { name: 'Ở lại' }).click();
+    await expect(ask).toBeHidden();
+    await expect(leave).toBeFocused();
+    expect(sent).toBe(0);
+    await leave.click();
+    await ask.getByRole('button', { name: 'Đăng xuất' }).click();
+    await expect(ask).toBeHidden();
+    await expect(page.getByText('bạn vẫn đang đăng nhập')).toBeVisible();
+    expect(sent).toBe(1);
+    await page.unroute('**/api/auth/logout');
+    await leave.click();
+    await ask.getByRole('button', { name: 'Đăng xuất' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test('đăng xuất mà máy chủ không trả lời: quá 10 giây thì báo và bấm lại được', async ({ page }) => {
+    await submitLogin(page, 'sv1@demo.test', PASSCODE);
+    await expect(inside(page)).toBeVisible();
+    await page.goto('/menu');
+    await page.route('**/api/auth/logout', () => undefined);
+    await page.getByRole('button', { name: 'Đăng xuất' }).click();
+    await page.waitForTimeout(8000);
+    await expect(page.getByRole('button', { name: 'Đang đăng xuất…' })).toBeDisabled();
+    await expect(page.getByText('bạn vẫn đang đăng nhập')).toBeVisible({ timeout: 4000 });
+    await page.unroute('**/api/auth/logout');
+    await page.getByRole('button', { name: 'Đăng xuất' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test('gỡ thông báo đẩy bị treo: đã thoát thì vẫn về trang đăng nhập', async ({ page }) => {
+    await page.addInitScript(() => {
+      PushManager.prototype.getSubscription = async () =>
+        ({ unsubscribe: () => new Promise(() => undefined) }) as unknown as PushSubscription;
+    });
+    await submitLogin(page, 'sv1@demo.test', PASSCODE);
+    await expect(inside(page)).toBeVisible();
+    await page.goto('/menu');
+    await page.getByRole('button', { name: 'Đăng xuất' }).click();
+    await expect(page).toHaveURL(/\/login$/, { timeout: 4500 });
   });
 
   test('đăng xuất hỏng rồi phiên hết hạn thật: vẫn được đưa về trang đăng nhập', async ({ page }) => {

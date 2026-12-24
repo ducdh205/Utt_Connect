@@ -56,7 +56,7 @@ export function PollCard({ pollId }: { pollId: string }) {
                 aria-pressed={mine}
                 disabled={vote.isPending}
                 onClick={() => vote.mutate(i)}
-                className={`relative flex min-h-11 w-full items-center justify-between gap-2 overflow-hidden rounded-lg border px-3 text-left ${mine ? 'border-brand font-bold' : 'border-line'}`}
+                className={`relative flex min-h-11 w-full items-center justify-between gap-2 overflow-hidden rounded-lg border px-3 py-2 text-left ${mine ? 'border-brand font-bold' : 'border-line'}`}
               >
                 <span
                   aria-hidden
@@ -64,7 +64,7 @@ export function PollCard({ pollId }: { pollId: string }) {
                   style={{ transform: `scaleX(${pct / 100})` }}
                 />
                 <span className="relative flex min-w-0 items-center gap-2 wrap-anywhere">
-                  {mine && <Check size={18} aria-hidden />}
+                  {mine && <Check size={18} aria-hidden className="shrink-0" />}
                   {o.text}
                 </span>
                 <span className="relative shrink-0 text-sm">

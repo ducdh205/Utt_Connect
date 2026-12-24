@@ -38,6 +38,8 @@ export function VoiceRecorder({
   onError: (message: string) => void;
 }) {
   const [seconds, setSeconds] = useState<number | null>(null);
+  const wasRecording = useRef(false);
+  const mic = useRef<HTMLButtonElement>(null);
   const rec = useRef<{
     recorder: MediaRecorder;
     stream: MediaStream;
@@ -55,6 +57,12 @@ export function VoiceRecorder({
     const t = setTimeout(() => setSeconds((s) => (s === null ? s : s + 1)), 1000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seconds]);
+
+  // Bấm Gửi hay Bỏ thì hai nút đó mất đi: tiêu điểm về nút micro.
+  useEffect(() => {
+    if (seconds === null && wasRecording.current && document.activeElement === document.body) mic.current?.focus();
+    wasRecording.current = seconds !== null;
   }, [seconds]);
 
   // Rời trang khi đang ghi: tắt micro, không gửi.
@@ -104,11 +112,13 @@ export function VoiceRecorder({
   if (seconds === null) {
     return (
       <button
+        ref={mic}
         type="button"
         aria-label="Ghi âm tin nhắn thoại"
-        disabled={disabled}
-        onClick={() => void start()}
-        className="flex size-[44px] shrink-0 items-center justify-center rounded-full text-brand hover:bg-hover disabled:opacity-40"
+        // Đang tải lên cũng không dùng `disabled`, để nút giữ được tiêu điểm.
+        aria-disabled={disabled}
+        onClick={() => !disabled && void start()}
+        className="flex size-[44px] shrink-0 items-center justify-center rounded-full text-brand hover:bg-hover aria-disabled:opacity-40"
       >
         <Mic size={22} aria-hidden />
       </button>

@@ -51,6 +51,12 @@ export function Popover({
     const p = panel.current;
     const b = btn.current;
     if (!open || !p || !b) return;
+    // Khung chat đang đẩy lên theo tin mới thì cho tới chỗ ngay: bảng nằm trong khung đang dời sẽ lệch theo.
+    for (const a of document.getAnimations()) {
+      const e = a.effect;
+      // Hiệu ứng lặp mãi không có điểm cuối, finish() sẽ ném lỗi.
+      if (e instanceof KeyframeEffect && e.target?.contains(b) && e.getTiming().iterations !== Infinity) a.finish();
+    }
     const opened = window.scrollY;
     const place = () => {
       const at = b.getBoundingClientRect();
@@ -99,8 +105,18 @@ export function Popover({
     };
   }, [open, placement]);
 
+  /** Menu: mũi tên, Home, End đi giữa các mục, kể cả khi tiêu điểm còn ở nút. */
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (!open || role !== 'menu' || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const items = [...panel.current!.querySelectorAll<HTMLElement>('[role=menuitem]')];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const to = { ArrowDown: (at + 1) % items.length, ArrowUp: at < 1 ? -1 : at - 1, Home: 0, End: -1 }[e.key];
+    items.at(to!)?.focus();
+  }
+
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className="relative" onKeyDown={onKeyDown}>
       <button
         ref={btn}
         type="button"

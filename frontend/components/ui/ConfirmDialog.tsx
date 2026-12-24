@@ -12,6 +12,7 @@ export function ConfirmDialog({
   title,
   children,
   confirmLabel,
+  cancelLabel = 'Hủy',
   confirmDisabled = false,
   danger = false,
   errorFallback,
@@ -22,6 +23,7 @@ export function ConfirmDialog({
   title: string;
   children?: React.ReactNode;
   confirmLabel: string;
+  cancelLabel?: string;
   /** Khóa nút xác nhận khi chưa đủ điều kiện (vd. chưa gõ đúng tên). */
   confirmDisabled?: boolean;
   /** Thao tác làm mất hẳn dữ liệu: nút xác nhận màu đỏ. */
@@ -56,7 +58,7 @@ export function ConfirmDialog({
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="flex gap-2">
           <Button variant="outline" disabled={busy} onClick={onClose} className="flex-1">
-            Hủy
+            {cancelLabel}
           </Button>
           <Button
             variant={danger ? 'danger' : 'primary'}

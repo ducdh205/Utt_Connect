@@ -31,6 +31,7 @@ export function ReactionButton({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressed = useRef(false);
   const root = useRef<HTMLDivElement>(null);
+  const main = useRef<HTMLButtonElement>(null);
 
   const clear = () => {
     if (timer.current) clearTimeout(timer.current);
@@ -53,6 +54,9 @@ export function ReactionButton({
   }, [open]);
 
   function pick(k: ReactionKind) {
+    if (disabled) return;
+    // Thanh cảm xúc sắp đóng, tiêu điểm về nút chính.
+    main.current?.focus();
     setOpen(false);
     setPicked(true);
     if (k === mine) onClear();
@@ -91,11 +95,13 @@ export function ReactionButton({
         </div>
       )}
       <button
+        ref={main}
         type="button"
         aria-pressed={!!mine}
         aria-label={label}
         aria-haspopup="true"
-        disabled={disabled}
+        // Không dùng `disabled`: nút đang giữ tiêu điểm mà bị khóa thì tiêu điểm rơi về đầu trang.
+        aria-disabled={disabled}
         onPointerDown={(e) => {
           if (e.pointerType !== 'touch') return;
           longPressed.current = false;
