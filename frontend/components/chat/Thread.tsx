@@ -80,14 +80,14 @@ export function Thread({
   const isGroup = conv ? conv.type !== 'DIRECT' : true;
   const lastMineId = [...messages].reverse().find((m) => m.sender.id === me?.id)?.id;
 
-  async function togglePin(m: MessageDto) {
+  const togglePin = useCallback(async (m: MessageDto) => {
     setPinError(null);
     try {
       await apiFetch(`/messages/${m.id}/pin`, { method: 'POST', body: JSON.stringify({ pinned: !m.pinnedAt }) });
     } catch (e) {
       setPinError(errorMessage(e, 'Không ghim được tin nhắn.'));
     }
-  }
+  }, []);
 
   // Đo bằng chiều cao của danh sách, vì scrollHeight tính cả phần đang bị hiệu ứng đẩy xuống.
   const stickToEnd = useCallback(() => {
