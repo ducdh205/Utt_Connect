@@ -1,6 +1,6 @@
 # Thiết kế: Cộng đồng
 
-> Ngày: 2026-12-24 · Chờ chủ dự án duyệt · Phần 2 trong 3: Hội nhóm → Cộng đồng → Cài đặt
+> Ngày: 2026-12-24 · Đã được chủ dự án duyệt ("duyệt, lập kế hoạch chi tiết đi") · Phần 2 trong 3: Hội nhóm → Cộng đồng → Cài đặt
 
 Hướng chung đã được duyệt ("oke làm đi"): ảnh, trang chi tiết, sửa bài, lưu bài, tìm và lọc, đánh dấu "đã xong", ô riêng cho từng mục. Mục ghi **(tự quyết)** là chỗ người làm chọn thêm; muốn đổi thì cứ đổi.
 
