@@ -153,7 +153,7 @@ export default function SettingsPage() {
       {me && <SettingsForm initial={me} />}
       <nav aria-label="Cộng đồng" className="flex flex-col gap-2 rounded-2xl bg-surface p-4">
         <Link href="/community" className="flex min-h-11 items-center text-lg font-bold text-brand underline">
-          Cộng đồng: bạn học, gia sư, rao vặt
+          Cộng đồng: bạn học, gia sư, phòng trọ, việc làm
         </Link>
       </nav>
       <ThemePicker />
