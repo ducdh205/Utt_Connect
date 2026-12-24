@@ -71,9 +71,13 @@ Thêm service hoặc controller mới thì khai báo trong `services/index.ts` h
 ```
 frontend/
   app/             mỗi thư mục là một trang: app/(main)/market là trang /market
+  app/gioi-thieu/  trang giới thiệu, hiện ở / khi chưa đăng nhập (proxy.ts lo việc này)
+  app/globals.css  mọi màu, bóng, tốc độ chuyển động, giao diện sáng và tối
+  app/fonts/       phông Hanken Grotesk, tách chữ Việt và chữ Latin
   components/      các mảnh giao diện, chia theo tính năng (feed, chat, market, ...)
   components/ui/   mảnh dùng chung: nút, hộp thoại, thẻ, ảnh đại diện
-  components/shell/  khung ngoài: thanh trên, menu
+  components/shell/  khung ngoài: menu trái (máy tính), thanh trên và thanh dưới (điện thoại)
+  components/landing/  các phần của trang giới thiệu, chín khối thả rơi
   lib/             gọi API (api.ts), dữ liệu chat, định dạng ngày giờ
 ```
 

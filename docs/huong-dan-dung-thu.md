@@ -4,7 +4,7 @@ UTT Connect là mạng xã hội nội bộ của trường: bảng tin, nhắn 
 
 ## 1. Mở link
 
-Người vận hành gửi cho bạn một link dạng `https://....` và một **mã truy cập**. Mở link bằng điện thoại (Chrome trên Android, Safari trên iPhone). Màn hình đăng nhập có hai ô:
+Người vận hành gửi cho bạn một link dạng `https://....` và một **mã truy cập**. Mở link bằng điện thoại (Chrome trên Android, Safari trên iPhone), xem trang giới thiệu rồi bấm **Đăng nhập**. Màn hình đăng nhập có hai ô:
 
 - **Email**: một trong các tài khoản ở mục 4.
 - **Mã truy cập**: mã người vận hành gửi cho bạn (không phải mật khẩu cá nhân).
@@ -39,7 +39,7 @@ Máy iPhone dưới iOS 16.4 vẫn dùng được app trên trình duyệt nhưn
 
 ## 3. Bật thông báo
 
-1. Đăng nhập, mở tab **Cá nhân** ở thanh dưới.
+1. Đăng nhập, mở **Menu** ở thanh dưới, vào **Cài đặt** (trên máy tính: **Cài đặt** ở menu trái).
 2. Bấm **Bật thông báo** và chọn **Cho phép** khi điện thoại hỏi.
 3. Trên **iPhone**, nút này chỉ hoạt động khi bạn đang mở app **từ biểu tượng trên màn hình chính** (xem mục 2). Mở bằng Safari thường sẽ thấy dòng nhắc thêm vào màn hình chính.
 
@@ -61,13 +61,13 @@ Sinh viên (`sv3`...):
 
 - **Bảng tin**: xem bài, bấm thích, bình luận, bấm **Đăng bài** để viết bài mới.
 - **Tin nhắn**: mở nhóm lớp của bạn và nhắn thử; hai người dùng hai máy sẽ thấy tin của nhau ngay.
-- **Hội nhóm** (trong **Menu**, hoặc biểu tượng nhiều người ở thanh trên trên máy tính): vào thử một nhóm công khai, xin vào nhóm riêng tư, hoặc tự lập một nhóm rồi mời người khác. Tài khoản `sv12` là trưởng một nhóm có sẵn.
+- **Hội nhóm** (trong **Menu** ở thanh dưới, hoặc ở menu trái trên máy tính): vào thử một nhóm công khai, xin vào nhóm riêng tư, hoặc tự lập một nhóm rồi mời người khác. Tài khoản `sv12` là trưởng một nhóm có sẵn.
 - **Lớp học**: vào một lớp, xem thông báo, nhóm bài tập, hạn nộp; vào trang môn xem **Tài liệu** và tab **Trợ lý** (hỏi một câu về nội dung tài liệu, trợ lý trả lời kèm nguồn).
 - **Chợ**: xem các tin bán, mục **Gợi ý cho bạn** ưu tiên giáo trình của môn bạn đang học; bấm **Nhắn người bán**.
 - Thấy bài, tin, câu hỏi, câu trả lời hay bài kinh nghiệm không phù hợp thì dùng menu **⋯** chọn **Báo cáo**. Câu hỏi, câu trả lời, kinh nghiệm của chính bạn thì menu này có mục **Xóa**.
-- Nút kính lúp trên thanh trên cùng mở trang **Tìm người**.
+- Tìm người, bài viết, hội nhóm, tin bán, tin nhắn: nút kính lúp ở thanh trên cùng, trên máy tính là ô **Tìm kiếm** ở menu trái.
 
-Giảng viên (`gv2`...): đăng thông báo cho lớp, chia nhóm bài tập, đặt hạn nộp, tải tài liệu lên môn.
+Giảng viên (`gv2`...): đăng thông báo cho lớp, chia nhóm bài tập, đặt hạn nộp, tải tài liệu lên môn. Dưới mỗi thông báo có **Xem ai đã đọc**: "Đã đọc" nghĩa là sinh viên đã mở lớp sau khi thông báo được đăng, không chắc đã đọc kỹ.
 
 ## 6. Lưu ý
 
