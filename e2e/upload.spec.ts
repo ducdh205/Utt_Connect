@@ -48,7 +48,7 @@ const cancelled = (page: Page, url: string) => page.waitForEvent('requestfailed'
 
 async function openPost(page: Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+  await page.getByRole('button', { name: /bạn đang nghĩ gì/i }).click();
   const dialog = page.getByRole('dialog', { name: 'Tạo bài viết' });
   await dialog.getByLabel('Nội dung').fill('Chữ đã gõ');
   return dialog;
@@ -84,7 +84,7 @@ test('máy chủ im lặng khi tải ảnh: ngừng được rồi chọn lại,
   await dialog.getByRole('button', { name: 'Đóng' }).click();
   await second;
   await expect(dialog).toBeHidden();
-  await page.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+  await page.getByRole('button', { name: /bạn đang nghĩ gì/i }).click();
   await expect(dialog.getByRole('img')).toHaveCount(0);
   await expect(dialog.getByLabel('Nội dung')).toHaveValue('');
 });
@@ -127,6 +127,19 @@ test('60 giây không có tiến triển thì báo lỗi, chữ còn nguyên và
   await page.unrouteAll();
   await page.getByTestId('post-images').setInputFiles(image('hai.png'));
   await expect(dialog.getByRole('img', { name: 'hai.png' })).toBeVisible();
+});
+
+test('chat: chọn tệp khi trang chưa tải xong thông tin của mình thì tệp vẫn được tải, không mất lặng lẽ', async ({ page }) => {
+  await loginDemo(page);
+  await silent(page, '**/api/uploads');
+  await page.route('**/api/me', async (r) => {
+    await new Promise((ok) => setTimeout(ok, 2000));
+    await r.continue();
+  });
+  const { items } = (await (await page.request.get('/api/conversations')).json()) as { items: { id: string; type: string }[] };
+  await page.goto(`/chat/${items.find((c) => c.type === 'SECTION')!.id}`);
+  await page.getByTestId('file-input').setInputFiles(image('som.png'));
+  await expect(stop(page)).toBeVisible();
 });
 
 test('rời trang khi đang tải tệp ở chat và ảnh đại diện thì lượt tải bị hủy', async ({ page }) => {

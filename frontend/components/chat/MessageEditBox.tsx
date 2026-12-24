@@ -2,7 +2,7 @@
 
 import { type MessageDto } from '@utt/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { patchInThread } from '@/lib/chat';
 
@@ -12,6 +12,16 @@ export function MessageEditBox({ message, onDone }: { message: MessageDto; onDon
   const [text, setText] = useState(message.body);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const root = useRef<HTMLSpanElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+
+  // Con trỏ ở cuối câu; cả nút Lưu phải nằm trong tầm mắt.
+  useLayoutEffect(() => {
+    const el = input.current;
+    el?.focus();
+    el?.setSelectionRange(el.value.length, el.value.length);
+    root.current?.scrollIntoView({ block: 'nearest' });
+  }, []);
 
   async function save() {
     if (busy) return;
@@ -33,10 +43,10 @@ export function MessageEditBox({ message, onDone }: { message: MessageDto; onDon
   }
 
   return (
-    <span className="flex min-w-56 flex-col gap-1">
+    <span ref={root} className="flex w-64 max-w-full flex-col gap-2">
       <textarea
         aria-label="Sửa tin nhắn"
-        autoFocus
+        ref={input}
         value={text}
         rows={Math.min(6, Math.max(2, text.split('\n').length))}
         onChange={(e) => setText(e.target.value)}
@@ -55,14 +65,14 @@ export function MessageEditBox({ message, onDone }: { message: MessageDto; onDon
         </span>
       )}
       <span className="flex justify-end gap-2 text-sm">
-        <button type="button" onClick={onDone} className="min-h-9 rounded-lg px-3 font-semibold underline">
+        <button type="button" onClick={onDone} className="min-h-11 rounded-lg px-3 font-semibold underline">
           Hủy
         </button>
         <button
           type="button"
           disabled={busy || (!text.trim() && message.attachments.length === 0)}
           onClick={() => void save()}
-          className="min-h-9 rounded-lg bg-accent px-3 font-bold text-on-accent disabled:opacity-50"
+          className="min-h-11 rounded-lg bg-accent px-3 font-bold text-on-accent disabled:opacity-50"
         >
           Lưu
         </button>

@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { FORWARD_TARGETS_MAX, toSearch, type MessageDto, type Page } from '@utt/shared';
-import { Forward, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { useState } from 'react';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
@@ -11,26 +11,8 @@ import { apiFetch, errorMessage } from '@/lib/api';
 import { addToThread, conversationsKey, useConversations } from '@/lib/chat';
 import { useModalDialog } from '@/lib/dialog';
 
-/** Nút "Chuyển tiếp" cạnh tin nhắn, mở hộp chọn hội thoại. */
-export function ForwardButton({ message }: { message: MessageDto }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button
-        type="button"
-        aria-label="Chuyển tiếp tin nhắn"
-        onClick={() => setOpen(true)}
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-hover"
-      >
-        <Forward size={18} aria-hidden />
-      </button>
-      {open && <ForwardDialog message={message} onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
 /** Chọn tối đa FORWARD_TARGETS_MAX hội thoại gửi được (bỏ hội thoại đang mở) rồi chuyển tiếp. */
-function ForwardDialog({ message, onClose }: { message: MessageDto; onClose: () => void }) {
+export function ForwardDialog({ message, onClose }: { message: MessageDto; onClose: () => void }) {
   const qc = useQueryClient();
   const { data: conversations = [] } = useConversations();
   const [q, setQ] = useState('');
@@ -80,7 +62,7 @@ function ForwardDialog({ message, onClose }: { message: MessageDto; onClose: () 
             placeholder="Tìm hội thoại"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            className="min-h-10 flex-1 bg-transparent focus:outline-none"
+            className="min-h-11 min-w-0 flex-1 bg-transparent focus:outline-none"
           />
         </label>
         <ul className="flex max-h-72 flex-col overflow-y-auto">

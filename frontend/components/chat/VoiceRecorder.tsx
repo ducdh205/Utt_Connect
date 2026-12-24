@@ -108,7 +108,7 @@ export function VoiceRecorder({
         aria-label="Ghi âm tin nhắn thoại"
         disabled={disabled}
         onClick={() => void start()}
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-brand hover:bg-hover disabled:opacity-40"
+        className="flex size-[44px] shrink-0 items-center justify-center rounded-full text-brand hover:bg-hover disabled:opacity-40"
       >
         <Mic size={22} aria-hidden />
       </button>
@@ -118,13 +118,13 @@ export function VoiceRecorder({
     <div
       role="group"
       aria-label="Đang ghi âm"
-      className="flex min-h-11 flex-1 items-center gap-2 rounded-[22px] bg-brand-soft px-2"
+      className="flex min-h-11 flex-1 items-center gap-2 rounded-[22px] bg-brand-soft"
     >
       <button
         type="button"
         aria-label="Bỏ bản ghi âm"
         onClick={() => stop(false)}
-        className="flex h-9 w-9 items-center justify-center rounded-full text-brand hover:bg-surface"
+        className="flex size-[44px] shrink-0 items-center justify-center rounded-full text-brand hover:bg-surface"
       >
         <Trash2 size={18} aria-hidden />
       </button>
@@ -136,7 +136,7 @@ export function VoiceRecorder({
         type="button"
         aria-label="Gửi tin nhắn thoại"
         onClick={() => stop(true)}
-        className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-on-accent"
+        className="flex size-[44px] shrink-0 items-center justify-center rounded-full bg-accent text-on-accent"
       >
         <Send size={18} aria-hidden />
       </button>

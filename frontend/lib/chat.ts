@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { SOCKET_EVENTS, type ConversationDto, type MessageDto } from '@utt/shared';
+import { SOCKET_EVENTS, type AttachmentDto, type ConversationDto, type MessageDto } from '@utt/shared';
 import { useCallback } from 'react';
 import { apiFetch } from './api';
 import { getSocket } from './socket';
@@ -157,25 +157,18 @@ export function usePinned(conversationId: string) {
   });
 }
 
-const draftKey = (conversationId: string) => `chat-draft:${conversationId}`;
-
-/** Gửi kèm một câu soạn sẵn cho lần mở hội thoại kế tiếp (ô nhập sẽ điền sẵn, người dùng vẫn sửa được trước khi gửi). */
-export function setDraft(conversationId: string, text: string) {
-  try {
-    sessionStorage.setItem(draftKey(conversationId), text);
-  } catch {
-    /* trình duyệt chặn lưu trữ: bỏ qua, chỉ là tiện ích */
-  }
+/** Phần đang soạn dở của một hội thoại. */
+export interface Draft {
+  text: string;
+  files: AttachmentDto[];
+  replyTo: MessageDto | null;
+  /** Tệp chưa tải lên xong khi rời hội thoại: mở lại thì tải tiếp; bản ghi âm (`voice`) tải xong là gửi. */
+  uploading: { file: File; voice: boolean } | null;
 }
+const EMPTY_DRAFT: Draft = { text: '', files: [], replyTo: null, uploading: null };
+/** Chỉ trong bộ nhớ: đăng xuất hay hết phiên đều tải lại trang nên người sau không thấy. */
+const drafts = new Map<string, Draft>();
 
-/** Lấy và xóa câu soạn sẵn của hội thoại (rỗng nếu không có). */
-export function takeDraft(conversationId: string): string {
-  if (typeof window === 'undefined') return '';
-  try {
-    const t = sessionStorage.getItem(draftKey(conversationId)) ?? '';
-    sessionStorage.removeItem(draftKey(conversationId));
-    return t;
-  } catch {
-    return '';
-  }
-}
+export const getDraft = (conversationId: string): Draft => drafts.get(conversationId) ?? EMPTY_DRAFT;
+export const saveDraft = (conversationId: string, draft: Partial<Draft>): void =>
+  void drafts.set(conversationId, { ...getDraft(conversationId), ...draft });

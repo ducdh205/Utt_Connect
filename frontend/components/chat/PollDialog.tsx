@@ -46,7 +46,7 @@ export function PollDialog({ conversationId, disabled }: { conversationId: strin
         aria-label="Tạo bình chọn"
         disabled={disabled}
         onClick={() => ref.current?.showModal()}
-        className="flex h-11 w-11 shrink-0 items-center justify-center text-brand disabled:opacity-50"
+        className="flex size-[44px] shrink-0 items-center justify-center rounded-full text-brand hover:bg-hover disabled:opacity-50"
       >
         <BarChart3 size={22} aria-hidden />
       </button>

@@ -1,12 +1,12 @@
 'use client';
 
 import type { AttachmentDto, MessageDto } from '@utt/shared';
-import { Paperclip, Send, X } from 'lucide-react';
+import { Paperclip, SendHorizontal, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { UploadStatus } from '@/components/ui/UploadStatus';
 import { errorMessage } from '@/lib/api';
-import { takeDraft, useMe } from '@/lib/chat';
+import { getDraft, saveDraft, useMe } from '@/lib/chat';
 import { enqueue } from '@/lib/outbox';
 import { useUpload } from '@/lib/upload';
 import { PollDialog } from './PollDialog';
@@ -16,28 +16,18 @@ export function Composer({
   conversationId,
   replyTo,
   onClearReply,
+  onSend,
   compact,
 }: {
   conversationId: string;
   replyTo: MessageDto | null;
   onClearReply: () => void;
+  onSend: () => void;
   /** Cửa sổ chat nổi: ẩn nút bình chọn cho gọn. */
   compact?: boolean;
 }) {
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => getDraft(conversationId).text);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-
-  // Nháp soạn sẵn (ví dụ "Nhắn người bán" ở Chợ): lấy một lần khi mở hội thoại, đặt con trỏ ở cuối để sửa tiếp.
-  useEffect(() => {
-    const draft = takeDraft(conversationId);
-    if (!draft) return;
-    setText(draft);
-    requestAnimationFrame(() => {
-      const el = inputRef.current;
-      el?.focus();
-      el?.setSelectionRange(draft.length, draft.length);
-    });
-  }, [conversationId]);
 
   // Ô nhập tự cao lên theo nội dung (tối đa max-h-32 rồi cuộn), như Messenger/Zalo.
   useLayoutEffect(() => {
@@ -46,7 +36,8 @@ export function Composer({
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight}px`;
   }, [text]);
-  const [files, setFiles] = useState<AttachmentDto[]>([]);
+  const [files, setFiles] = useState<AttachmentDto[]>(() => getDraft(conversationId).files);
+  const uploading = useRef(getDraft(conversationId).uploading);
   const { percent, upload, cancel } = useUpload();
   const busy = percent !== null;
   const [error, setError] = useState<string | null>(null);
@@ -56,9 +47,26 @@ export function Composer({
   const { data: me } = useMe();
   const canSend = !!me && !busy && (text.trim().length > 0 || files.length > 0);
 
+  useEffect(() => saveDraft(conversationId, { text, files, replyTo, uploading: uploading.current }));
+
+  // Mở lại hội thoại còn phần soạn dở (hoặc câu soạn sẵn từ Chợ): con trỏ ở cuối để viết tiếp, tệp dở thì tải tiếp.
+  useEffect(() => {
+    const draft = getDraft(conversationId);
+    if (draft.text) {
+      inputRef.current?.focus();
+      inputRef.current?.setSelectionRange(draft.text.length, draft.text.length);
+    }
+    if (draft.uploading && me) void add(draft.uploading.file, draft.uploading.voice);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversationId, !me]);
+
+  useEffect(() => {
+    if (replyTo) inputRef.current?.focus();
+  }, [replyTo]);
+
   function submit() {
     if (!canSend) return;
-    if (!me) return;
+    onSend();
     enqueue({
       userId: me.id,
       conversationId,
@@ -70,38 +78,39 @@ export function Composer({
     setFiles([]);
     setError(null);
     onClearReply();
+    inputRef.current?.focus();
   }
 
-  /** Gửi bản ghi âm ngay khi ghi xong: tải lên rồi xếp vào hàng đợi gửi như tin có tệp. */
-  async function sendVoice(file: File) {
-    if (!me) return;
+  /** Tải một tệp lên rồi đính vào ô soạn; bản ghi âm thì gửi luôn như tin có tệp. */
+  async function add(file: File, voice = false) {
     setError(null);
+    uploading.current = { file, voice };
+    // Chưa biết mình là ai thì để đó, hiệu ứng ở trên tải tiếp khi có.
+    if (!me) return;
     try {
       await upload([file], (att) => {
+        uploading.current = null;
+        if (!voice) return setFiles((f) => [...f, att]);
+        onSend();
         enqueue({ userId: me.id, conversationId, body: '', replyToId: replyTo?.id ?? null, attachmentIds: [att.id] });
         onClearReply();
       });
     } catch (err) {
-      setError(errorMessage(err, 'Không gửi được tin nhắn thoại.'));
+      uploading.current = null;
+      setError(errorMessage(err, voice ? 'Không gửi được tin nhắn thoại.' : 'Không tải được tệp lên.'));
     }
   }
 
-  async function pick(e: React.ChangeEvent<HTMLInputElement>) {
+  function pick(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file) return;
-    setError(null);
-    try {
-      await upload([file], (att) => setFiles((f) => [...f, att]));
-    } catch (err) {
-      setError(errorMessage(err, 'Không tải được tệp lên.'));
-    }
+    if (file) void add(file);
   }
 
   return (
-    <div className="flex flex-col gap-2 bg-surface p-2">
+    <div className="flex flex-col gap-2 border-t border-line bg-surface p-2">
       {replyTo && (
-        <div className="flex items-center justify-between gap-2 border-l-4 border-accent pl-2 text-sm text-muted">
+        <div className="flex items-center justify-between gap-2 border-l-4 border-brand pl-2 text-sm text-muted">
           <span className="truncate">
             Trả lời {replyTo.sender.name}: {replyTo.body || '[Tệp đính kèm]'}
           </span>
@@ -132,7 +141,13 @@ export function Composer({
           ))}
         </ul>
       )}
-      <UploadStatus percent={percent} onCancel={cancel} />
+      <UploadStatus
+        percent={percent}
+        onCancel={() => {
+          uploading.current = null;
+          cancel();
+        }}
+      />
       {error && <ErrorNote>{error}</ErrorNote>}
       {/* Không bọc bằng <form>: PollDialog có <form> riêng, form lồng form làm lệch hydrate (React #418) và nút
           "Đăng bình chọn" không chạy. Gửi bằng nút Gửi, hoặc Enter ở màn rộng. */}
@@ -145,7 +160,7 @@ export function Composer({
               aria-label="Đính kèm tệp"
               onClick={() => fileRef.current?.click()}
               disabled={busy}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-brand hover:bg-hover"
+              className="flex size-[44px] shrink-0 items-center justify-center rounded-full text-brand hover:bg-hover"
             >
               <Paperclip size={22} aria-hidden />
             </button>
@@ -153,7 +168,7 @@ export function Composer({
             <textarea
               ref={inputRef}
               aria-label="Nhập tin nhắn"
-              placeholder="Aa"
+              placeholder="Nhập tin nhắn"
               rows={1}
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -163,7 +178,7 @@ export function Composer({
                   submit();
                 }
               }}
-              className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] bg-hover px-4 py-2.5 text-base text-ink"
+              className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] bg-hover px-4 py-2.5 text-base text-ink placeholder:truncate"
             />
           </>
         )}
@@ -171,7 +186,7 @@ export function Composer({
         {recording || (!text.trim() && files.length === 0) ? (
           <VoiceRecorder
             disabled={busy || !me}
-            onRecorded={(f) => void sendVoice(f)}
+            onRecorded={(f) => void add(f, true)}
             onRecordingChange={setRecording}
             onError={setError}
           />
@@ -181,9 +196,9 @@ export function Composer({
             aria-label="Gửi"
             disabled={!canSend}
             onClick={submit}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent disabled:opacity-40"
+            className="flex size-[44px] shrink-0 items-center justify-center rounded-full text-brand transition-transform duration-(--t-pop) hover:bg-hover active:translate-x-1 disabled:opacity-40"
           >
-            <Send size={22} aria-hidden />
+            <SendHorizontal size={24} aria-hidden />
           </button>
         )}
       </div>

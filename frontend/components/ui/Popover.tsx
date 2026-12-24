@@ -5,6 +5,8 @@ import { useDismiss } from '@/lib/dismiss';
 
 /** Khoảng cách tới nút và tới mép màn hình. */
 const GAP = 8;
+/** Bảng mở xuống thì chừa chỗ cho thanh dưới của điện thoại. */
+const BOTTOM_NAV = 80;
 
 /**
  * Nút + bảng thả xuống: đóng khi bấm ra ngoài, khi trang cuộn, khi nút bị cuộn khuất, nhấn Esc hoặc gọi close() (hai
@@ -25,7 +27,7 @@ export function Popover({
   button: React.ReactNode;
   buttonClassName?: string;
   panelClassName?: string;
-  /** Bên trên mà thiếu chỗ thì bảng lật xuống dưới nút. */
+  /** Thiếu chỗ ở phía đã chọn thì bảng lật sang phía kia của nút. */
   placement?: 'bottom-end' | 'right' | 'top-start' | 'top-end';
   /** Nút là mục đang mở trên menu điều hướng. */
   current?: boolean;
@@ -49,13 +51,16 @@ export function Popover({
     const p = panel.current;
     const b = btn.current;
     if (!open || !p || !b) return;
+    const opened = window.scrollY;
     const place = () => {
       const at = b.getBoundingClientRect();
       // offsetWidth/Height không bị hiệu ứng scale lúc mở làm sai.
       const [w, h] = [p.offsetWidth, p.offsetHeight];
       const x = placement === 'right' ? at.right + GAP : placement === 'top-start' ? at.left : at.right - w;
       const above = at.top - h - GAP;
-      const y = placement === 'right' ? at.top : placement === 'bottom-end' || above < GAP ? at.bottom + GAP : above;
+      const below = at.bottom + GAP;
+      const down = above < GAP || (placement === 'bottom-end' && below + h <= window.innerHeight - BOTTOM_NAV);
+      const y = placement === 'right' ? at.top : down ? below : above;
       const clamp = (v: number, size: number, max: number) => Math.max(GAP, Math.min(v, max - size - GAP));
       const left = clamp(x, w, document.documentElement.clientWidth);
       const top = clamp(y, h, window.innerHeight);
@@ -77,7 +82,7 @@ export function Popover({
       if (box instanceof Element) {
         const [view, at] = [box.getBoundingClientRect(), b.getBoundingClientRect()];
         if (at.bottom > view.top && at.top < view.bottom) return place();
-      }
+      } else if (window.scrollY === opened) return; // Cuộn xong mới bấm mở, sự kiện cuộn tới trễ một nhịp.
       setOpen(false);
     };
     document.addEventListener('scroll', onScroll, { capture: true, passive: true });

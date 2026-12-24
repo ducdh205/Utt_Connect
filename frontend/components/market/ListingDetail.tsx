@@ -9,7 +9,7 @@ import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
-import { setDraft, useMe } from '@/lib/chat';
+import { saveDraft, useMe } from '@/lib/chat';
 import { ListingComposer } from './ListingComposer';
 import { formatVnd } from '@/lib/format';
 import { formatRelative } from '@/lib/time';
@@ -43,7 +43,8 @@ export function ListingDetail({ id }: { id: string }) {
     setNote(null);
     try {
       const conv = await apiFetch<ConversationDto>(`/market/listings/${id}/contact`, { method: 'POST' });
-      if (l) setDraft(conv.id, `Chào bạn, mình quan tâm "${l.title}" (${formatVnd(l.price)}). Món này còn không bạn?`);
+      const text = l && `Chào bạn, mình quan tâm "${l.title}" (${formatVnd(l.price)}). Món này còn không bạn?`;
+      if (text) saveDraft(conv.id, { text });
       router.push(`/chat/${conv.id}`);
     } catch (e) {
       setNote(errorMessage(e, 'Không mở được cuộc trò chuyện.'));

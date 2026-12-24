@@ -2,30 +2,42 @@
 
 import type { MessageDto } from '@utt/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { FileDown, HelpCircle, MoreHorizontal, Pencil, Undo2 } from 'lucide-react';
+import { FileDown, Forward, HelpCircle, Pencil, Pin, PinOff, Reply, Undo2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { Popover } from '@/components/ui/Popover';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { removeFromThread } from '@/lib/chat';
+import { ForwardDialog } from './ForwardDialog';
 
 /** Thu hồi được trong 24 giờ sau khi gửi (khớp với máy chủ). */
 const RECALL_WINDOW_MS = 24 * 3_600_000;
 
 type Notice = { text: string; href?: string; linkLabel?: string };
 
-/** Menu "⋯" trên tin của chính mình: thu hồi (trong 24 giờ); trong hội thoại lớp còn lưu thành câu hỏi của môn, lưu tệp vào tài liệu. */
+/**
+ * Menu "⋯" của một tin: trả lời, chuyển tiếp, ghim. Tin của mình thêm sửa, thu hồi (trong 24 giờ) và, trong hội thoại
+ * lớp, lưu thành câu hỏi hoặc lưu tệp vào tài liệu; tin người khác thêm báo cáo, chặn. Bình chọn chỉ ghim được.
+ */
 export function MessageMenu({
   message,
+  mine,
   inClass,
+  onReply,
   onEdit,
+  onTogglePin,
 }: {
   message: MessageDto;
+  mine: boolean;
   inClass?: boolean;
-  onEdit?: () => void;
+  onReply: () => void;
+  onEdit: () => void;
+  /** Bỏ trống: không có quyền ghim. */
+  onTogglePin?: () => void;
 }) {
   const qc = useQueryClient();
+  const [forwarding, setForwarding] = useState(false);
   const [recalling, setRecalling] = useState(false);
   const canRecall = Date.now() - new Date(message.createdAt).getTime() < RECALL_WINDOW_MS;
   const [busy, setBusy] = useState(false);
@@ -82,45 +94,53 @@ export function MessageMenu({
     removeFromThread(qc, message.conversationId, message.id);
   }
 
-  const canSaveQuestion = inClass && !!message.body.trim();
-  const canSaveFiles = inClass && message.attachments.length > 0;
-  // Sửa cùng hạn với thu hồi; tin chỉ có tệp vẫn thêm được chữ.
-  const canEdit = canRecall && !!onEdit;
-  const items = [
-    { show: canEdit, label: 'Sửa', Icon: Pencil, onSelect: () => onEdit?.() },
-    { show: canRecall, label: 'Thu hồi', Icon: Undo2, onSelect: () => setRecalling(true) },
-    { show: canSaveQuestion, label: 'Lưu thành câu hỏi', Icon: HelpCircle, onSelect: () => void saveQuestion() },
-    { show: canSaveFiles, label: 'Lưu tệp vào tài liệu', Icon: FileDown, onSelect: () => void saveFiles() },
-  ].filter((i) => i.show);
-  if (items.length === 0) return null;
+  const isPoll = !!message.pollId;
+  const own = mine && !isPoll;
+  const actions = [
+    !isPoll && { label: 'Trả lời', icon: <Reply size={18} aria-hidden />, onSelect: onReply },
+    !isPoll && {
+      label: 'Chuyển tiếp',
+      icon: <Forward size={18} aria-hidden />,
+      onSelect: () => setForwarding(true),
+    },
+    !!onTogglePin &&
+      (message.pinnedAt
+        ? { label: 'Bỏ ghim', icon: <PinOff size={18} aria-hidden />, onSelect: onTogglePin }
+        : { label: 'Ghim', icon: <Pin size={18} aria-hidden />, onSelect: onTogglePin }),
+    // Sửa cùng hạn với thu hồi; tin chỉ có tệp vẫn thêm được chữ.
+    own && canRecall && { label: 'Sửa', icon: <Pencil size={18} aria-hidden />, onSelect: onEdit },
+    own &&
+      canRecall && { label: 'Thu hồi', icon: <Undo2 size={18} aria-hidden />, onSelect: () => setRecalling(true) },
+    own &&
+      inClass &&
+      !!message.body.trim() && {
+        label: 'Lưu thành câu hỏi',
+        icon: <HelpCircle size={18} aria-hidden />,
+        onSelect: () => void saveQuestion(),
+      },
+    own &&
+      inClass &&
+      message.attachments.length > 0 && {
+        label: 'Lưu tệp vào tài liệu',
+        icon: <FileDown size={18} aria-hidden />,
+        onSelect: () => void saveFiles(),
+      },
+  ].filter((a) => !!a);
+  if (actions.length === 0) return null;
+  const safety = !mine && !isPoll;
 
   return (
     <>
-      <Popover
-        role="menu"
+      <SafetyMenu
+        targetType="MESSAGE"
+        targetId={message.id}
+        noun={mine ? 'tin nhắn của bạn' : 'tin nhắn'}
         placement="top-end"
-        label="Tùy chọn cho tin nhắn của bạn"
-        button={<MoreHorizontal size={20} aria-hidden />}
-        buttonClassName="flex h-11 w-11 items-center justify-center text-muted"
-        panelClassName="w-56 p-1"
-      >
-        {(close) =>
-          items.map(({ label, Icon, onSelect }) => (
-            <button
-              key={label}
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                close();
-                onSelect();
-              }}
-              className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-hover"
-            >
-              <Icon size={18} aria-hidden /> {label}
-            </button>
-          ))
-        }
-      </Popover>
+        actions={actions}
+        report={safety}
+        block={safety ? { userId: message.sender.id, name: message.sender.name } : undefined}
+      />
+      {forwarding && <ForwardDialog message={message} onClose={() => setForwarding(false)} />}
       <ConfirmDialog
         open={recalling}
         title="Thu hồi tin nhắn?"
