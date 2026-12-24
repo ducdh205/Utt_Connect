@@ -496,3 +496,54 @@ test('ô bình luận cao lên theo chữ, tối đa thì cuộn; gửi xong thu
   await expect(box).toHaveValue('');
   expect((await size()).height).toBe(one);
 });
+
+test('gửi bình luận bằng nút: gửi được hay hỏng thì tiêu điểm vẫn ở khung bình luận', async ({ page }) => {
+  await loginDemo(page);
+  await page.goto('/');
+  const card = page.getByTestId('post').first();
+  await card.getByRole('button', { name: 'Bình luận', exact: true }).click();
+  const box = card.getByLabel('Viết bình luận');
+  const button = card.getByRole('button', { name: 'Gửi bình luận' });
+  await expect(button).toBeDisabled();
+  const kept = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+  const text = `Bấm bằng phím ${Date.now()}`;
+  await box.fill(text);
+  await button.press('Enter');
+  await expect(box).toHaveValue('');
+  await expect(card.getByTestId('comment').filter({ hasText: text })).toHaveCount(1);
+  expect(await kept()).toMatch(/bình luận/);
+  await page.route('**/api/posts/*/comments', (r) => r.fulfill({ status: 500, json: { message: 'Máy chủ bận.' } }));
+  await box.fill(text);
+  await button.press('Enter');
+  await expect(card.getByRole('alert')).toHaveText('Máy chủ bận.');
+  await expect(box).toHaveValue(text);
+  expect(await kept()).toMatch(/bình luận/);
+});
+
+for (const width of [375, 1280])
+  test(`ô bình luận ở ${width}px, chữ 200%: ô trống cao một dòng, đủ rộng để đọc; chữ thường thì nút vẫn cùng hàng`, async ({ page }) => {
+    await loginDemo(page);
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    const card = page.getByTestId('post').first();
+    await card.getByRole('button', { name: 'Bình luận', exact: true }).click();
+    const box = card.getByLabel('Viết bình luận');
+    const measure = async () => {
+      const [b, s] = [(await box.boundingBox())!, (await card.getByRole('button', { name: 'Gửi bình luận' }).boundingBox())!];
+      const words = await box.evaluate((el) => {
+        const css = getComputedStyle(el);
+        return (el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)) / parseFloat(css.fontSize);
+      });
+      return { height: b.height, words, sameRow: s.y < b.y + b.height && s.x >= b.x + b.width - 1 };
+    };
+    const normal = await measure();
+    expect(normal.height).toBe(44);
+    expect(normal.sameRow).toBe(true);
+    await page.addStyleTag({ content: 'html { font-size: 200% }' });
+    await box.fill('a');
+    await box.fill('');
+    const big = await measure();
+    expect(big.height).toBeLessThanOrEqual(88);
+    expect(big.words, 'bề rộng cho chữ, tính bằng cỡ chữ').toBeGreaterThan(5);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });

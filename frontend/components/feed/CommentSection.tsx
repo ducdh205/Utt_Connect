@@ -121,9 +121,10 @@ export function CommentSection({
       </ul>
       {error && <ErrorNote>{error}</ErrorNote>}
       {!readOnly && (
-        <form onSubmit={(e) => void submit(e)} className="flex items-start gap-2">
+        <form onSubmit={(e) => void submit(e)} className="flex flex-wrap items-start gap-2">
           {me && <Avatar name={me.name} id={me.id} src={me.avatarUrl} size="sm" />}
-          <div className="flex min-w-0 flex-1 items-end rounded-[20px] bg-hover pr-1 focus-within:ring-2 focus-within:ring-info">
+          {/* Chữ phóng to: ô nhập xuống dưới ảnh đại diện, nút gửi xuống dưới ô nhập, để ô nhập luôn đủ rộng. */}
+          <div className="flex min-w-0 flex-1 basis-52 flex-wrap items-end justify-end rounded-[20px] bg-hover pr-1 focus-within:ring-2 focus-within:ring-info">
             <textarea
               ref={input}
               value={text}
@@ -138,13 +139,13 @@ export function CommentSection({
               rows={1}
               aria-label="Viết bình luận"
               placeholder="Viết bình luận..."
-              className="max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-base text-ink focus:outline-none focus-visible:outline-none"
+              className="max-h-40 min-h-11 min-w-0 flex-1 basis-40 resize-none bg-transparent px-3 py-2 text-base text-ink placeholder-shown:overflow-hidden placeholder-shown:whitespace-nowrap focus:outline-none focus-visible:outline-none"
             />
             <button
               type="submit"
               aria-label="Gửi bình luận"
-              disabled={busy || !text.trim()}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-brand disabled:text-muted disabled:opacity-60"
+              aria-disabled={busy || !text.trim()}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-brand aria-disabled:text-muted aria-disabled:opacity-60"
             >
               <SendHorizontal size={20} aria-hidden />
             </button>

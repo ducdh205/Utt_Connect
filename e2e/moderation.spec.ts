@@ -159,3 +159,26 @@ test('nhật ký quản trị: việc của hội nhóm hiện bằng tiếng Vi
   await page.goto('/admin');
   await expect(page.getByTestId('audit-row')).toHaveText([/^Giải tán nhóm Hội leo núi/, /^Ẩn hội nhóm/, /^Bỏ ẩn hội nhóm/]);
 });
+
+test('duyệt tài khoản: xong thì nhật ký có dòng mới; người khác đã duyệt trước thì dòng đi, câu báo còn', async ({ page }) => {
+  await loginDemo(page, 'admin@demo.test');
+  let users = ['An', 'Bình'].map((name) => ({ id: name, name, email: `${name}@demo.test`, createdAt: '2026-12-01T00:00:00Z' }));
+  let logs: object[] = [];
+  await page.route('**/api/admin/pending-users*', (r) => r.fulfill({ json: { items: users, nextCursor: null } }));
+  await page.route('**/api/admin/audit?*', (r) => r.fulfill({ json: { items: logs, nextCursor: null } }));
+  await page.route('**/api/admin/users/*/approve', (r) => {
+    const last = users.length === 1;
+    logs = [...logs, { id: `l${users.length}`, action: 'user.approve', meta: null, createdAt: '2026-12-01T00:00:00Z', actor: { id: 'x', name: 'An' }, targetType: 'User', targetId: 'u' }];
+    users = users.slice(1);
+    return last ? r.fulfill({ status: 409, json: { code: 'CONFLICT', message: 'Tài khoản này đã được duyệt.' } }) : r.fulfill({ json: { ok: true } });
+  });
+  await page.goto('/admin');
+  await expect(page.getByTestId('pending-user')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Duyệt An' }).click();
+  await expect(page.getByTestId('pending-user')).toHaveCount(1);
+  await expect(page.getByTestId('audit-row')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Duyệt Bình' }).click();
+  await expect(page.getByTestId('pending-user')).toHaveCount(0);
+  await expect(page.getByText('Tài khoản này đã được duyệt.')).toBeVisible();
+  await expect(page.getByTestId('audit-row')).toHaveCount(2);
+});

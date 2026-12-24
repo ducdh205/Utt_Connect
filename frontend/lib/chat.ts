@@ -36,38 +36,36 @@ export function addToThread(qc: QueryClient, message: MessageDto) {
   );
 }
 
-/** Tin bị kiểm duyệt ẩn (message:updated): bỏ khỏi màn hình đang mở. */
+/** Tin bị thu hồi hoặc bị kiểm duyệt ẩn: bỏ khỏi màn hình đang mở và khỏi thanh tin đã ghim. */
 export function removeFromThread(qc: QueryClient, conversationId: string, messageId: string) {
   qc.setQueryData<ThreadData>(threadKey(conversationId), (old) =>
     old ? { ...old, messages: old.messages.filter((m) => m.id !== messageId) } : old,
   );
+  qc.setQueryData<MessageDto[]>(pinnedKey(conversationId), (old) => old?.filter((m) => m.id !== messageId));
 }
 
-/** Lấy lại tin bị lỡ: after=<tin cuối thật> rồi after=<nextCursor> tới khi null, gộp theo id. */
+/**
+ * Lấy lại những gì bị lỡ: tin mới (after=<tin cuối thật> rồi after=<nextCursor> tới khi null, gộp theo id), rồi bỏ tin đã
+ * bị thu hồi hoặc bị ẩn, tức tin đang giữ mà trang mới nhất của máy chủ không còn.
+ */
 async function syncThread(qc: QueryClient, conversationId: string): Promise<void> {
-  const data = qc.getQueryData<ThreadData>(threadKey(conversationId));
-  const last = data?.messages[data.messages.length - 1];
-  if (!last) return;
-  let after: string | null = last.id;
-  let first = true;
+  const held = qc.getQueryData<ThreadData>(threadKey(conversationId))?.messages ?? [];
+  const get = (query: string) =>
+    apiFetch<{ items: MessageDto[]; nextCursor: string | null }>(`/conversations/${conversationId}/messages?${query}`);
+  let after = held.at(-1)?.id ?? null;
+  if (!after) return;
   while (after) {
-    const page: { items: MessageDto[]; nextCursor: string | null } = await apiFetch(
-      `/conversations/${conversationId}/messages?limit=${PAGE}&after=${encodeURIComponent(after)}`,
+    const page = await get(`limit=${PAGE}&after=${encodeURIComponent(after)}`);
+    qc.setQueryData<ThreadData>(threadKey(conversationId), (old) =>
+      old ? { ...old, messages: mergeMessages(old.messages, page.items) } : old,
     );
-    // Trang đầu có phần gối trước mốc: tin trong khoảng đó mà server không còn trả là tin bị ẩn lúc offline.
-    // Chỉ cắt trong cửa sổ [tin đầu tiên server trả, mốc), không đụng tin cũ hơn.
-    const winStart = first ? page.items[0] : undefined;
-    const ids = new Set(page.items.map((m) => m.id));
-    first = false;
-    qc.setQueryData<ThreadData>(threadKey(conversationId), (old) => {
-      if (!old) return old;
-      const kept = winStart
-        ? old.messages.filter((m) => ids.has(m.id) || compareMessages(m, winStart) < 0 || compareMessages(m, last) >= 0)
-        : old.messages;
-      return { ...old, messages: mergeMessages(kept, page.items) };
-    });
     after = page.nextCursor;
   }
+  const latest = await get('limit=100');
+  const ids = new Set(latest.items.map((m) => m.id));
+  const oldest = latest.nextCursor ? mergeMessages([], latest.items)[0] : null;
+  const gone = held.filter((m) => !ids.has(m.id) && (!oldest || compareMessages(m, oldest) > 0));
+  for (const m of gone) removeFromThread(qc, conversationId, m.id);
 }
 
 /** Tin của một hội thoại: TanStack Query cho lần tải đầu và tin cũ, socket cho tin mới, đồng bộ lại khi nối lại. */

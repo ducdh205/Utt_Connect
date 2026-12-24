@@ -81,12 +81,23 @@ export function PostCard({
     patchPost(qc, post.id, change);
   }
 
-  /** Câu báo lỗi. Bị từ chối ở bài trong nhóm thì tải lại quyền trước: có thể vừa rời hoặc bị cấm khỏi nhóm. */
+  /**
+   * Câu báo lỗi. Bài trong nhóm mà bị từ chối hoặc không tìm thấy thì xem lại bài trước: có thể vừa rời hoặc bị cấm
+   * khỏi nhóm. Bài không còn xem được thì lời báo thay chỗ thẻ; không tải lại danh sách bài, vì lời báo sẽ mất theo.
+   */
   async function explain(e: unknown, fallback: string): Promise<string> {
-    if (!post.group || !(e instanceof ApiError) || e.status !== 403) return errorMessage(e, fallback);
+    if (!post.group || !(e instanceof ApiError) || (e.status !== 403 && e.status !== 404)) return errorMessage(e, fallback);
+    let now: PostDto;
+    try {
+      now = await apiFetch<PostDto>(`/posts/${post.id}`);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        setReplacedBy('Bài này không còn xem được: đã bị xóa, hoặc bạn không còn ở trong nhóm.');
+        void refreshGroupInfo(qc, post.group.id);
+      }
+      return e.message;
+    }
     void refreshGroup(qc, post.group.id);
-    const now = await apiFetch<PostDto>(`/posts/${post.id}`).catch(() => null);
-    if (!now) return e.message;
     update(() => now);
     return now.canInteract ? e.message : 'Bạn không còn ở trong nhóm này nên không bình luận hay bày tỏ cảm xúc được.';
   }

@@ -947,3 +947,68 @@ test('ảnh đang về mà cuộn lên rất chậm: không bị kéo về cuố
   await expect(message(page, `${tag}-moi.`)).toBeInViewport();
   await expect.poll(() => toEnd(page)).toBe(0);
 });
+
+for (const [how, hide] of [
+  ['người gửi thu hồi', async (student: Page, _: Page, text: string) => {
+    await menuOf(student, text).first().click();
+    await student.getByRole('menuitem', { name: 'Thu hồi' }).click();
+    await student.getByRole('dialog', { name: 'Thu hồi tin nhắn?' }).getByRole('button', { name: 'Thu hồi' }).click();
+  }],
+  ['điều hành viên ẩn', async (_: Page, mod: Page, __: string, id: string) => {
+    await loginDemo(mod, 'sv2@demo.test');
+    expect((await mod.request.post('/api/reports', { data: { targetType: 'MESSAGE', targetId: id, reason: 'Thử ẩn tin' } })).ok()).toBeTruthy();
+    await loginDemo(mod, 'mod@demo.test');
+    const { items } = (await (await mod.request.get('/api/moderation/reports?status=OPEN&limit=50')).json()) as { items: { id: string; targetId: string }[] };
+    expect((await mod.request.post(`/api/moderation/reports/${items.find((r) => r.targetId === id)!.id}/hide`, { data: {} })).ok()).toBeTruthy();
+  }],
+  ['người gửi thu hồi lúc máy kia mất mạng', async (student: Page, _: Page, text: string, id: string, other: Page) => {
+    // Một tin đã cũ hơn tin cuối quá 5 giây, một tin chính là tin cuối.
+    await student.waitForTimeout(5500);
+    const last = await student.request.post(`/api/conversations/${student.url().split('/').pop()}/messages`, { data: { clientId: crypto.randomUUID(), body: `${text} cuối` } });
+    await expect(message(other, `${text} cuối`)).toHaveCount(1);
+    await other.context().setOffline(true);
+    for (const gone of [id, ((await last.json()) as { id: string }).id])
+      expect((await student.request.delete(`/api/messages/${gone}`)).ok()).toBeTruthy();
+    await student.waitForTimeout(500);
+    await other.context().setOffline(false);
+  }],
+] as [string, (student: Page, mod: Page, text: string, id: string, other: Page) => Promise<void>][])
+  test(`${how}: chữ của tin mất khỏi thanh ghim, câu đang trả lời, phần trích và danh sách ở cả hai máy, kể cả cửa sổ nổi`, async ({ browser, page: mod }) => {
+    const { sCtx, lCtx, student, lecturer, conv } = await twoUsers(browser);
+    const text = `Tin bí mật ${Date.now()}`;
+    const sent = await student.request.post(`/api/conversations/${conv.id}/messages`, { data: { clientId: crypto.randomUUID(), body: text } });
+    const { id } = (await sent.json()) as { id: string };
+    await lecturer.setViewportSize({ width: 1280, height: 800 });
+    await lecturer.goto('/');
+    await lecturer.getByRole('button', { name: /^Đoạn chat/ }).click();
+    await lecturer.getByRole('dialog', { name: /^Đoạn chat/ }).getByRole('listitem').first().getByRole('button').click();
+    await menuOf(lecturer, text).click();
+    await lecturer.getByRole('menuitem', { name: 'Trả lời' }).click();
+    await menuOf(lecturer, text).click();
+    await lecturer.getByRole('menuitem', { name: 'Ghim', exact: true }).click();
+    await expect(student.getByTestId('pinned-bar')).toContainText(text);
+    await expect(student.getByText(text)).toHaveCount(3); // tin, thanh ghim, danh sách hội thoại
+    await post(lecturer, conv.id, 'Trả lời tin đó', { replyToId: id });
+    await expect(lecturer.getByText(text)).toHaveCount(4); // tin, thanh ghim, câu đang trả lời, phần trích
+
+    await hide(student, mod, text, id, lecturer);
+    await expect(student.getByText(text)).toHaveCount(0, { timeout: 15_000 });
+    await expect(lecturer.getByText(text)).toHaveCount(0, { timeout: 15_000 });
+    await sCtx.close();
+    await lCtx.close();
+  });
+
+test('kết quả tìm tin nhắn đang mở mà tin bị thu hồi thì mất luôn', async ({ browser }) => {
+  const { sCtx, lCtx, student, lecturer, conv } = await twoUsers(browser);
+  const text = `timthuhoi${Date.now()}`;
+  const sent = await student.request.post(`/api/conversations/${conv.id}/messages`, { data: { clientId: crypto.randomUUID(), body: text } });
+  const { id } = (await sent.json()) as { id: string };
+  await lecturer.goto(`/search?q=${text}`);
+  const hit = lecturer.getByRole('main').getByRole('link').filter({ hasText: text });
+  await expect(hit).toHaveCount(1);
+  await lecturer.waitForTimeout(1000);
+  expect((await student.request.delete(`/api/messages/${id}`)).ok()).toBeTruthy();
+  await expect(hit).toHaveCount(0);
+  await sCtx.close();
+  await lCtx.close();
+});

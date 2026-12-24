@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page, type Route } from '@playwright/test';
 import { loginDemo } from './helpers';
 
 // Mỗi bài tự lập nhóm mang tên riêng nên chạy lại được trên cùng dữ liệu.
@@ -811,6 +811,55 @@ for (const width of [375, 1280]) {
         await call(leader, 'post', `/groups/${id}/invites`, { userId: memberId });
         await call(member, 'post', `/groups/${id}/join`);
       }
+    });
+
+    test('bảng tin có bài của nhóm riêng tư hoặc ẩn mà vừa bị cấm: bấm thì bài đi, còn câu báo; 404 vì lý do khác thì bài ở lại', async ({ browser, baseURL }) => {
+      const [leader, member] = await Promise.all([
+        openAs(browser, baseURL, 'sv34@demo.test'),
+        openAs(browser, baseURL, 'sv35@demo.test'),
+      ]);
+      const memberId = await idOf(member);
+      const gone = member.getByText('Bài này không còn xem được: đã bị xóa, hoặc bạn không còn ở trong nhóm.');
+      for (const [visibility, way] of [['PRIVATE', 'like'], ['SECRET', 'comment']]) {
+        const { id } = await makeGroup(leader, { visibility }, [member]);
+        const body = unique('Bài kín');
+        await call(leader, 'post', `/groups/${id}/posts`, { topic: 'STUDY', body });
+        await member.goto('/');
+        const card = post(member, body);
+        await card.getByRole('button', { name: 'Bình luận', exact: true }).click();
+        await card.getByLabel('Viết bình luận').fill('Mình đồng ý');
+        const submit = card.getByRole('button', { name: 'Gửi bình luận' });
+        const lost = (r: Route) => r.fulfill({ status: 404, json: { message: 'Không tìm thấy bình luận này.' } });
+        await member.route('**/api/posts/*/comments', lost);
+        await submit.click();
+        await expect(card.getByRole('alert')).toHaveText('Không tìm thấy bình luận này.');
+        await expect(card.getByLabel('Viết bình luận')).toHaveValue('Mình đồng ý');
+        await member.unroute('**/api/posts/*/comments', lost);
+
+        await call(leader, 'post', `/groups/${id}/members/${memberId}/ban`);
+        await (way === 'like' ? card.getByRole('button', { name: 'Thích', exact: true }) : submit).click();
+        await expect(gone).toBeInViewport();
+        await expect(card).toHaveCount(0);
+        await member.waitForTimeout(500);
+        await expect(gone).toBeVisible();
+      }
+    });
+
+    test('bài trong nhóm vừa bị xóa: người đang mở bấm Thích thì bài đi, câu báo còn', async ({ browser, baseURL }) => {
+      const [leader, member] = await Promise.all([
+        openAs(browser, baseURL, 'sv34@demo.test'),
+        openAs(browser, baseURL, 'sv35@demo.test'),
+      ]);
+      const { id } = await makeGroup(leader, {}, [member]);
+      const body = unique('Bài sắp xóa');
+      const { id: postId } = await call(leader, 'post', `/groups/${id}/posts`, { topic: 'STUDY', body });
+      await member.goto(`/groups/${id}`);
+      await expect(post(member, body)).toBeVisible();
+      await call(leader, 'delete', `/posts/${postId}`);
+      await post(member, body).getByRole('button', { name: 'Thích', exact: true }).click();
+      await expect(post(member, body)).toHaveCount(0);
+      await member.waitForTimeout(500);
+      await expect(member.getByText('Bài này không còn xem được', { exact: false })).toBeVisible();
     });
 
     test('hai người cùng duyệt một yêu cầu: người bấm sau thấy lý do, danh sách tự đúng; số việc chờ thấy ngay ở đầu trang', async ({ browser, baseURL }) => {

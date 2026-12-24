@@ -254,7 +254,8 @@ export function Thread({
                 <div ref={composer}>
                   <Composer
                     conversationId={id}
-                    replyTo={replyTo}
+                    // Tin đang trả lời bị thu hồi hoặc bị ẩn thì bỏ, không giữ chữ của nó.
+                    replyTo={!data || (replyTo && byId.has(replyTo.id)) ? replyTo : null}
                     onClearReply={() => setReplyTo(null)}
                     // Đang đọc phía trên mà gửi thì về cuối, để thấy tin vừa gửi.
                     onSend={() => (stickBottom.current = true)}
