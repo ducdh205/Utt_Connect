@@ -1,8 +1,8 @@
 # Thiết kế: Cài đặt
 
-> Ngày: 2026-12-24 · BA đã phản biện một lượt · Chờ chủ dự án duyệt · Phần 3 trong 3: Hội nhóm → Cộng đồng → Cài đặt
+> Ngày: 2026-12-24 · Chủ dự án cho làm tiếp ("tiếp tục"), theo cả ba đề xuất · Phần 3 trong 3: Hội nhóm → Cộng đồng → Cài đặt
 
-Hướng chung đã được duyệt từ đầu ("oke làm đi"): chia mục tài khoản, riêng tư, thông báo theo loại và theo từng nhóm, giao diện và cỡ chữ, thiết bị đăng nhập, người đã chặn (kèm ẩn bài của họ). Mục ghi **(tự quyết)** là chỗ người làm chọn thêm; muốn đổi thì cứ đổi. Mục ghi **(cần chủ dự án quyết)** thì chưa chốt.
+Hướng chung đã được duyệt từ đầu ("oke làm đi"): chia mục tài khoản, riêng tư, thông báo theo loại và theo từng nhóm, giao diện và cỡ chữ, thiết bị đăng nhập, người đã chặn (kèm ẩn bài của họ). Mục ghi **(tự quyết)** là chỗ người làm chọn thêm; muốn đổi thì cứ đổi.
 
 ## Vì sao
 
@@ -60,7 +60,7 @@ Hiện trạng đọc từ mã:
 - "Tắt" chỉ áp dụng từ lúc đó về sau. Thông báo cũ còn nguyên.
 - Sau này thêm một loại thông báo mới mà quên xếp vào bảng thì vẫn báo ra màn hình, không được im lặng mất đi.
 
-**Tin nhắn riêng (cần chủ dự án quyết).** Đề xuất làm luôn trong phần này:
+**Tin nhắn riêng (làm theo đề xuất).** Đề xuất làm luôn trong phần này:
 - Đẩy ra màn hình khi có tin nhắn riêng chưa đọc. Không thêm vào danh sách thông báo, vì mục Tin nhắn đã có số chưa đọc. Loại này vì vậy chỉ có hai mức: Báo ra màn hình và Tắt.
 - Chờ khoảng 10 giây rồi mới đẩy. Đã đọc trên bất kỳ máy nào trong lúc chờ thì thôi. Nhiều tin liên tiếp của một người gộp thành một thông báo.
 - Chỉ ghi "Minh An vừa nhắn cho bạn", không kèm nội dung, vì màn hình khóa ai cũng đọc được.
@@ -91,7 +91,7 @@ Hiện trạng đọc từ mã:
 
 - Danh sách: tên máy dễ hiểu ("Chrome trên Windows", "Safari trên iPhone"), lần dùng gần nhất, ngày đăng nhập. Máy đang dùng đứng đầu, có nhãn "Máy này".
 - **Đăng xuất** từng máy, và **Đăng xuất mọi máy khác** (hỏi lại trước khi làm). Máy bị đăng xuất mất quyền ngay, kể cả khung chat đang mở.
-- **Thời hạn đăng nhập (cần chủ dự án quyết).** Đề xuất: còn dùng thì tự gia hạn, 30 ngày không mở mới hết hạn. Nếu giữ cách hiện nay thì cứ 30 ngày mọi điện thoại lại im lặng, không nhắc hạn nộp nữa, vì thông báo đẩy nay gắn với phiên. Cái giá: máy quên đăng xuất mà ngày nào cũng có người mở thì không tự hết hạn; bù lại, chủ tài khoản thấy và đăng xuất được máy đó.
+- **Thời hạn đăng nhập (làm theo đề xuất).** Đề xuất: còn dùng thì tự gia hạn, 30 ngày không mở mới hết hạn. Nếu giữ cách hiện nay thì cứ 30 ngày mọi điện thoại lại im lặng, không nhắc hạn nộp nữa, vì thông báo đẩy nay gắn với phiên. Cái giá: máy quên đăng xuất mà ngày nào cũng có người mở thì không tự hết hạn; bù lại, chủ tài khoản thấy và đăng xuất được máy đó.
 - Máy bị đăng xuất thì thôi nhận thông báo đẩy ngay. Máy hết hạn thì nhận một lời cuối "Đăng nhập lại để tiếp tục nhận thông báo", không kèm nội dung gì, rồi thôi.
 - Sau khi hết hạn, cùng người đó đăng nhập lại thì tự nhận tiếp. Sau khi bị đăng xuất từ máy khác thì phải bật lại, vì có thể đó là máy lạ. Người khác đăng nhập trên máy đó thì không, trừ khi họ tự bật.
 - Máy đã bật thông báo từ trước khi cập nhật vẫn nhận bình thường; lần mở ứng dụng kế tiếp thì tự gắn vào phiên. Sau 30 ngày không mở thì coi như hết hạn.
@@ -104,7 +104,7 @@ Hiện trạng đọc từ mã:
 
 Danh sách có ảnh, tên, ngày chặn, nút **Báo cáo** (hồ sơ họ đã ẩn nên không còn chỗ nào khác để báo cáo) và **Bỏ chặn**. Bỏ chặn thì hỏi lại, nói rõ hai bên sẽ lại thấy bài của nhau, trừ khi người kia cũng đang chặn bạn.
 
-**Chặn có tác dụng ở đâu (cần chủ dự án quyết).** Đề xuất: ở chỗ giao lưu thì hai bên không thấy nhau, ở chỗ học thì vẫn thấy.
+**Chặn có tác dụng ở đâu (làm theo đề xuất).** Đề xuất: ở chỗ giao lưu thì hai bên không thấy nhau, ở chỗ học thì vẫn thấy.
 
 | Chỗ | Hai người chặn nhau |
 | --- | --- |
