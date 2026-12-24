@@ -334,3 +334,38 @@ test('chọn "Theo thiết bị": máy đổi sáng tối thì trang nào cũng 
   await page.waitForTimeout(300);
   await expect(root).toHaveAttribute('data-theme', 'light');
 });
+
+test('bấm thông báo thì sang trang ngay, việc báo đã đọc chạy phía sau và vẫn tới máy chủ', async ({ page, browser }) => {
+  const ctx = await browser.newContext();
+  const friend = await ctx.newPage();
+  await loginDemo(friend, 'sv37@demo.test');
+  await loginDemo(page, 'sv36@demo.test');
+  const { id } = (await (await page.request.post('/api/posts', { data: { topic: 'LIFE', body: `Bài chờ thích ${Date.now()}` } })).json()) as { id: string };
+  expect((await friend.request.post(`/api/posts/${id}/react`, { data: { kind: 'LIKE' } })).ok()).toBeTruthy();
+  await ctx.close();
+  type List = { unreadCount: number };
+  const unread = async () => ((await (await page.request.get('/api/notifications?limit=50')).json()) as List).unreadCount;
+  await expect.poll(unread).toBeGreaterThan(0);
+  const before = await unread();
+
+  await page.route('**/api/notifications/*/read', async (r) => {
+    await new Promise((ok) => setTimeout(ok, 2000));
+    await r.continue();
+  });
+  await page.goto('/notifications');
+  await page.locator('[data-testid=notification-item][data-read=false]').first().click();
+  await expect(page).toHaveURL(/\?post=/, { timeout: 1200 });
+  await expect.poll(unread).toBe(before - 1);
+  const badge = page.getByTestId('bell-badge');
+  if (before === 1) await expect(badge).toHaveCount(0);
+  else await expect(badge).toHaveText(String(before - 1));
+});
+
+test('tìm một chuỗi dài liền chữ: câu "không thấy" ngắt dòng, trang 375px không tràn ngang', async ({ page }) => {
+  await loginDemo(page);
+  await page.setViewportSize({ width: 375, height: 800 });
+  const word = 'z'.repeat(120);
+  await page.goto(`/search?q=${word}`);
+  await expect(page.getByRole('main').getByText(word)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});

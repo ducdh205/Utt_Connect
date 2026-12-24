@@ -297,6 +297,12 @@ test('tab Thông báo: tin có ảnh, tệp, ghi âm và bình chọn đều hi�
     ];
     await r.fulfill({ response: res, json });
   });
+  const seconds = 20;
+  const wav = Buffer.alloc(44 + 8000 * seconds, 128);
+  wav.write('RIFF', 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28);
+  wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write('data', 36); wav.writeUInt32LE(wav.length - 44, 40);
+  await page.route('**/api/attachments/a3/content', (r) => r.fulfill({ contentType: 'audio/wav', body: wav }));
   await page.request.post(`/api/conversations/${channel}/messages`, { data: { clientId: crypto.randomUUID(), body: tag } });
   const poll = await page.request.post(`/api/conversations/${channel}/polls`, {
     data: { question: `Học bù hôm nào ${tag}?`, options: ['Thứ Bảy', 'Chủ nhật'] },
@@ -309,8 +315,18 @@ test('tab Thông báo: tin có ảnh, tệp, ghi âm và bình chọn đều hi�
   await expect(items.first().getByRole('button', { name: /Chủ nhật/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(items.nth(1).getByRole('img', { name: 'so-do.png' })).toBeAttached();
   await expect(items.nth(1).getByRole('link', { name: 'de-cuong.pdf' })).toBeVisible();
-  await expect(items.nth(1).getByLabel('Tin nhắn thoại')).toBeVisible();
+  const voice = items.nth(1).getByLabel('Tin nhắn thoại');
+  await expect(voice).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+
+  // Sang tab khác thì không còn nút dừng nên ghi âm phải tự dừng; quay lại thì nghe tiếp từ chỗ đó.
+  const paused = () => voice.evaluate((a: HTMLAudioElement) => a.paused);
+  await voice.evaluate((a: HTMLAudioElement) => a.play());
+  await expect.poll(() => voice.evaluate((a: HTMLAudioElement) => a.currentTime)).toBeGreaterThan(0.2);
+  expect(await paused()).toBe(false);
+  await page.getByRole('tab', { name: 'Hạn nộp' }).click();
+  await expect(voice).toBeHidden();
+  expect(await voice.evaluate((a: HTMLAudioElement) => [a.paused, a.currentTime > 0])).toEqual([true, true]);
 });
 
 test('trang lớp: sang tab khác rồi quay lại, thông báo và hạn nộp đang gõ còn nguyên', async ({ page }) => {

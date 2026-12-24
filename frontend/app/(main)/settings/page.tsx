@@ -54,15 +54,19 @@ function PolicySelect({ label, value, onChange }: { label: string; value: Policy
 function SettingsForm({ initial }: { initial: Me }) {
   const [me, setMe] = useState(initial);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  /** Bản máy chủ vừa nhận. Đang lưu mà đổi thêm thì khác bản đang hiện, nên không báo là đã lưu. */
+  const [saved, setSaved] = useState<Me | null>(null);
   const change = (patch: Partial<Me>) => {
     setMe({ ...me, ...patch });
-    setMessage(null);
+    setError(null);
   };
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    setMessage(null);
+    if (!me.quietFrom !== !me.quietTo) return setError('Hãy điền cả hai ô Từ và Đến, hoặc để trống cả hai để tắt giờ yên lặng.');
+    setError(null);
+    setSaved(null);
     setBusy(true);
     try {
       await apiFetch('/me/settings', {
@@ -74,9 +78,9 @@ function SettingsForm({ initial }: { initial: Me }) {
           quietTo: me.quietTo || null,
         }),
       });
-      setMessage({ ok: true, text: 'Đã lưu cài đặt.' });
+      setSaved(me);
     } catch (err) {
-      setMessage({ ok: false, text: errorMessage(err, 'Không lưu được cài đặt.') });
+      setError(errorMessage(err, 'Không lưu được cài đặt.'));
     } finally {
       setBusy(false);
     }
@@ -122,7 +126,8 @@ function SettingsForm({ initial }: { initial: Me }) {
           </label>
         </div>
       </fieldset>
-      {message && (message.ok ? <p role="status">{message.text}</p> : <ErrorNote>{message.text}</ErrorNote>)}
+      {error && <ErrorNote>{error}</ErrorNote>}
+      {!error && saved === me && <p role="status">Đã lưu cài đặt.</p>}
       <Button type="submit" busy={busy} busyLabel="Đang lưu…">
         Lưu cài đặt
       </Button>

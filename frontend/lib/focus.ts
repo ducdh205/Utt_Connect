@@ -2,6 +2,9 @@ import { useEffect } from 'react';
 
 const REGION = 'li, article, form, section, [role=tabpanel], dialog, main';
 
+/** Đặt làm `ref` cho lời báo: vừa hiện ra thì cuộn vào tầm mắt. */
+export const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
+
 /**
  * Phần tử đang giữ tiêu điểm biến mất (nút "Thử lại" nhường chỗ cho nội dung, nút đổi theo trạng thái, dòng bị xóa) thì
  * đưa tiêu điểm về vùng gần nhất còn lại quanh nó, không để rơi về đầu trang. Gọi một lần ở khung trang.

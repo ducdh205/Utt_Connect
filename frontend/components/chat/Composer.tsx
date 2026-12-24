@@ -2,10 +2,11 @@
 
 import type { AttachmentDto, MessageDto } from '@utt/shared';
 import { Paperclip, SendHorizontal, X } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { UploadStatus } from '@/components/ui/UploadStatus';
 import { errorMessage } from '@/lib/api';
+import { useAutoHeight } from '@/lib/auto-height';
 import { getDraft, saveDraft, useMe } from '@/lib/chat';
 import { enqueue } from '@/lib/outbox';
 import { useUpload } from '@/lib/upload';
@@ -29,13 +30,7 @@ export function Composer({
   const [text, setText] = useState(() => getDraft(conversationId).text);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  // Ô nhập tự cao lên theo nội dung (tối đa max-h-32 rồi cuộn), như Messenger/Zalo.
-  useLayoutEffect(() => {
-    const el = inputRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
-  }, [text]);
+  useAutoHeight(inputRef, text);
   const [files, setFiles] = useState<AttachmentDto[]>(() => getDraft(conversationId).files);
   const uploading = useRef(getDraft(conversationId).uploading);
   const { percent, upload, cancel } = useUpload();

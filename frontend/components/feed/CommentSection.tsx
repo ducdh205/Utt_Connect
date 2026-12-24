@@ -11,6 +11,7 @@ import { ErrorNote } from '@/components/ui/ErrorNote';
 import { LoadState } from '@/components/ui/LoadState';
 import { RowSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch, errorMessage } from '@/lib/api';
+import { useAutoHeight } from '@/lib/auto-height';
 import { useMe } from '@/lib/chat';
 import { formatRelative } from '@/lib/time';
 
@@ -18,11 +19,14 @@ import { formatRelative } from '@/lib/time';
 export function CommentSection({
   postId,
   onCommented,
+  onError = errorMessage,
   autoFocus,
   readOnly,
 }: {
   postId: string;
   onCommented: () => void;
+  /** Câu báo khi gửi hỏng; bài tải lại quyền trong đó nếu cần. */
+  onError?: (e: unknown, fallback: string) => string | Promise<string>;
   autoFocus?: boolean;
   /** Chỉ đọc: người ngoài xem bài của nhóm công khai. */
   readOnly?: boolean;
@@ -33,6 +37,8 @@ export function CommentSection({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
+
+  useAutoHeight(input, text);
 
   useEffect(() => {
     if (autoFocus) input.current?.focus();
@@ -58,7 +64,7 @@ export function CommentSection({
       onCommented();
       await qc.resetQueries({ queryKey: ['comments', postId] });
     } catch (err) {
-      setError(errorMessage(err, 'Không gửi được bình luận.'));
+      setError(await onError(err, 'Không gửi được bình luận.'));
     } finally {
       setBusy(false);
     }

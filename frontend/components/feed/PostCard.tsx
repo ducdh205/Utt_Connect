@@ -12,6 +12,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { ImageGrid } from '@/components/ui/ImageGrid';
 import { ApiError, apiFetch, errorMessage } from '@/lib/api';
+import { intoView } from '@/lib/focus';
 import { refreshGroup, refreshGroupInfo, useGroup } from '@/lib/groups';
 import { patchPost, removePost } from '@/lib/post-cache';
 import { formatDateTime, formatRelative } from '@/lib/time';
@@ -22,8 +23,6 @@ import { ReactionButton, ReactionSummary } from './ReactionButton';
 
 const LONG_CHARS = 400;
 const LONG_LINES = 6;
-/** Bài dài hơn màn hình: lỗi vừa hiện phải nằm trong tầm mắt. */
-const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
 
 export function PostCard({
   post: initial,
@@ -82,6 +81,16 @@ export function PostCard({
     patchPost(qc, post.id, change);
   }
 
+  /** Câu báo lỗi. Bị từ chối ở bài trong nhóm thì tải lại quyền trước: có thể vừa rời hoặc bị cấm khỏi nhóm. */
+  async function explain(e: unknown, fallback: string): Promise<string> {
+    if (!post.group || !(e instanceof ApiError) || e.status !== 403) return errorMessage(e, fallback);
+    void refreshGroup(qc, post.group.id);
+    const now = await apiFetch<PostDto>(`/posts/${post.id}`).catch(() => null);
+    if (!now) return e.message;
+    update(() => now);
+    return now.canInteract ? e.message : 'Bạn không còn ở trong nhóm này nên không bình luận hay bày tỏ cảm xúc được.';
+  }
+
   /** Làm một việc với bài; lỗi hiện ngay tại thẻ và mất đi khi thao tác lại. Việc có hộp hỏi lại thì hộp tự báo lỗi. */
   async function run(work: () => Promise<void>, fallback: string) {
     setBusy(true);
@@ -89,7 +98,7 @@ export function PostCard({
     try {
       await work();
     } catch (e) {
-      setError(errorMessage(e, fallback));
+      setError(await explain(e, fallback));
     } finally {
       setBusy(false);
     }
@@ -372,6 +381,7 @@ export function PostCard({
           readOnly={!post.canInteract}
           autoFocus={focusComment}
           onCommented={() => update((p) => ({ ...p, commentCount: p.commentCount + 1 }))}
+          onError={explain}
         />
       )}
       {showComments && !waiting && !post.canInteract && post.group && <JoinToComment groupId={post.group.id} />}

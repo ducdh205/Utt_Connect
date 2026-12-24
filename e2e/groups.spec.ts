@@ -780,6 +780,39 @@ for (const width of [375, 1280]) {
       await expect(card.getByText('Vào nhóm để', { exact: false })).toHaveCount(0);
     });
 
+    test('đang mở nhóm công khai thì bị cấm: bấm Thích hay gửi bình luận là mọi bài hết nút, câu báo không mời vào nhóm', async ({ browser, baseURL }) => {
+      const [leader, member] = await Promise.all([
+        openAs(browser, baseURL, 'sv34@demo.test'),
+        openAs(browser, baseURL, 'sv35@demo.test'),
+      ]);
+      const { id } = await makeGroup(leader, {}, [member]);
+      const bodies = [unique('Bài một'), unique('Bài hai')];
+      for (const body of bodies) await call(leader, 'post', `/groups/${id}/posts`, { topic: 'STUDY', body });
+      const memberId = await idOf(member);
+      const card = post(member, bodies[0]);
+      const like = member.getByRole('button', { name: 'Thích', exact: true });
+      for (const way of ['like', 'comment']) {
+        await member.goto(`/groups/${id}`);
+        await expect(like).toHaveCount(2);
+        const comment = card.getByLabel('Viết bình luận');
+        if (way === 'comment') {
+          await card.getByRole('button', { name: 'Bình luận', exact: true }).click();
+          await comment.fill('Mình đồng ý');
+        }
+        await call(leader, 'post', `/groups/${id}/members/${memberId}/ban`);
+        await (way === 'like' ? like.first() : card.getByRole('button', { name: 'Gửi bình luận' })).click();
+        if (way === 'like') await expect(member.getByRole('alert').filter({ hasText: 'Bạn không còn ở trong nhóm này' })).toBeVisible();
+        else await expect(card.getByRole('alert')).toContainText('Bạn không còn ở trong nhóm này');
+        await expect(member.getByText('Bạn đã bị cấm vào nhóm này.')).toBeVisible();
+        await expect(like).toHaveCount(0);
+        await expect(comment).toHaveCount(0);
+        await expect(member.getByText(/vào nhóm để/i)).toHaveCount(0);
+        await call(leader, 'delete', `/groups/${id}/members/${memberId}`, { status: 'BANNED' });
+        await call(leader, 'post', `/groups/${id}/invites`, { userId: memberId });
+        await call(member, 'post', `/groups/${id}/join`);
+      }
+    });
+
     test('hai người cùng duyệt một yêu cầu: người bấm sau thấy lý do, danh sách tự đúng; số việc chờ thấy ngay ở đầu trang', async ({ browser, baseURL }) => {
       const [leader, asker] = await Promise.all([
         openAs(browser, baseURL, 'sv5@demo.test'),

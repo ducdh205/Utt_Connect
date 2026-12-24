@@ -477,3 +477,22 @@ test('thả cảm xúc thì nảy một lần; bài đã hiện không mờ vào
   await expect.poll(() => count('fade-in')).toBe(shown + 1);
   expect(await count('pop')).toBe(1);
 });
+
+test('ô bình luận cao lên theo chữ, tối đa thì cuộn; gửi xong thu lại', async ({ page }) => {
+  await loginDemo(page);
+  await page.goto('/');
+  const card = page.getByTestId('post').first();
+  await card.getByRole('button', { name: 'Bình luận', exact: true }).click();
+  const box = card.getByLabel('Viết bình luận');
+  const size = () => box.evaluate((el) => ({ height: el.clientHeight, cut: el.scrollHeight - el.clientHeight }));
+  const { height: one } = await size();
+  await box.fill('Dòng một khá dài để tự xuống dòng ở điện thoại\nDòng hai\nDòng ba');
+  expect((await size()).cut).toBeLessThanOrEqual(1);
+  expect((await size()).height).toBeGreaterThan(one * 2);
+  await box.fill('dòng\n'.repeat(30));
+  expect((await size()).height).toBeLessThanOrEqual(160);
+  await box.fill(`Gọn ${Date.now()}\nhai dòng`);
+  await card.getByRole('button', { name: 'Gửi bình luận' }).click();
+  await expect(box).toHaveValue('');
+  expect((await size()).height).toBe(one);
+});

@@ -127,3 +127,35 @@ test('đang gõ ghi chú và mở "Hạn chế" mà hàng đợi tự làm mới
   await expect(note).toHaveValue('Đang gõ dở');
   await expect(page.getByLabel('Trong')).toHaveValue('168');
 });
+
+test('người khác đã xử lý báo cáo: thẻ đi, số chờ giảm, câu báo vẫn đọc được', async ({ page }) => {
+  await loginDemo(page, 'mod@demo.test');
+  const row = (n: number) => ({
+    id: `r${n}`, createdAt: '2026-12-01T00:00:00Z', targetType: 'POST', targetId: `t${n}`, reason: 'Rác', status: 'OPEN', reporter: { id: 'x', name: 'An' },
+    target: { summary: `Bài số ${n}`, authorId: 'y', authorName: 'Bình' }, resolvedAt: null, note: null,
+  });
+  let items = [1, 2, 3, 4].map(row);
+  await page.route('**/api/moderation/reports?status=OPEN*', (r) => r.fulfill({ json: { items, nextCursor: null } }));
+  await page.route('**/api/moderation/reports/*/dismiss', (r) => {
+    items = items.slice(0, 3);
+    return r.fulfill({ status: 409, json: { code: 'CONFLICT', message: 'Báo cáo này đã được xử lý.' } });
+  });
+  await page.goto('/moderation');
+  await expect(page.getByRole('tab', { name: 'Đang chờ (4)' })).toBeVisible();
+  await page.getByTestId('report').last().getByRole('button', { name: 'Bỏ qua' }).click();
+  await expect(page.getByRole('tab', { name: 'Đang chờ (3)' })).toBeVisible();
+  await expect(page.getByTestId('report')).toHaveCount(3);
+  await expect(page.getByText('Báo cáo này đã được xử lý.')).toBeInViewport({ ratio: 1 });
+});
+
+test('nhật ký quản trị: việc của hội nhóm hiện bằng tiếng Việt, không hiện mã', async ({ page }) => {
+  await loginDemo(page, 'admin@demo.test');
+  const row = (action: string, meta: object | null) => ({
+    id: action, action, meta, createdAt: '2026-12-01T00:00:00Z', actor: { id: 'x', name: 'An' }, targetType: 'SocialGroup', targetId: 'g',
+  });
+  await page.route('**/api/admin/audit?*', (r) =>
+    r.fulfill({ json: { items: [row('group.disband', { name: 'Hội leo núi' }), row('group.hide', null), row('group.unhide', null)], nextCursor: null } }),
+  );
+  await page.goto('/admin');
+  await expect(page.getByTestId('audit-row')).toHaveText([/^Giải tán nhóm Hội leo núi/, /^Ẩn hội nhóm/, /^Bỏ ẩn hội nhóm/]);
+});
