@@ -6,7 +6,7 @@ import { isStaff } from '@utt/shared';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { PushToggle } from '@/components/settings/PushToggle';
 import { ThemePicker } from '@/components/settings/ThemePicker';
-import { logout } from '@/lib/session';
+import { LogoutButton } from '@/components/shell/LogoutButton';
 import { BlockedList } from '@/components/settings/BlockedList';
 
 type Policy = 'EVERYONE' | 'CLASSMATES' | 'NOBODY';
@@ -162,13 +162,7 @@ export default function SettingsPage() {
         </nav>
       )}
       <BlockedList />
-      <button
-        type="button"
-        onClick={() => void logout()}
-        className="flex min-h-11 w-full items-center justify-center rounded-lg border border-brand bg-surface px-4 text-base font-bold text-brand"
-      >
-        Đăng xuất
-      </button>
+      <LogoutButton variant="outline" className="bg-surface" />
     </section>
   );
 }

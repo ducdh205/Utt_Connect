@@ -1,11 +1,11 @@
 'use client';
 
-import { Ellipsis, LogOut } from 'lucide-react';
+import { Ellipsis } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar } from '@/components/ui/Avatar';
 import { Popover } from '@/components/ui/Popover';
 import { useMe } from '@/lib/chat';
-import { logout } from '@/lib/session';
+import { LogoutButton } from './LogoutButton';
 
 /** Tài khoản ở đáy menu trái: trang cá nhân và đăng xuất. */
 export function AccountMenu() {
@@ -39,19 +39,7 @@ export function AccountMenu() {
               </span>
             </Link>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              close();
-              void logout();
-            }}
-            className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-left font-semibold hover:bg-hover"
-          >
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-hover">
-              <LogOut size={20} aria-hidden />
-            </span>
-            Đăng xuất
-          </button>
+          <LogoutButton variant="quiet" />
         </div>
       )}
     </Popover>

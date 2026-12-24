@@ -65,7 +65,9 @@ export function staffShortcuts(role: string | undefined): NavItem[] {
 
 export function isActive(pathname: string, href: string): boolean {
   const path = href.split('?')[0];
-  return path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`);
+  // Trang môn học mở ra từ lớp nên thuộc mục Lớp học.
+  const at = pathname.replace(/^\/courses\//, '/classes/');
+  return path === '/' ? at === '/' : at === path || at.startsWith(`${path}/`);
 }
 
 const ORDER = [...SIDE_NAV, ...staffShortcuts('ADMIN')];

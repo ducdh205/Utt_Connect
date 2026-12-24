@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { config as loadDotenv } from 'dotenv';
 import { resolve } from 'node:path';
 
@@ -186,6 +186,15 @@ test.describe('trang đăng nhập mới', () => {
     const entering = bloom(page).getByText('Đang vào…');
     await expect(entering).toHaveCSS('opacity', '0');
     await expect(entering).toHaveCSS('opacity', '1', { timeout: 4000 });
+    // Xoay ngang lúc đang phủ: chấm loang vẫn kín cả bốn góc.
+    const { width, height } = page.viewportSize()!;
+    await page.setViewportSize({ width: height, height: width });
+    const short = await bloom(page).locator('i').last().evaluate((dot) => {
+      const { left, top, width: d } = dot.getBoundingClientRect();
+      const [x, y] = [left + d / 2, top + d / 2];
+      return Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) - d / 2;
+    });
+    expect(short).toBeLessThanOrEqual(0);
     await expect(page.locator('form')).toHaveAttribute('inert', '');
     await expect(page.getByText('trang chưa mở được')).toBeVisible({ timeout: 12_000 });
     await expect(bloom(page)).toHaveCount(0);
@@ -233,6 +242,86 @@ test.describe('trang đăng nhập mới', () => {
     await page.getByRole('button', { name: 'Đăng xuất' }).click();
     await expect(page.getByRole('button', { name: 'Đang đăng xuất…' })).toBeDisabled();
     await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test('đăng xuất mà mạng hỏng hoặc máy chủ lỗi: báo rõ là vẫn đang đăng nhập, giữ tin chờ gửi; bấm lại thì thoát hẳn', async ({ page }) => {
+    await page.addInitScript(() => {
+      PushManager.prototype.getSubscription = async () =>
+        ({ unsubscribe: async () => localStorage.setItem('da-go-day', '1') }) as unknown as PushSubscription;
+    });
+    /** Số tin trong hàng đợi, sau khi bỏ thêm vào đó `add` (nếu có). */
+    const queued = (add?: object) =>
+      page.evaluate(
+        (entry) =>
+          new Promise<number>((resolve, reject) => {
+            const open = indexedDB.open('utt-connect');
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+              const store = open.result.transaction('outbox', 'readwrite').objectStore('outbox');
+              if (entry) store.put(entry, 'thu');
+              const count = store.count();
+              count.onsuccess = () => {
+                open.result.close();
+                resolve(count.result);
+              };
+            };
+          }),
+        add,
+      );
+    const unsubscribed = () => page.evaluate(() => localStorage.getItem('da-go-day'));
+    await submitLogin(page, 'sv1@demo.test', PASSCODE);
+    await expect(inside(page)).toBeVisible();
+    await page.goto('/menu');
+    const leave = page.getByRole('button', { name: 'Đăng xuất' });
+    await expect(leave).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(await queued({ clientId: 'thu', userId: 'nguoi-khac', conversationId: 'x', body: 'x', status: 'failed' })).toBe(1);
+
+    for (const break_ of [(r: Route) => r.abort(), (r: Route) => r.fulfill({ status: 503, body: 'x' })]) {
+      await page.route('**/api/auth/logout', break_);
+      await leave.click();
+      const note = page.getByRole('alert').filter({ hasText: 'Chưa đăng xuất được, bạn vẫn đang đăng nhập' });
+      await expect(note).toBeInViewport({ ratio: 1 });
+      await expect(leave).toBeEnabled();
+      // Lời báo đẩy nút xuống nhưng nút vẫn nằm trên thanh dưới, bấm lại được ngay.
+      const [button, bar] = [await leave.boundingBox(), await page.getByTestId('bottom-nav').boundingBox()];
+      expect(button!.y + button!.height).toBeLessThanOrEqual(bar!.y);
+      await expect(page).toHaveURL(/\/menu$/);
+      expect([await queued(), await unsubscribed()]).toEqual([1, null]);
+      await page.unroute('**/api/auth/logout');
+    }
+    await leave.click();
+    await expect(page).toHaveURL(/\/login$/);
+    expect([await queued(), await unsubscribed()]).toEqual([0, '1']);
+    expect((await page.request.get('/api/me')).status()).toBe(401);
+  });
+
+  test('đăng xuất hỏng rồi phiên hết hạn thật: vẫn được đưa về trang đăng nhập', async ({ page }) => {
+    await submitLogin(page, 'sv1@demo.test', PASSCODE);
+    await expect(inside(page)).toBeVisible();
+    await page.goto('/menu');
+    await page.route('**/api/auth/logout', (r) => r.abort());
+    await page.getByRole('button', { name: 'Đăng xuất' }).click();
+    await expect(page.getByText('bạn vẫn đang đăng nhập')).toBeVisible();
+    await page.route('**/api/**', (r) => r.fulfill({ status: 401, json: { code: 'UNAUTHENTICATED', message: 'x' } }));
+    await page.getByTestId('bottom-nav').getByRole('link', { name: 'Lớp học' }).click();
+    await expect(page).toHaveURL(/\/login\?next=/);
+  });
+
+  test('đăng xuất chậm: Menu, Cài đặt và menu tài khoản đều báo "Đang đăng xuất…", bấm hai lần chỉ gửi một yêu cầu', async ({ page }) => {
+    await submitLogin(page, 'sv1@demo.test', PASSCODE);
+    await expect(inside(page)).toBeVisible();
+    let sent = 0;
+    await page.route('**/api/auth/logout', () => void sent++);
+    for (const [path, width] of [['/menu', 375], ['/settings', 375], ['/', 1280]] as const) {
+      sent = 0;
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(path);
+      if (width === 1280) await page.getByRole('button', { name: 'Tài khoản của bạn' }).click();
+      await page.getByRole('button', { name: 'Đăng xuất' }).dblclick();
+      await expect(page.getByRole('button', { name: 'Đang đăng xuất…' })).toBeDisabled();
+      expect(sent, path).toBe(1);
+    }
   });
 
   test('từ trang giới thiệu sang: chấm cam bay tới làm dấu nặng chữ "học"', async ({ page }) => {

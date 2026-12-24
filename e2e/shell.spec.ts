@@ -97,6 +97,14 @@ test.describe('khung giao diện', () => {
     await expect(item('Chợ')).toHaveAttribute('aria-current', 'page');
   });
 
+  test('trang môn học: menu sáng mục Lớp học, cả thanh dưới lẫn menu trái', async ({ page }) => {
+    await page.goto('/courses/khong-co');
+    for (const [width, nav] of [[375, 'bottom-nav'], [1280, 'side-nav']] as const) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(page.getByTestId(nav).getByRole('link', { name: 'Lớp học' })).toHaveAttribute('aria-current', 'page');
+    }
+  });
+
   test('375px: vào trang không có trên thanh dưới thì viên không nằm lại ở "Bảng tin"', async ({ page }) => {
     for (const label of ['Hội nhóm', 'Cộng đồng', 'Cài đặt']) {
       await page.goto('/');

@@ -19,11 +19,11 @@ let redirecting = false;
 let loggingOut = false;
 
 /**
- * Gọi khi người dùng tự đăng xuất: 401 (hoặc socket bị từ chối) từ lúc đó là do chính việc đăng xuất, nên không chuyển
- * sang /login?next=<trang hiện tại>. Đăng xuất xong là chuyển trang thật nên không cần tắt lại.
+ * Bật khi người dùng tự đăng xuất: 401 (hoặc socket bị từ chối) từ lúc đó là do chính việc đăng xuất, nên không chuyển
+ * sang /login?next=<trang hiện tại>. Đăng xuất hỏng thì tắt lại.
  */
-export function ignoreExpiry(): void {
-  loggingOut = true;
+export function ignoreExpiry(on: boolean): void {
+  loggingOut = on;
 }
 
 /** Đăng ký việc dọn dẹp khi phiên mất (socket, hàng đợi gửi lại...). Trả về hàm hủy đăng ký. */

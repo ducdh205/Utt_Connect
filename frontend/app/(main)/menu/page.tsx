@@ -1,12 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { LogOut } from 'lucide-react';
+import { LogoutButton } from '@/components/shell/LogoutButton';
 import { SHORTCUTS, staffShortcuts } from '@/components/shell/nav-items';
 import { Avatar } from '@/components/ui/Avatar';
 import { Card } from '@/components/ui/Card';
 import { useMe } from '@/lib/chat';
-import { logout } from '@/lib/session';
 
 /** Trang Menu (mục cuối thanh dưới): hồ sơ của mình, lưới lối tắt, cài đặt, đăng xuất. */
 export default function MenuPage() {
@@ -37,14 +36,7 @@ export default function MenuPage() {
           </li>
         ))}
       </ul>
-      <button
-        type="button"
-        onClick={() => void logout()}
-        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-hover px-4 font-bold text-ink"
-      >
-        <LogOut size={20} aria-hidden />
-        Đăng xuất
-      </button>
+      <LogoutButton variant="quiet" />
     </section>
   );
 }

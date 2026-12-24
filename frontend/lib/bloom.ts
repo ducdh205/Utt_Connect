@@ -28,7 +28,9 @@ export function bloom(button: HTMLElement): () => void {
     easing: 'cubic-bezier(.5, 0, .2, 1)',
     fill: 'forwards',
   });
-  const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) / DOT + 0.4;
+  // Tính theo cạnh dài nhất cho cả hai chiều, để xoay máy lúc đang phủ vẫn kín.
+  const side = Math.max(innerWidth, innerHeight);
+  const reach = Math.hypot(Math.max(x, side - x), Math.max(y, side - y)) / DOT + 0.4;
   const flood = dot.animate([{ transform: 'none' }, { transform: `scale(${reach})` }], {
     delay: 240,
     duration: 460,
