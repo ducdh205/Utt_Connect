@@ -2,7 +2,8 @@ import { SOCKET_EVENTS, type NotificationDto } from '@utt/shared';
 import type { Queue } from 'bullmq';
 import { Client } from 'pg';
 import type { Socket } from 'socket.io-client';
-import { NOTIFICATIONS_QUEUE } from '../src/config/queues';
+import { loadEnv } from '../src/config/env';
+import { NOTIFICATIONS_QUEUE, NOTIFICATIONS_QUEUE_NAME, startWorker } from '../src/config/queues';
 import { NotificationsService } from '../src/services/notifications/notifications.service';
 import { PushProcessor } from '../src/services/notifications/push.processor';
 import { makeFactories } from './factories';
@@ -32,6 +33,7 @@ describe('hội nhóm: chọn thông báo cho từng nhóm', () => {
     await resetDb(ctx.prisma);
     await queue.obliterate({ force: true });
     ctx.push.sent = [];
+    ctx.push.failWith = null;
     for (const [i, who] of PEOPLE.entries()) {
       const email = `sv${i + 1}@demo.test`;
       ids[who] = (await f.user({ email, name: `Bạn ${who}` })).id;
@@ -294,6 +296,85 @@ describe('hội nhóm: chọn thông báo cho từng nhóm', () => {
         ]).toContainEqual(rows);
         expect(await jobsOf('member')).toHaveLength(rows.length);
       }
+    });
+
+    describe('đã đẩy lần nào chưa', () => {
+      /** Xử lý mọi job đang chờ như worker làm; trả tiêu đề các lần đã đẩy ra máy. */
+      const run = async () => {
+        for (const job of await jobsOf('member')) {
+          await ctx.app.get(PushProcessor).process(job as never);
+          await job.remove();
+        }
+        return ctx.push.sent.splice(0).map((s) => JSON.parse(s.payload).title);
+      };
+      let g: string;
+      beforeEach(async () => {
+        g = await make();
+        await chosen(g, 'member', 'ALL');
+        await ctx.prisma.pushSubscription.create({
+          data: { userId: ids.member, endpoint: 'https://push.example/1', p256dh: 'p', auth: 'a' },
+        });
+      });
+      afterEach(() => ctx.clock.set('2026-12-08T03:00:00Z'));
+
+      it('bài đầu rơi vào giờ yên lặng: hết giờ không đẩy bù, bài kế tiếp đẩy đúng một lần rồi im tới khi đọc', async () => {
+        await ctx.prisma.user.update({ where: { id: ids.member }, data: { quietFrom: '22:00', quietTo: '06:00' } });
+        ctx.clock.set('2026-12-08T16:30:00Z');
+        await post(g, 'leader');
+        await post(g, 'leader');
+        ctx.clock.set('2026-12-08T23:00:00Z');
+        expect(await run()).toEqual([]);
+        await post(g, 'leader');
+        expect(await run()).toEqual(['Nhóm Thử có 3 bài mới']);
+        await post(g, 'leader');
+        expect(await run()).toEqual([]);
+        const [one] = await newPosts('member');
+        expect(one.payload.count).toBe(4);
+        await read('member', one.id);
+        await post(g, 'leader');
+        expect(await run()).toEqual(['Bạn leader đăng bài trong Nhóm Thử']);
+      });
+
+      it('bài đầu lúc chỉ hiện trong ứng dụng: bật báo ra màn hình rồi thì bài kế tiếp đẩy', async () => {
+        await setCategory('member', 'GROUP', 'APP');
+        await post(g, 'leader');
+        expect(await run()).toEqual([]);
+        await setCategory('member', 'GROUP', 'PUSH');
+        await post(g, 'leader');
+        expect(await run()).toEqual(['Nhóm Thử có 2 bài mới']);
+        await post(g, 'leader');
+        expect(await run()).toEqual([]);
+      });
+
+      it('đẩy hỏng ở mọi máy thì chưa tính là đã đẩy', async () => {
+        ctx.push.failWith = 500;
+        await post(g, 'leader');
+        expect(await run()).toEqual([]);
+        ctx.push.failWith = null;
+        await post(g, 'leader');
+        expect(await run()).toEqual(['Nhóm Thử có 2 bài mới']);
+      });
+
+      it('nhiều bài lên cùng lúc, có worker thật đang chạy: chỉ một lần đẩy', async () => {
+        const worker = startWorker(NOTIFICATIONS_QUEUE_NAME, loadEnv(process.env), (job) =>
+          ctx.app.get(PushProcessor).process(job as never),
+        );
+        try {
+          for (let round = 0; round < 15; round++) {
+            await ctx.prisma.notification.deleteMany();
+            // Dòng chưa từng được đẩy, rồi nhiều bài cùng cộng dồn vào.
+            await setCategory('member', 'GROUP', 'APP');
+            await post(g, 'leader');
+            await setCategory('member', 'GROUP', 'PUSH');
+            await Promise.all([post(g, 'leader'), post(g, 'deputy'), post(g, 'leader'), post(g, 'deputy')]);
+            for (let i = 0; i < 100 && (ctx.push.sent.length === 0 || (await jobsOf('member')).length > 0); i++)
+              await new Promise((r) => setTimeout(r, 20));
+            expect([round, ctx.push.sent.splice(0).length]).toEqual([round, 1]);
+          }
+        } finally {
+          await worker.close();
+        }
+      });
     });
 
     it('nhóm phải duyệt: duyệt rồi mới báo và báo một lần; từ chối, bản sửa thì không báo', async () => {

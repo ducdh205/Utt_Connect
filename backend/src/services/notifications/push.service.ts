@@ -15,9 +15,12 @@ export interface PushTarget {
 
 /** Bộ gửi Web Push thật bọc `webpush.sendNotification`; kiểm thử thay bằng bản giả (không chạm mạng). */
 export interface PushSender {
-  send(subscription: PushTarget, payload: string): Promise<unknown>;
+  send(subscription: PushTarget, payload: string, ttlSeconds: number): Promise<unknown>;
 }
 export const WEB_PUSH_SENDER = Symbol('WEB_PUSH_SENDER');
+
+/** Máy nhận đang mất mạng thì dịch vụ đẩy giữ thông báo hộ chừng này. */
+const DEFAULT_TTL_SECONDS = 24 * 60 * 60;
 
 @Injectable()
 export class WebPushSender implements PushSender {
@@ -39,9 +42,9 @@ export class WebPushSender implements PushSender {
     return this.lib;
   }
 
-  async send(subscription: PushTarget, payload: string): Promise<unknown> {
+  async send(subscription: PushTarget, payload: string, ttlSeconds: number): Promise<unknown> {
     if (!this.configured) return null;
-    return (await this.load()).sendNotification(subscription, payload, { TTL: 60 * 60 });
+    return (await this.load()).sendNotification(subscription, payload, { TTL: ttlSeconds });
   }
 }
 
@@ -78,7 +81,7 @@ export class PushService {
   }
 
   /** Gửi tới mọi thiết bị của người dùng; endpoint trả 404/410 thì xóa. Trả về số thiết bị gửi được. Đang trong giờ yên lặng thì bỏ qua (0). */
-  async send(userId: string, payload: object): Promise<number> {
+  async send(userId: string, payload: object, ttlSeconds = DEFAULT_TTL_SECONDS): Promise<number> {
     const user = await this.users.findById(userId);
     if (user && isQuietNow(user, this.clock.now())) return 0;
     const subs = await this.prisma.pushSubscription.findMany({ where: { userId } });
@@ -86,7 +89,7 @@ export class PushService {
     let sent = 0;
     for (const s of subs) {
       try {
-        await this.sender.send({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body);
+        await this.sender.send({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, ttlSeconds);
         sent++;
       } catch (e) {
         const status = (e as { statusCode?: number } | null)?.statusCode;

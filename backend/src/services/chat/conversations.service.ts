@@ -138,11 +138,8 @@ export class ConversationsService {
     );
   }
 
-  private async countUnread(
-    userId: string,
-    conversationId: string,
-    lastReadMessageId?: string | null,
-  ): Promise<number> {
+  /** Số tin người khác gửi, chưa ẩn, mới hơn tin đã đọc cuối. */
+  async countUnread(userId: string, conversationId: string, lastReadMessageId?: string | null): Promise<number> {
     const lastRead = lastReadMessageId
       ? await this.prisma.message.findUnique({ where: { id: lastReadMessageId } })
       : null;

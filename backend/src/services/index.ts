@@ -51,6 +51,7 @@ import { ReportTargetsService } from './moderation/report-targets.service';
 import { ReportsService } from './moderation/reports.service';
 import { RestrictionsService } from './moderation/restrictions.service';
 import { SafetyService } from './moderation/safety.service';
+import { MessagePushService } from './notifications/message-push.service';
 import { NotificationsService } from './notifications/notifications.service';
 import { NotifySettingsService } from './notifications/notify-settings.service';
 import { PushProcessor } from './notifications/push.processor';
@@ -93,6 +94,7 @@ export const SERVICES: Provider[] = [
   NotificationsService,
   NotifySettingsService,
   PushService,
+  MessagePushService,
   PushProcessor,
   { provide: WEB_PUSH_SENDER, useClass: WebPushSender },
   // Bảng tin và trang chính thức

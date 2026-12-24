@@ -2,6 +2,7 @@ import { SOCKET_EVENTS, type NotificationDto, type ReadersDto } from '@utt/share
 import type { Queue } from 'bullmq';
 import type { Socket } from 'socket.io-client';
 import { NOTIFICATIONS_QUEUE } from '../src/config/queues';
+import { DeadlinesService } from '../src/services/classes/deadlines.service';
 import { MembershipService } from '../src/services/chat/membership.service';
 import { ReadReceiptsService } from '../src/services/chat/read-receipts.service';
 import { NotificationsService } from '../src/services/notifications/notifications.service';
@@ -218,6 +219,112 @@ describe('thông báo, kênh Thông báo của lớp, Web Push', () => {
     await ctx.app.get(PushProcessor).process(job as never);
     expect(ctx.push.sent).toHaveLength(1);
     expect(JSON.parse(ctx.push.sent[0].payload)).toMatchObject({ title: 'Chào', body: 'b', url: '/n' });
+  });
+
+  describe('nhắc hạn nộp gặp giờ yên lặng', () => {
+    const NIGHT = '2026-12-08T16:00:00Z'; // 23:00 giờ Việt Nam
+    const MORNING = '2026-12-08T23:00:00Z'; // 06:00
+    const HOUR = 3_600_000;
+    const pending = () => queue.getJobs(['waiting', 'delayed', 'active']);
+    const run = async (job: unknown) => {
+      await ctx.app.get(PushProcessor).process(job as never);
+      return ctx.push.sent.splice(0);
+    };
+    /** Một sinh viên yên lặng 22:00 đến 06:00, một hạn nộp, nhắc lúc 23:00. */
+    async function remind(dueAt: string) {
+      const { sv1, sv2, section, lecturer } = await setup();
+      await ctx.prisma.enrollment.deleteMany({ where: { userId: sv2.id } });
+      await ctx.prisma.user.update({ where: { id: sv1.id }, data: { quietFrom: '22:00', quietTo: '06:00' } });
+      await ctx.prisma.pushSubscription.create({
+        data: { userId: sv1.id, endpoint: 'https://push.example/1', p256dh: 'p', auth: 'a' },
+      });
+      ctx.clock.set(NIGHT);
+      const deadlines = ctx.app.get(DeadlinesService);
+      const deadline = await deadlines.createDeadline(section.id, lecturer.id, {
+        title: 'Bài 1',
+        kind: 'SUBMISSION',
+        dueAt: new Date(dueAt),
+      });
+      expect(await deadlines.sendDueReminders(ctx.clock.now())).toBe(1);
+      expect(await ctx.prisma.notification.count({ where: { userId: sv1.id } })).toBe(1);
+      return { sv1, deadline };
+    }
+    afterEach(() => ctx.clock.set('2026-12-08T03:00:00Z'));
+
+    it('hạn 09:00: chờ đúng 7 giờ rồi đẩy, máy đẩy giữ tới lúc hết hạn', async () => {
+      await remind('2026-12-09T02:00:00Z');
+      const [job, ...more] = await pending();
+      expect([job.opts.delay, more]).toEqual([7 * HOUR, []]);
+      ctx.clock.set(MORNING);
+      expect((await run(job)).map((s) => s.ttl)).toEqual([10_800]);
+    });
+
+    it('hạn 05:00 hoặc đúng 06:00, trước khi hết giờ yên lặng: không có job', async () => {
+      await remind('2026-12-08T22:00:00Z');
+      expect(await pending()).toEqual([]);
+      await resetDb(ctx.prisma);
+      await remind(MORNING);
+      expect(await pending()).toEqual([]);
+    });
+
+    it('trong lúc chờ: đã đọc, hạ mức, hạn bị đổi, bị xóa, hoặc đã quá hạn thì không đẩy', async () => {
+      const { sv1, deadline } = await remind('2026-12-09T02:00:00Z');
+      const [job] = await pending();
+      ctx.clock.set(MORNING);
+      await ctx.prisma.notification.updateMany({ data: { readAt: new Date() } });
+      expect(await run(job)).toEqual([]);
+      await ctx.prisma.notification.updateMany({ data: { readAt: null } });
+
+      await ctx.prisma.notifySetting.create({ data: { userId: sv1.id, category: 'DEADLINE', level: 'APP' } });
+      expect(await run(job)).toEqual([]);
+      await ctx.prisma.notifySetting.deleteMany();
+
+      ctx.clock.set('2026-12-09T02:00:00Z');
+      expect(await run(job)).toEqual([]);
+      ctx.clock.set(MORNING);
+
+      await ctx.prisma.deadline.update({
+        where: { id: deadline.id },
+        data: { dueAt: new Date('2026-12-10T02:00:00Z') },
+      });
+      expect(await run(job)).toEqual([]);
+      await ctx.prisma.deadline.update({
+        where: { id: deadline.id },
+        data: { dueAt: new Date('2026-12-09T02:00:00Z') },
+      });
+      expect(await run(job)).toHaveLength(1);
+      await ctx.prisma.deadline.delete({ where: { id: deadline.id } });
+      expect(await run(job)).toEqual([]);
+    });
+
+    it('vừa kéo dài giờ yên lặng thì hoãn tiếp; kéo qua hạn nộp thì thôi', async () => {
+      const { sv1 } = await remind('2026-12-09T02:00:00Z');
+      const [job] = await pending();
+      await job.remove();
+      ctx.clock.set(MORNING);
+      await ctx.prisma.user.update({ where: { id: sv1.id }, data: { quietTo: '08:00' } });
+      expect(await run(job)).toEqual([]);
+      const [again, ...more] = await pending();
+      expect([again.opts.delay, again.data, more]).toEqual([2 * HOUR, job.data, []]);
+      await again.remove();
+      await ctx.prisma.user.update({ where: { id: sv1.id }, data: { quietTo: '10:00' } });
+      expect(await run(again)).toEqual([]);
+      expect(await pending()).toEqual([]);
+    });
+
+    it('loại khác rơi vào giờ yên lặng: không chờ, không đẩy bù; ngoài giờ thì máy đẩy giữ 24 giờ', async () => {
+      const { sv1 } = await remind('2026-12-08T22:00:00Z');
+      await notifications.notify([sv1.id], 'announcement.new', { title: 'a', body: 'b', url: '/' });
+      expect(await pending()).toEqual([]);
+      ctx.clock.set(MORNING);
+      await notifications.notify([sv1.id], 'announcement.new', { title: 'a', body: 'b', url: '/' });
+      const [job] = await pending();
+      ctx.clock.set(NIGHT);
+      expect(await run(job)).toEqual([]);
+      expect(await pending()).toHaveLength(1);
+      ctx.clock.set(MORNING);
+      expect((await run(job)).map((s) => s.ttl)).toEqual([86_400]);
+    });
   });
 
   it('push trả 410 (hoặc 404) → subscription bị xóa; lỗi khác thì giữ', async () => {

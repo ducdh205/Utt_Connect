@@ -41,11 +41,11 @@ export class FakeClock implements Clock {
 
 /** Bộ gửi Web Push giả: ghi lại, không chạm mạng. `failWith` làm mọi lần gửi sau ném lỗi `{statusCode}`. */
 export class FakePushSender implements PushSender {
-  sent: { endpoint: string; payload: string }[] = [];
+  sent: { endpoint: string; payload: string; ttl: number }[] = [];
   failWith: number | null = null;
-  async send(subscription: { endpoint: string }, payload: string): Promise<void> {
+  async send(subscription: { endpoint: string }, payload: string, ttl: number): Promise<void> {
     if (this.failWith !== null) throw Object.assign(new Error(`push ${this.failWith}`), { statusCode: this.failWith });
-    this.sent.push({ endpoint: subscription.endpoint, payload });
+    this.sent.push({ endpoint: subscription.endpoint, payload, ttl });
   }
 }
 

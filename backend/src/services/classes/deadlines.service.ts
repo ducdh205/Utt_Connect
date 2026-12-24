@@ -93,6 +93,7 @@ export class DeadlinesService {
           url: `/classes/${d.sectionId}?tab=deadlines`,
           sectionId: d.sectionId,
           deadlineId: d.id,
+          expiresAt: d.dueAt.toISOString(),
         });
       } catch (e) {
         // Hoàn lại dấu đã nhắc để lần chạy sau gửi lại, không mất nhắc.

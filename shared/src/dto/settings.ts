@@ -64,7 +64,7 @@ export const NOTIFY_RULES: Record<NotifyCategory, NotifyRule> = {
     hint: 'Có người nhắn riêng cho bạn mà bạn chưa đọc.',
     // Mục Tin nhắn đã có số chưa đọc nên không có mức "Chỉ hiện trong ứng dụng".
     levels: ['PUSH', 'OFF'],
-    types: [],
+    types: ['message.new'],
   },
 };
 

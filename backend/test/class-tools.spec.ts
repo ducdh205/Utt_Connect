@@ -10,7 +10,7 @@ import { DeadlinesService } from '../src/services/classes/deadlines.service';
 import { GroupsService } from '../src/services/classes/groups.service';
 import { NotificationsService } from '../src/services/notifications/notifications.service';
 import { PushService } from '../src/services/notifications/push.service';
-import { isQuietNow } from '../src/utils/quiet-hours';
+import { isQuietNow, msUntilQuietEnds } from '../src/utils/quiet-hours';
 import { makeFactories } from './factories';
 import { bootApp, loginAs, resetDb, socketAs, type Ctx } from './helpers';
 
@@ -219,6 +219,16 @@ describe('công cụ lớp học: nhóm, hạn nộp, bình chọn, ghim, giờ 
       ['2026-12-08T14:59:00Z', false], // 21:59 VN
     ])('isQuietNow %s → %s', (iso, expected) => {
       expect(isQuietNow({ quietFrom: '22:00', quietTo: '06:00' }, new Date(iso))).toBe(expected);
+    });
+
+    it.each([
+      ['2026-12-08T16:30:00Z', 6.5 * 3_600_000], // 23:30 VN, yên lặng 22:00–06:00
+      ['2026-12-08T22:59:00Z', 60_000], // 05:59 VN
+      ['2026-12-08T22:59:59.250Z', 750],
+      ['2026-12-08T23:00:00Z', 0], // 06:00 VN
+      ['2026-12-08T05:00:00Z', 0], // 12:00 VN
+    ])('msUntilQuietEnds %s → %d', (iso, expected) => {
+      expect(msUntilQuietEnds({ quietFrom: '22:00', quietTo: '06:00' }, new Date(iso))).toBe(expected);
     });
 
     it('không đặt giờ yên lặng, hoặc khoảng trong cùng ngày', () => {

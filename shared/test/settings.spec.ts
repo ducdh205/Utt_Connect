@@ -11,6 +11,7 @@ describe('mức thông báo theo loại', () => {
     ['answer.accepted', 'QA'],
     ['course.review_invite', 'QA'],
     ['group.invited', 'GROUP'],
+    ['message.new', 'MESSAGE'],
     ['group.role', null],
     ['user.restricted', null],
     ['loai.moi', null],

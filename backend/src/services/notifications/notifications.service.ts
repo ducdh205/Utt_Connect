@@ -16,14 +16,14 @@ import type { Notification } from '../../generated/prisma/client';
 import { unique } from '../../utils/collections';
 import { errorMessage, errorStack, notFound } from '../../utils/errors';
 import { clampLimit, NEWEST_FIRST, olderThan, paginate, type PageOptions } from '../../utils/pagination';
-import { isQuietNow } from '../../utils/quiet-hours';
+import { msUntilQuietEnds } from '../../utils/quiet-hours';
 import { ChatAccessService } from '../chat/chat-access.service';
 import { ChatGateway } from '../chat/chat.gateway';
 import { UsersService } from '../users/users.service';
 import { NotifySettingsService } from './notify-settings.service';
 
-/** Bài mới của nhóm mà người nhận chưa đọc thì cộng dồn vào một thông báo. */
-const GROUP_POST = 'group.post_new';
+/** Bài mới của nhóm mà người nhận chưa đọc thì cộng dồn vào một thông báo, và chỉ đẩy ra màn hình một lần. */
+export const GROUP_POST = 'group.post_new';
 
 export interface NotifyContext {
   /** Hội nhóm mà thông báo này thuộc về, để theo mức đã chọn cho nhóm. Thiếu thì vẫn gửi. */
@@ -33,13 +33,16 @@ export interface NotifyContext {
 }
 
 export const PUSH_JOB = 'push';
+export const PUSH_JOB_OPTIONS = {
+  attempts: 3,
+  backoff: { type: 'exponential', delay: 2000 },
+  removeOnComplete: true,
+  removeOnFail: 100,
+};
 export interface PushJobData {
   userId: string;
   notificationId: string;
 }
-
-/** Thông báo cộng dồn đã đẩy từ bài đầu tiên nên không đẩy nữa. */
-const isStacked = (n: Notification) => Number((n.payload as { count?: unknown }).count ?? 1) > 1;
 
 const toDto = (n: Notification): NotificationDto => ({
   id: n.id,
@@ -81,7 +84,7 @@ export class NotificationsService {
             data: ids.map((userId) => ({ userId, type, payload: data })),
           });
     for (const n of rows) this.emit(n);
-    await this.queuePush(rows.filter((n) => levels.get(n.userId) === 'PUSH' && !isStacked(n)));
+    await this.queuePush(rows.filter((n) => levels.get(n.userId) === 'PUSH' && !n.pushedAt));
   }
 
   /**
@@ -112,35 +115,34 @@ export class NotificationsService {
     }
   }
 
-  /** Giờ yên lặng: vẫn có Notification trong ứng dụng, chỉ bỏ bước đẩy Web Push. */
-  private async queuePush(rows: Notification[]): Promise<void> {
+  /**
+   * Giờ yên lặng: vẫn có Notification trong ứng dụng, chỉ bỏ bước đẩy Web Push. Riêng việc có thời hạn (`expiresAt`) mà
+   * hết giờ yên lặng vẫn còn kịp thì chờ tới lúc đó mới đẩy.
+   */
+  async queuePush(rows: Notification[]): Promise<void> {
     try {
       const now = this.clock.now();
-      const quiet = new Set(
-        (await this.users.findByIds(rows.map((n) => n.userId))).filter((u) => isQuietNow(u, now)).map((u) => u.id),
-      );
-      const pushRows = rows.filter((n) => !quiet.has(n.userId));
-      if (pushRows.length === 0) return;
-      await this.queue.addBulk(
-        pushRows.map((n) => ({
+      const users = await this.users.findByIds(rows.map((n) => n.userId));
+      const waits = new Map(users.map((u) => [u.id, msUntilQuietEnds(u, now)]));
+      const jobs = rows.flatMap((n) => {
+        const delay = waits.get(n.userId) ?? 0;
+        const { expiresAt } = n.payload as { expiresAt?: string };
+        if (delay > 0 && !(expiresAt && now.getTime() + delay < Date.parse(expiresAt))) return [];
+        return {
           name: PUSH_JOB,
           data: { userId: n.userId, notificationId: n.id } satisfies PushJobData,
           opts: {
-            attempts: 3,
-            backoff: { type: 'exponential', delay: 2000 },
-            removeOnComplete: true,
-            removeOnFail: 100,
+            ...PUSH_JOB_OPTIONS,
+            delay,
+            // Các bài lên cùng lúc dùng chung một job, để không có hai lần đẩy chạy song song.
+            ...(n.type === GROUP_POST && { deduplication: { id: `group-post-${n.id}`, keepLastIfActive: true } }),
           },
-        })),
-      );
+        };
+      });
+      if (jobs.length > 0) await this.queue.addBulk(jobs);
     } catch (e) {
       this.logger.error(`Không đưa được job push vào hàng đợi: ${errorMessage(e)}`);
     }
-  }
-
-  async getById(id: string): Promise<NotificationDto | null> {
-    const n = await this.prisma.notification.findUnique({ where: { id } });
-    return n ? toDto(n) : null;
   }
 
   /** Mới nhất trước; cursor = id thông báo cuối của trang trước. */
