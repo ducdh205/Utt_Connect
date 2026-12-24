@@ -1,6 +1,5 @@
 const TZ = 'Asia/Ho_Chi_Minh';
 const hm = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: TZ });
-const dm = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', timeZone: TZ });
 const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: TZ });
 
 /** Giờ:phút theo giờ Việt Nam. */
@@ -9,7 +8,7 @@ export const formatTime = (iso: string | number | Date) => hm.format(new Date(is
 /** Hôm nay → giờ:phút, ngày khác → dd/MM. */
 export function formatShort(iso: string): string {
   const d = new Date(iso);
-  return ymd.format(d) === ymd.format(new Date()) ? hm.format(d) : dm.format(d);
+  return ymd.format(d) === ymd.format(new Date()) ? hm.format(d) : shortDayKey(ymd.format(d));
 }
 
 const dmy = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: TZ });
@@ -51,7 +50,7 @@ const weekday = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', timeZone: TZ
 /** "Thứ Ba, 08/12" theo giờ Việt Nam. */
 export const formatDayHeading = (iso: string | number | Date) => {
   const w = weekday.format(new Date(iso));
-  return `${w.charAt(0).toUpperCase()}${w.slice(1)}, ${dm.format(new Date(iso))}`;
+  return `${w.charAt(0).toUpperCase()}${w.slice(1)}, ${shortDayKey(vnDayKey(iso))}`;
 };
 
 const dtFull = new Intl.DateTimeFormat('vi-VN', {
@@ -68,3 +67,6 @@ export const formatDateTime = (iso: string | number | Date) => {
   const parts = Object.fromEntries(dtFull.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
   return `${parts.hour}:${parts.minute} ${parts.day}/${parts.month}/${parts.year}`;
 };
+
+/** "18:30 20/12" theo giờ Việt Nam. */
+export const formatTimeDay = (iso: string) => `${formatTime(iso)} ${shortDayKey(vnDayKey(iso))}`;

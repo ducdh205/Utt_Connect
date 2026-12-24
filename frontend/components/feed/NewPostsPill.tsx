@@ -36,7 +36,7 @@ export function NewPostsPill({ count, onShow }: { count: number; onShow: () => P
           type="button"
           data-testid="new-posts"
           onClick={() => void show()}
-          className="pointer-events-auto flex h-11 -translate-y-2/3 items-center gap-2 rounded-full bg-accent px-4 font-bold whitespace-nowrap text-on-accent shadow-float"
+          className="pointer-events-auto flex min-h-11 max-w-full -translate-y-2/3 items-center gap-2 self-start rounded-full bg-accent px-4 font-bold text-on-accent shadow-float"
         >
           <ArrowUp size={18} aria-hidden />
           {label}

@@ -65,7 +65,7 @@ export function PostEditDialog({
         <select
           value={topic}
           onChange={(e) => setTopic(e.target.value as Topic)}
-          className="min-h-9 rounded-lg bg-hover px-2 text-sm font-semibold text-ink"
+          className="min-h-11 rounded-lg bg-hover px-2 text-sm font-semibold text-ink"
         >
           {TOPICS.map((t) => (
             <option key={t} value={t}>

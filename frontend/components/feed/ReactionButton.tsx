@@ -26,6 +26,8 @@ export function ReactionButton({
   onClear: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  /** Vừa chọn ở đây thì biểu tượng nảy; cảm xúc có từ trước thì đứng yên. */
+  const [picked, setPicked] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressed = useRef(false);
   const root = useRef<HTMLDivElement>(null);
@@ -52,6 +54,7 @@ export function ReactionButton({
 
   function pick(k: ReactionKind) {
     setOpen(false);
+    setPicked(true);
     if (k === mine) onClear();
     else onPick(k);
   }
@@ -69,7 +72,7 @@ export function ReactionButton({
         <div
           role="toolbar"
           aria-label="Chọn cảm xúc"
-          className="absolute bottom-full left-0 z-30 mb-1 flex gap-1 rounded-full bg-raised px-2 py-1 shadow-float"
+          className="menu-pop absolute bottom-full left-0 z-30 mb-1 flex origin-bottom-left rounded-full bg-raised p-1 shadow-float"
         >
           {REACTION_KINDS.map((k) => (
             <button
@@ -80,7 +83,7 @@ export function ReactionButton({
               title={REACTION_LABELS[k]}
               onClick={() => pick(k)}
               onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
-              className={`flex h-10 w-10 items-center justify-center rounded-full text-2xl transition-transform hover:scale-125 focus-visible:scale-125 ${mine === k ? 'bg-brand-soft' : ''}`}
+              className={`flex h-11 w-11 items-center justify-center rounded-full text-2xl transition-transform duration-(--t-pop) hover:-translate-y-1 hover:scale-[1.22] focus-visible:-translate-y-1 focus-visible:scale-[1.22] ${mine === k ? 'bg-brand-soft' : ''}`}
             >
               <span aria-hidden>{REACTION_EMOJI[k]}</span>
             </button>
@@ -109,9 +112,7 @@ export function ReactionButton({
             longPressed.current = false;
             return;
           }
-          setOpen(false);
-          if (mine) onClear();
-          else onPick('LIKE');
+          pick(mine ?? 'LIKE');
         }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowUp') {
@@ -120,15 +121,15 @@ export function ReactionButton({
           }
           if (e.key === 'Escape') setOpen(false);
         }}
-        className={`${className} w-full select-none [-webkit-touch-callout:none] ${mine ? 'text-brand' : 'text-muted'}`}
+        className={`${className} w-full select-none [-webkit-touch-callout:none] ${mine ? 'text-info' : 'text-muted'}`}
       >
-        {mine && mine !== 'LIKE' ? (
-          <span className="text-xl leading-none" aria-hidden>
-            {REACTION_EMOJI[mine]}
-          </span>
-        ) : (
-          <ThumbsUp size={20} aria-hidden className={mine ? 'fill-accent text-brand' : undefined} />
-        )}
+        <span key={mine} aria-hidden className={`text-xl leading-none ${mine && picked ? 'pop' : ''}`}>
+          {mine && mine !== 'LIKE' ? (
+            REACTION_EMOJI[mine]
+          ) : (
+            <ThumbsUp size={20} className={mine ? 'fill-info/25' : undefined} />
+          )}
+        </span>
         <span aria-hidden>{mine ? REACTION_LABELS[mine] : 'Thích'}</span>
       </button>
     </div>

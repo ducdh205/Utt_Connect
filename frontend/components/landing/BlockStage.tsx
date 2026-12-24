@@ -2,19 +2,10 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { createSim, isResting, step, type Block, type Sim } from '@/lib/block-sim';
+import { petalPath } from '@/lib/shapes';
 import { FEATURES } from './content';
 
 const STEP = 1 / 120;
-
-/** Đường viền hình cánh hoa trong khung 100x100. */
-function outline(petals: number, depth: number): string {
-  const points = Array.from({ length: 96 }, (_, i) => {
-    const t = (i / 96) * Math.PI * 2;
-    const r = (50 / (1 + depth)) * (1 + depth * Math.cos(petals * t));
-    return `${(50 + r * Math.cos(t)).toFixed(1)} ${(50 + r * Math.sin(t)).toFixed(1)}`;
-  });
-  return `M${points.join('L')}Z`;
-}
 
 /**
  * Cho các nút trong `group` rơi xuống đáy `stage`. Mỗi nút vẫn giữ chỗ trong lưới, chỉ dời bằng transform.
@@ -195,7 +186,7 @@ export function BlockStage() {
         className="fade-in mx-auto mt-6 flex w-full max-w-[62rem] flex-wrap justify-center gap-3 [animation-delay:500ms] lg:col-span-2"
       >
         {FEATURES.map((f, i) => {
-          const path = outline(f.petals, f.depth);
+          const path = petalPath(f.petals, f.depth);
           return (
             <button
               key={f.name}

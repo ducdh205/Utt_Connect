@@ -20,6 +20,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { Tabs } from '@/components/ui/Tabs';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { meKey, useMe } from '@/lib/chat';
+import { reloadPosts } from '@/lib/post-cache';
 import { ROLE_LABELS } from '@/lib/labels';
 import { ImageButton } from './ImageButton';
 import { EditProfileDialog } from './EditProfileDialog';
@@ -257,7 +258,7 @@ export function ProfileView({ id }: { id: string }) {
           pickOnOpen={composing === 'image'}
           onClose={() => setComposing(false)}
           onPosted={() => {
-            void qc.resetQueries({ queryKey: ['user-posts', id] });
+            void reloadPosts(qc, ['user-posts', id]);
             void qc.resetQueries({ queryKey: ['feed'] });
           }}
         />

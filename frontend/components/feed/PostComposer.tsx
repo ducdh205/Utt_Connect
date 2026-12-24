@@ -118,7 +118,7 @@ export function PostComposer({
               aria-label="Chủ đề"
               value={topic}
               onChange={(e) => setTopic(e.target.value as Topic)}
-              className="min-h-7 appearance-none bg-transparent py-0.5 pl-2 text-sm font-semibold text-ink focus:outline-none"
+              className="min-h-11 appearance-none bg-transparent py-0.5 pl-2 text-sm font-semibold text-ink focus:outline-none"
             >
               {TOPICS.map((t) => (
                 <option key={t} value={t}>
@@ -180,7 +180,7 @@ export function PostComposer({
                   type="button"
                   aria-label={`Bỏ ảnh ${img.name}`}
                   onClick={() => setImages((l) => l.filter((x) => x.id !== img.id))}
-                  className="absolute top-1 right-1 flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink"
+                  className="absolute top-1 right-1 flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink"
                 >
                   <X size={18} aria-hidden />
                 </button>
@@ -214,7 +214,7 @@ export function PostComposer({
           disabled={busy || images.length >= POST_IMAGES_MAX}
           className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-hover disabled:opacity-50"
         >
-          <ImagePlus size={24} aria-hidden className="text-av4" />
+          <ImagePlus size={24} aria-hidden className="text-ok" />
         </button>
       </div>
       <Button

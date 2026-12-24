@@ -106,7 +106,7 @@ for (const theme of ['light', 'dark'] as const) {
       const fields = page.locator('input[placeholder], textarea[placeholder]').filter({ visible: true });
       await expect(fields.nth(path === '/' ? 0 : 1)).toBeVisible();
       if (path === '/') {
-        await page.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+        await page.getByRole('button', { name: /bạn đang nghĩ gì/i }).click();
         await expect(page.getByRole('dialog').getByLabel('Nội dung')).toBeVisible();
       }
       const found = await fields.evaluateAll((els) =>

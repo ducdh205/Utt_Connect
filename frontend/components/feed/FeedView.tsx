@@ -11,7 +11,9 @@ import { LoadState } from '@/components/ui/LoadState';
 import { PostSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch } from '@/lib/api';
 import { useMe } from '@/lib/chat';
+import { reloadPosts } from '@/lib/post-cache';
 import { ComposerBox } from './ComposerBox';
+import { NearestDeadline } from './NearestDeadline';
 import { PostCard } from './PostCard';
 import { PostComposer } from './PostComposer';
 import { PostList } from './PostList';
@@ -40,7 +42,7 @@ function FocusedPost() {
           type="button"
           onClick={close}
           aria-label="Đóng bài viết này"
-          className="flex h-9 w-9 items-center justify-center rounded-full text-muted hover:bg-hover"
+          className="flex h-11 w-11 items-center justify-center rounded-full text-muted hover:bg-hover"
         >
           <X size={18} aria-hidden />
         </button>
@@ -85,6 +87,7 @@ export function FeedView() {
       <Suspense>
         <FocusedPost />
       </Suspense>
+      <NearestDeadline />
       <WelcomeCard />
       <ComposerBox onOpen={(withImage) => setComposing(withImage ? 'image' : 'text')} />
       <TopicChips value={topic} onChange={setTopic} />
@@ -109,7 +112,7 @@ export function FeedView() {
         pickOnOpen={composing === 'image'}
         onClose={() => setComposing(false)}
         onPosted={() => {
-          void qc.resetQueries({ queryKey: ['feed'] });
+          void reloadPosts(qc, ['feed']);
           void qc.resetQueries({ queryKey: ['user-posts'] });
         }}
       />

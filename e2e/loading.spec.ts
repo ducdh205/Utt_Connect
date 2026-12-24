@@ -156,7 +156,7 @@ test('lọc chủ đề không có bài: nói đúng chủ đề đó và có n�
 test('tải ảnh lên mạng chậm: có phần trăm, trình đọc không đọc từng phần trăm; đứt mạng thì chữ và ảnh cũ còn nguyên', async ({ page }) => {
   await loginDemo(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+  await page.getByRole('button', { name: /bạn đang nghĩ gì/i }).click();
   const dialog = page.getByRole('dialog', { name: 'Tạo bài viết' });
   await dialog.getByLabel('Nội dung').fill('Chữ đã gõ');
   const net = await page.context().newCDPSession(page);
@@ -190,7 +190,7 @@ test('tải ảnh lên mạng chậm: có phần trăm, trình đọc không đ�
 test('gửi xong 100% mà máy chủ chưa trả lời thì ghi "Đang xử lý…"', async ({ page }) => {
   await loginDemo(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+  await page.getByRole('button', { name: /bạn đang nghĩ gì/i }).click();
   // Máy chủ nhận đủ tệp rồi mới trả lời chậm: giữ câu trả lời lại ở XMLHttpRequest.
   await page.evaluate(() => {
     const add = XMLHttpRequest.prototype.addEventListener;

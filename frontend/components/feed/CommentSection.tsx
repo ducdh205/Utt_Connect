@@ -106,7 +106,7 @@ export function CommentSection({
               type="button"
               onClick={() => void q.fetchNextPage()}
               disabled={q.isFetchingNextPage}
-              className="min-h-9 text-sm font-semibold text-muted hover:underline"
+              className="min-h-11 text-sm font-semibold text-muted hover:underline"
             >
               Xem thêm bình luận
             </button>
@@ -132,13 +132,13 @@ export function CommentSection({
               rows={1}
               aria-label="Viết bình luận"
               placeholder="Viết bình luận..."
-              className="max-h-40 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-base text-ink focus:outline-none focus-visible:outline-none"
+              className="max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-base text-ink focus:outline-none focus-visible:outline-none"
             />
             <button
               type="submit"
               aria-label="Gửi bình luận"
               disabled={busy || !text.trim()}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-brand disabled:text-muted disabled:opacity-60"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-brand disabled:text-muted disabled:opacity-60"
             >
               <SendHorizontal size={20} aria-hidden />
             </button>

@@ -295,6 +295,12 @@ body {
     animation: fade-in 300ms var(--ease-out) backwards;
   }
 
+  /* Cảm xúc vừa chọn nảy lên một lần. */
+  .pop {
+    display: block;
+    animation: pop var(--t-spring) var(--spring);
+  }
+
   /* Tiêu đề trang giới thiệu: hai dòng trượt lên, rồi chấm cam rơi xuống làm dấu nặng. */
   .line-up {
     animation: line-up 700ms var(--ease-out) backwards;
@@ -396,6 +402,11 @@ body {
   from {
     opacity: 0;
     transform: scale(0.92);
+  }
+}
+@keyframes pop {
+  from {
+    transform: scale(0.5);
   }
 }
 @keyframes slide-in {

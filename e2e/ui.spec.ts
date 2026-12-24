@@ -31,7 +31,7 @@ async function openReport(page: Page, post: Locator) {
 }
 
 async function openComposer(page: Page) {
-  await page.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+  await page.getByRole('button', { name: /bạn đang nghĩ gì/i }).click();
   return page.getByRole('dialog', { name: 'Tạo bài viết' });
 }
 

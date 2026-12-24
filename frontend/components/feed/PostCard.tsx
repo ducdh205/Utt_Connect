@@ -17,6 +17,7 @@ import { patchPost, removePost } from '@/lib/post-cache';
 import { formatDateTime, formatRelative } from '@/lib/time';
 import { CommentSection } from './CommentSection';
 import { PostEditDialog } from './PostEditDialog';
+import { PostTint } from './PostTint';
 import { ReactionButton, ReactionSummary } from './ReactionButton';
 
 const LONG_CHARS = 400;
@@ -73,6 +74,7 @@ export function PostCard({
   // Đã rời hoặc bị cấm khỏi nhóm thì không sửa được nữa; bài đang chờ thì chỉ thành viên mới mở được.
   const canEdit = mine && (post.canInteract || post.pending);
   const big = post.images.length === 0 && body.length <= 85 && !body.includes('\n');
+  const tinted = big && !post.page && post.author.role !== 'LECTURER';
 
   /** Đổi bài đang hiện và ghi vào các danh sách đang nhớ. */
   function update(change: (p: PostDto) => PostDto) {
@@ -154,7 +156,7 @@ export function PostCard({
   const pinAction = post.pinnedAt
     ? { label: 'Bỏ ghim', icon: <PinOff size={18} aria-hidden />, onSelect: () => runModerate('pin', 'DELETE') }
     : { label: 'Ghim bài', icon: <Pin size={18} aria-hidden />, onSelect: () => runModerate('pin') };
-  const action = 'flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg font-semibold hover:bg-hover';
+  const action = 'flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg font-semibold transition-transform duration-(--t-press) hover:bg-hover active:scale-[0.96]';
   const banned = !!post.group && qc.getQueryData<SocialGroupDto>(groupKey(post.group.id))?.myStatus === 'BANNED';
 
   if (replacedBy)
@@ -165,7 +167,7 @@ export function PostCard({
     );
 
   return (
-    <Card as="article" data-testid="post" className="flex flex-col">
+    <Card as="article" data-testid="post" className="fade-in flex flex-col">
       <header className="flex items-start gap-2 px-4 pt-3">
         <Link href={authorHref} aria-label={authorName} className="shrink-0">
           <Avatar
@@ -244,13 +246,17 @@ export function PostCard({
         />
       </header>
       <div className="px-4 pt-2 pb-3">
-        <p
-          className={`break-words whitespace-pre-wrap text-ink ${big ? 'text-2xl' : 'text-base'} ${expanded ? '' : 'line-clamp-5'}`}
-        >
-          {body}
-        </p>
+        {tinted ? (
+          <PostTint topic={topic}>{body}</PostTint>
+        ) : (
+          <p
+            className={`break-words whitespace-pre-wrap text-ink ${big ? 'text-2xl' : 'text-base'} ${expanded ? '' : 'line-clamp-5'}`}
+          >
+            {body}
+          </p>
+        )}
         {!expanded && (
-          <button type="button" onClick={() => setOpened(true)} className="font-semibold text-ink hover:underline">
+          <button type="button" onClick={() => setOpened(true)} className="min-h-11 font-semibold text-ink hover:underline">
             Xem thêm
           </button>
         )}
@@ -310,7 +316,7 @@ export function PostCard({
         )
       ) : (
         <>
-          <div className="mx-4 flex items-center justify-between py-2 text-sm text-muted">
+          <div className="mx-4 flex items-center justify-between text-sm text-muted">
             <span className="flex items-center gap-1">
               {likes > 0 && <ReactionSummary top={post.topReactions} />}
               <span
@@ -321,7 +327,7 @@ export function PostCard({
                 {likes}
               </span>
             </span>
-            <button type="button" onClick={() => setShowComments((v) => !v)} className="hover:underline">
+            <button type="button" onClick={() => setShowComments((v) => !v)} className="min-h-11 hover:underline">
               <span data-testid="comment-count">{post.commentCount}</span> bình luận
             </button>
           </div>
