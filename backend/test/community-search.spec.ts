@@ -105,6 +105,7 @@ describe('tìm và lọc bài Cộng đồng', () => {
         'phòng; hà: đông. kín?',
         'hà , đông \u200b.',
         'phòng - hà đông',
+        'khép,phòng;hà đông',
         'phòng – khép… / hà —đông',
         '2.5tr',
         '(2.5tr),',
@@ -113,6 +114,12 @@ describe('tìm và lọc bài Cộng đồng', () => {
       for (const q of [',', '"" ... ?!', '\u200b.'])
         expect([q, await found('ROOM', { q })]).toEqual([q, [other, room]]);
       expect(await found('ROOM', { q: '%, phòng' })).toEqual([]);
+    });
+
+    it('dấu phẩy trong số không tách từ', async () => {
+      const id = await make('ROOM', { body: 'Giá 2,5tr' });
+      await make('ROOM', { body: 'Cọc 2 tháng, 5tr' });
+      expect(await found('ROOM', { q: 'phòng, 2,5tr' })).toEqual([id]);
     });
 
     it('%, _ và \\ là chữ thường, không phải ký tự đại diện', async () => {

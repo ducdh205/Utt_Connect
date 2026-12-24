@@ -148,7 +148,7 @@ const WORD_EDGE = new RegExp(`^${EDGE}|${EDGE}$`, 'gu');
 const searchWords = (q: unknown): string[] =>
   unique(
     parseSearch(q)
-      .split(' ')
+      .split(/[ ;]|,(?!\d)/)
       .map((word) => word.replace(WORD_EDGE, ''))
       .filter(Boolean),
   );
