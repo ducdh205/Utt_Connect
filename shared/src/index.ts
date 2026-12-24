@@ -17,3 +17,4 @@ export * from './dto/community';
 export * from './safe-path';
 export * from './dto/profile';
 export * from './profanity';
+export * from './money';
