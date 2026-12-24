@@ -25,9 +25,9 @@ import { LifecycleProcessor } from './classes/lifecycle.processor';
 import { LifecycleService } from './classes/lifecycle.service';
 import { RosterApplyService } from './classes/roster-apply.service';
 import { RosterPreviewService } from './classes/roster-preview.service';
-import { ClassifiedsService } from './community/classifieds.service';
+import { CommunityAccessService } from './community/community-access.service';
+import { CommunityPostsService } from './community/community-posts.service';
 import { PointsService } from './community/points.service';
-import { StudyPostsService } from './community/study-posts.service';
 import { DemoClockSync } from './demo/demo-clock-sync';
 import { DocumentsService } from './documents/documents.service';
 import { CommentsService } from './feed/comments.service';
@@ -115,8 +115,8 @@ export const SERVICES: Provider[] = [
   // Chợ và cộng đồng
   ListingsService,
   SalesService,
-  StudyPostsService,
-  ClassifiedsService,
+  CommunityAccessService,
+  CommunityPostsService,
   PointsService,
   // An toàn và kiểm duyệt
   SafetyService,

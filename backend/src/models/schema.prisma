@@ -114,16 +114,25 @@ enum ListingStatus {
   SOLD
 }
 
-enum StudyKind {
+enum CommunityKind {
   STUDY_BUDDY
   TUTOR
-}
-
-enum ClassifiedKind {
   ROOM
   ROOMMATE
   LOST_FOUND
   JOB
+}
+
+/// OFFER: bên có (cho thuê, nhặt được, tuyển người). SEEK: bên cần.
+enum CommunitySide {
+  OFFER
+  SEEK
+}
+
+enum PayUnit {
+  HOUR
+  SHIFT
+  MONTH
 }
 
 // ---------- users ----------
@@ -188,8 +197,8 @@ model User {
   listingsSold         Listing[]            @relation("Seller")
   listingsBought       Listing[]            @relation("Buyer")
   sellerReviews        SellerReview[]
-  studyPosts           StudyPost[]
-  classifieds          Classified[]
+  communityPosts       CommunityPost[]
+  communitySaves       CommunitySave[]
   pointEntries         PointEntry[]
   pollVotes            PollVote[]
   polls                Poll[]
@@ -236,7 +245,7 @@ model Course {
   questions  Question[]
   reviews    CourseReview[]
   listings   Listing[]
-  studyPosts StudyPost[]
+  communityPosts CommunityPost[]
 }
 
 model ClassSection {
@@ -401,6 +410,7 @@ model Attachment {
   profileUserId String?
   /// Ảnh bìa của hội nhóm này: ai xem được trang giới thiệu nhóm thì xem được.
   coverGroupId String? @unique
+  communityPostId String?
   uploaderId String
   storageKey String
   name       String
@@ -414,12 +424,14 @@ model Attachment {
   post    Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
   listing Listing? @relation(fields: [listingId], references: [id], onDelete: Cascade)
   coverGroup SocialGroup? @relation(fields: [coverGroupId], references: [id], onDelete: Cascade)
+  communityPost CommunityPost? @relation(fields: [communityPostId], references: [id], onDelete: Cascade)
 
   @@index([messageId])
   @@index([postId])
   @@index([listingId])
   @@index([uploaderId])
   @@index([profileUserId])
+  @@index([communityPostId])
 }
 
 model Poll {
@@ -795,33 +807,48 @@ model SellerReview {
 
 // ---------- community ----------
 
-model StudyPost {
-  id        String    @id @default(uuid())
-  createdAt DateTime  @default(now())
-  authorId  String
-  kind      StudyKind
-  courseId  String?
-  body      String
-  hiddenAt  DateTime?
+/// Bài của cả sáu mục. Ô nào bắt buộc ở mục nào: COMMUNITY_RULES trong shared. Bài cũ có thể thiếu các ô riêng.
+model CommunityPost {
+  id         String         @id @default(uuid())
+  createdAt  DateTime       @default(now())
+  authorId   String
+  kind       CommunityKind
+  side       CommunitySide?
+  title      String?
+  body       String
+  courseId   String?
+  price      Int?
+  payUnit    PayUnit?
+  place      String?
+  happenedOn DateTime?      @db.Date
+  /// Tiêu đề, nơi và nội dung đã bỏ dấu (toSearch), để tìm.
+  search     String
+  editedAt   DateTime?
+  /// Tác giả đánh dấu đã xong: rời danh sách chung, ai có link vẫn đọc được.
+  doneAt     DateTime?
+  hiddenAt   DateTime?
 
-  author User    @relation(fields: [authorId], references: [id])
-  course Course? @relation(fields: [courseId], references: [id])
+  author User            @relation(fields: [authorId], references: [id])
+  course Course?         @relation(fields: [courseId], references: [id])
+  photos Attachment[]
+  saves  CommunitySave[]
 
-  @@index([createdAt, id])
+  @@index([kind, createdAt, id])
+  @@index([authorId, createdAt, id])
 }
 
-model Classified {
-  id        String         @id @default(uuid())
-  createdAt DateTime       @default(now())
-  authorId  String
-  kind      ClassifiedKind
-  title     String
-  body      String
-  hiddenAt  DateTime?
+/// Bài đã lưu, chỉ người lưu biết.
+model CommunitySave {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  userId    String
+  postId    String
 
-  author User @relation(fields: [authorId], references: [id])
+  user User          @relation(fields: [userId], references: [id])
+  post CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
 
-  @@index([createdAt, id])
+  @@unique([userId, postId])
+  @@index([userId, createdAt, id])
 }
 
 model PointEntry {

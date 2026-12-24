@@ -1,11 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { ReportTargetPreview, ReportTargetType } from '@utt/shared';
+import { communityReportType, type ReportTargetPreview, type ReportTargetType } from '@utt/shared';
 import { CLOCK, type Clock } from '../../config/clock';
 import { PrismaService } from '../../config/prisma.service';
 import { notFound } from '../../utils/errors';
 import { excerpt } from '../../utils/text';
 import { ChatAccessService } from '../chat/chat-access.service';
 import { MessageActionsService } from '../chat/message-actions.service';
+import { CommunityAccessService } from '../community/community-access.service';
 import { DocumentsService } from '../documents/documents.service';
 import { GroupAccessService } from '../groups/group-access.service';
 import { UsersService } from '../users/users.service';
@@ -23,6 +24,8 @@ export interface ReportTarget {
   preview(id: string): Promise<ReportTargetPreview | null>;
   hide?(actorId: string, id: string): Promise<AuditEntry>;
   unhide?(actorId: string, id: string): Promise<AuditEntry>;
+  /** Tác giả không báo cáo được nội dung của mình. */
+  refusesOwn?: boolean;
 }
 
 interface Content {
@@ -46,6 +49,7 @@ interface SoftHidden {
   respectsBlocks?: boolean;
   /** Tác giả xóa hẳn được: ẩn một nội dung không còn nữa thì coi như xong. */
   mayBeGone?: boolean;
+  refusesOwn?: boolean;
 }
 
 /** Mọi loại nội dung báo cáo được. Thêm loại mới thì thêm một mục vào `targets`. */
@@ -59,6 +63,7 @@ export class ReportTargetsService {
     private readonly messageActions: MessageActionsService,
     private readonly documents: DocumentsService,
     private readonly groups: GroupAccessService,
+    private readonly community: CommunityAccessService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -153,29 +158,8 @@ export class ReportTargetsService {
       update: (args) => this.prisma.listing.updateMany(args),
     }),
 
-    STUDY_POST: this.softHidden({
-      name: 'study_post',
-      targetType: 'StudyPost',
-      respectsBlocks: true,
-      find: async (id) => {
-        const post = await this.prisma.studyPost.findUnique({ where: { id } });
-        return post && { authorId: post.authorId, summary: post.body.slice(0, 200), hidden: !!post.hiddenAt };
-      },
-      update: (args) => this.prisma.studyPost.updateMany(args),
-    }),
-
-    CLASSIFIED: this.softHidden({
-      name: 'classified',
-      targetType: 'Classified',
-      respectsBlocks: true,
-      find: async (id) => {
-        const classified = await this.prisma.classified.findUnique({ where: { id } });
-        return (
-          classified && { authorId: classified.authorId, summary: classified.title, hidden: !!classified.hiddenAt }
-        );
-      },
-      update: (args) => this.prisma.classified.updateMany(args),
-    }),
+    STUDY_POST: this.communityPost('STUDY_POST'),
+    CLASSIFIED: this.communityPost('CLASSIFIED'),
 
     GROUP: this.softHidden({
       name: 'group',
@@ -248,9 +232,27 @@ export class ReportTargetsService {
     },
   };
 
+  /** Bài Cộng đồng nằm chung một bảng, mỗi mục chỉ nhận đúng một loại báo cáo. */
+  private communityPost(type: 'STUDY_POST' | 'CLASSIFIED'): ReportTarget {
+    return this.softHidden({
+      name: 'community_post',
+      targetType: 'CommunityPost',
+      refusesOwn: true,
+      find: async (id) => {
+        const post = await this.prisma.communityPost.findUnique({ where: { id } });
+        if (!post || communityReportType(post.kind) !== type) return null;
+        const summary = excerpt([post.title, post.body].filter(Boolean).join(': '));
+        return { authorId: post.authorId, summary, hidden: !!post.hiddenAt };
+      },
+      visibleTo: async (userId, id) => !!(await this.community.find(userId, id)),
+      update: (args) => this.prisma.communityPost.updateMany(args),
+    });
+  }
+
   private softHidden(options: SoftHidden): ReportTarget {
-    const { name, targetType, find, update, visibleTo, respectsBlocks, mayBeGone } = options;
+    const { name, targetType, find, update, visibleTo, respectsBlocks, mayBeGone, refusesOwn } = options;
     return {
+      refusesOwn,
       canSee: async (userId, id) => {
         const content = await find(id);
         if (!content || content.hidden || content.parentHidden) return false;

@@ -45,8 +45,10 @@ export class ReportsService {
   ): Promise<ReportDto> {
     const { targetType, targetId, reason } = parseInput(reportSchema, input);
     if (targetType === 'USER' && targetId === reporterId) throw invalid('Bạn không thể tự báo cáo mình.');
-    if (!(await this.targets.of(targetType).canSee(reporterId, targetId)))
-      throw notFound('Không tìm thấy nội dung cần báo cáo.');
+    const target = this.targets.of(targetType);
+    if (!(await target.canSee(reporterId, targetId))) throw notFound('Không tìm thấy nội dung cần báo cáo.');
+    if (target.refusesOwn && (await target.preview(targetId))?.authorId === reporterId)
+      throw invalid('Bạn không thể báo cáo bài của mình.');
 
     const lockKey = `report:${reporterId}:${targetType}:${targetId}`;
     const row = await this.prisma.$transaction(async (tx) => {

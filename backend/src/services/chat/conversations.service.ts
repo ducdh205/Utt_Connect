@@ -66,10 +66,10 @@ export class ConversationsService {
     return (await this.toDtos(fromId, [conv]))[0];
   }
 
-  /** Nhắn riêng cho tác giả một bài đăng (tôn trọng chặn và cài đặt nhận tin của người nhận). */
+  /** Nhắn riêng cho tác giả một bài Cộng đồng: đã đăng bài thì ai xem cũng nhắn được, trừ khi chặn nhau. */
   async contactAuthor(userId: string, authorId: string): Promise<ConversationDto> {
     if (authorId === userId) throw invalid('Đây là bài của bạn, không thể tự nhắn tin cho mình.');
-    return this.openDirect(userId, authorId);
+    return this.openDirect(userId, authorId, { bypassPolicy: true });
   }
 
   /** Hội thoại có tin mới nhất đứng trước. */

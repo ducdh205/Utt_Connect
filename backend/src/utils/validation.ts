@@ -25,5 +25,7 @@ export function requireText(value: unknown, label: string, max: number): string 
   const text = typeof value === 'string' ? value.normalize('NFC').trim() : '';
   if (!text) throw invalid(`${label} không được để trống.`);
   if (text.length > max) throw invalid(`${label} tối đa ${max} ký tự.`);
+  // Postgres không lưu được ký tự này.
+  if (text.includes('\u0000')) throw invalid(`${label} có ký tự không hợp lệ.`);
   return text;
 }
