@@ -539,6 +539,7 @@ test('lưu bài sửa, thả cảm xúc bằng bàn phím: tiêu điểm ở l�
 });
 
 test('"Thử lại" xong thì tiêu điểm về vùng nội dung, trang nào cũng vậy; đang thử thì ở lại nút', async ({ page }) => {
+  test.slow(); // chín trang, trang nào cũng phải chờ lần tự thử lại: sát hạn 30 giây
   await loginDemo(page);
   const { items } = (await (await page.request.get('/api/sections')).json()) as { items: { id: string; course: { id: string } }[] };
   const [{ id, course }] = items;
