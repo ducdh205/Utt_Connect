@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { communityReportType, toSearch, type CommunityKind, type CommunityPostDto } from '@utt/shared';
 import { makeFactories } from './factories';
-import { bootApp, loginAs, resetDb, type Ctx } from './helpers';
+import { bootApp, loginAs, resetDb, whileLocked, type Ctx } from './helpers';
 
 const NIL = '00000000-0000-4000-8000-000000000000';
 const POSTS = '/api/community/posts';
@@ -76,33 +76,6 @@ describe('bài Cộng đồng: đăng, xem, sửa, xóa, liên hệ', () => {
         createdAt: new Date('2026-11-01T00:00:00Z'),
       },
     });
-
-  /** Giữ khóa dòng của bài, chạy `start`, chờ đủ `waiters` lệnh cùng đợi khóa, làm `last` rồi mới nhả. */
-  async function whileLocked<T>(
-    id: string,
-    waiters: number,
-    start: () => Promise<T>[],
-    last: (tx: Pick<Ctx['prisma'], 'communityPost'>) => Promise<unknown> = async () => undefined,
-  ): Promise<T[]> {
-    let running: Promise<T>[] = [];
-    await ctx.prisma.$transaction(
-      async (tx) => {
-        await tx.$executeRaw`SELECT 1 FROM "CommunityPost" WHERE "id" = ${id} FOR UPDATE`;
-        running = start();
-        for (let i = 0; ; i++) {
-          const [{ n }] = await ctx.prisma.$queryRaw<{ n: bigint }[]>`
-            SELECT count(*) AS n FROM pg_stat_activity
-            WHERE datname = current_database() AND wait_event_type = 'Lock'`;
-          if (Number(n) >= waiters) break;
-          if (i === 200) throw new Error(`Chỉ có ${n}/${waiters} lệnh đợi khóa`);
-          await new Promise((r) => setTimeout(r, 25));
-        }
-        await last(tx);
-      },
-      { timeout: 20_000 },
-    );
-    return Promise.all(running);
-  }
 
   describe('đăng', () => {
     it('Bạn học chỉ cần nội dung; trả về đủ trường, ô không có thì null', async () => {
@@ -329,9 +302,9 @@ describe('bài Cộng đồng: đăng, xem, sửa, xóa, liên hệ', () => {
 
     it('hai lần sửa hai ô khác nhau cùng lúc: còn cả hai, chữ tìm khớp', async () => {
       const { id } = await make('ROOM');
-      const done = await whileLocked(id, 2, () => [
-        edit(id, { title: 'Phòng tầng hai' }).then((r) => r.status),
-        edit(id, { place: 'Hà Đông' }).then((r) => r.status),
+      const done = await whileLocked(ctx.prisma, 'CommunityPost', id, [
+        () => edit(id, { title: 'Phòng tầng hai' }).then((r) => r.status),
+        () => edit(id, { place: 'Hà Đông' }).then((r) => r.status),
       ]);
       expect(done).toEqual([200, 200]);
       const row = await ctx.prisma.communityPost.findUniqueOrThrow({ where: { id } });
@@ -342,9 +315,10 @@ describe('bài Cộng đồng: đăng, xem, sửa, xóa, liên hệ', () => {
     it('sửa đúng lúc bài bị xóa → 404, bài vẫn là đã xóa', async () => {
       const { id } = await make('ROOM');
       const [status] = await whileLocked(
+        ctx.prisma,
+        'CommunityPost',
         id,
-        1,
-        () => [edit(id, { title: 'Muộn rồi' }).then((r) => r.status)],
+        [() => edit(id, { title: 'Muộn rồi' }).then((r) => r.status)],
         (tx) => tx.communityPost.update({ where: { id }, data: { hiddenAt: ctx.clock.now() } }),
       );
       expect(status).toBe(404);
@@ -387,7 +361,10 @@ describe('bài Cộng đồng: đăng, xem, sửa, xóa, liên hệ', () => {
       const { id } = await make('JOB');
       await f.user({ email: 'admin@demo.test', role: 'ADMIN' });
       const admin = await loginAs(ctx, 'admin@demo.test');
-      await whileLocked(id, 2, () => [remove(id, mod).then((r) => r.status), remove(id, admin).then((r) => r.status)]);
+      await whileLocked(ctx.prisma, 'CommunityPost', id, [
+        () => remove(id, mod).then((r) => r.status),
+        () => remove(id, admin).then((r) => r.status),
+      ]);
       expect((await get(id)).status).toBe(404);
       expect(await audits()).toHaveLength(1);
     });

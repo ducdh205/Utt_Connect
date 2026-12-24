@@ -1,6 +1,8 @@
 import {
+  attachmentUrl,
   COMMUNITY_BODY_MAX,
   COMMUNITY_KIND_LABELS,
+  COMMUNITY_PHOTOS_MAX,
   COMMUNITY_PLACE_MAX,
   COMMUNITY_PRICE_MAX,
   COMMUNITY_RULES,
@@ -16,16 +18,19 @@ import {
   type CommunityPostDto,
   type CommunitySide,
   type PayUnit,
+  type PostImageDto,
 } from '@utt/shared';
+import { z } from 'zod';
 import type { Prisma } from '../generated/prisma/client';
 import { invalid } from '../utils/errors';
-import { type PageOptions } from '../utils/pagination';
+import { OLDEST_FIRST, type PageOptions } from '../utils/pagination';
 import { assertClean } from '../utils/text';
-import { requireText } from '../utils/validation';
+import { parseInput, requireText } from '../utils/validation';
 
 export const communityInclude = {
   author: { select: { id: true, name: true } },
   course: { select: { id: true, code: true, name: true } },
+  photos: { orderBy: OLDEST_FIRST, select: { id: true, width: true, height: true, storageKey: true } },
 } satisfies Prisma.CommunityPostInclude;
 export type CommunityRow = Prisma.CommunityPostGetPayload<{ include: typeof communityInclude }>;
 
@@ -42,7 +47,7 @@ export interface CommunityFields {
   happenedOn: string | null;
 }
 
-export type CommunityPostInput = Partial<Record<keyof CommunityFields | 'kind', unknown>>;
+export type CommunityPostInput = Partial<Record<keyof CommunityFields | 'kind' | 'photoIds', unknown>>;
 
 export interface CommunityListInput extends PageOptions {
   kind?: unknown;
@@ -114,6 +119,15 @@ export function parseCommunityFields(kind: CommunityKind, input: CommunityPostIn
   return { side, title, body, courseId, price, payUnit, place, happenedOn };
 }
 
+const PHOTOS_INVALID = 'Ảnh đính kèm không hợp lệ.';
+const photoIdsSchema = z
+  .array(z.uuid({ error: PHOTOS_INVALID }), { error: PHOTOS_INVALID })
+  .max(COMMUNITY_PHOTOS_MAX, `Mỗi bài tối đa ${COMMUNITY_PHOTOS_MAX} ảnh.`)
+  .refine((ids) => new Set(ids).size === ids.length, 'Ảnh đính kèm bị lặp.');
+
+/** Chỉ kiểm dạng; ảnh có dùng được hay không thì AttachmentsService trả lời. */
+export const parsePhotoIds = (value: unknown): string[] => parseInput(photoIdsSchema, value ?? []);
+
 export const dayOf = (date: Date): string => date.toISOString().slice(0, 10);
 
 export const fieldsOf = (p: CommunityRow): CommunityFields => ({
@@ -134,6 +148,9 @@ export const toColumns = (fields: CommunityFields) => ({
   search: toSearch([fields.title, fields.place, fields.body].filter(Boolean).join(' ')),
 });
 
+export const toPhotoDtos = (p: Pick<CommunityRow, 'photos'>): PostImageDto[] =>
+  p.photos.map(({ id, width, height }) => ({ id, url: attachmentUrl(id), width, height }));
+
 export const toCommunityPostDto = (p: CommunityRow, viewer: { id: string; isStaff: boolean }): CommunityPostDto => {
   const { courseId: _, ...fields } = fieldsOf(p);
   const mine = p.authorId === viewer.id;
@@ -142,7 +159,7 @@ export const toCommunityPostDto = (p: CommunityRow, viewer: { id: string; isStaf
     kind: p.kind,
     ...fields,
     course: p.course,
-    photos: [],
+    photos: toPhotoDtos(p),
     author: p.author,
     createdAt: p.createdAt.toISOString(),
     editedAt: p.editedAt?.toISOString() ?? null,

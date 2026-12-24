@@ -2,12 +2,14 @@ import { Inject, Injectable } from '@nestjs/common';
 import { COMMUNITY_KINDS, isStaff, type CommunityPostDto, type ConversationDto, type Page } from '@utt/shared';
 import { CLOCK, type Clock } from '../../config/clock';
 import { PrismaService } from '../../config/prisma.service';
+import type { Prisma } from '../../generated/prisma/client';
 import {
   communityInclude,
   dayOf,
   fieldsOf,
   parseCommunityFields,
   parseCourseId,
+  parsePhotoIds,
   requireOneOf,
   toColumns,
   toCommunityPostDto,
@@ -19,6 +21,7 @@ import {
 import { invalid } from '../../utils/errors';
 import { clampLimit, cursorPage, NEWEST_FIRST, olderThanCursor } from '../../utils/pagination';
 import { VN_OFFSET_MS } from '../../utils/time';
+import { AttachmentsService } from '../chat/attachments.service';
 import { ConversationsService } from '../chat/conversations.service';
 import { ClassesService } from '../classes/classes.service';
 import { SafetyService } from '../moderation/safety.service';
@@ -33,6 +36,7 @@ export class CommunityPostsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: CommunityAccessService,
+    private readonly attachments: AttachmentsService,
     private readonly conversations: ConversationsService,
     private readonly classes: ClassesService,
     private readonly safety: SafetyService,
@@ -44,10 +48,14 @@ export class CommunityPostsService {
     await this.safety.assertNotRestricted(userId, 'POST');
     const kind = requireOneOf(input.kind, COMMUNITY_KINDS, KIND_LABEL);
     const fields = parseCommunityFields(kind, input, this.today());
+    const photoIds = parsePhotoIds(input.photoIds);
     await this.classes.findCourseId(fields.courseId);
-    const post = await this.prisma.communityPost.create({
-      data: { authorId: userId, kind, ...toColumns(fields), createdAt: this.clock.now() },
-      include: communityInclude,
+    const post = await this.prisma.$transaction(async (tx) => {
+      const { id } = await tx.communityPost.create({
+        data: { authorId: userId, kind, ...toColumns(fields), createdAt: this.clock.now() },
+      });
+      await this.attachPhotos(tx, userId, id, photoIds);
+      return tx.communityPost.findUniqueOrThrow({ where: { id }, include: communityInclude });
     });
     return this.toDto(userId, post);
   }
@@ -72,25 +80,36 @@ export class CommunityPostsService {
     return { items: await this.toDtos(userId, items), nextCursor };
   }
 
-  /** Ô không gửi thì giữ nguyên, gửi null thì xóa. Trộn xong mới kiểm, nên sửa bài cũ phải điền đủ ô bắt buộc. */
+  /**
+   * Ô không gửi thì giữ nguyên, gửi null thì xóa. Trộn xong mới kiểm, nên sửa bài cũ phải điền đủ ô bắt buộc.
+   * `photoIds` là danh sách đầy đủ muốn giữ: ảnh của bài mà không có trong đó thì mất hẳn.
+   */
   async update(userId: string, id: string, input: CommunityPostInput): Promise<CommunityPostDto> {
     const { kind } = await this.access.requireOwn(userId, id);
     await this.safety.assertNotRestricted(userId, 'POST');
     if (input.kind !== undefined && input.kind !== kind) throw invalid('Không đổi được mục của bài đã đăng.');
     await this.classes.findCourseId(parseCourseId(input.courseId));
-    const post = await this.prisma.$transaction(async (tx) => {
+    const photoIds = input.photoIds === undefined ? null : parsePhotoIds(input.photoIds);
+    const { post, dropped } = await this.prisma.$transaction(async (tx) => {
       const before = await this.access.lock(tx, id);
       const old = fieldsOf(before);
       const names = Object.keys(old) as (keyof CommunityFields)[];
       const merged = Object.fromEntries(names.map((n) => [n, input[n] === undefined ? old[n] : input[n]]));
       const fields = parseCommunityFields(kind, merged, this.today());
-      if (names.every((n) => fields[n] === old[n])) return before;
-      return tx.communityPost.update({
+      const dropped = photoIds ? before.photos.filter((p) => !photoIds.includes(p.id)) : [];
+      const added = photoIds ? photoIds.filter((photoId) => !before.photos.some((p) => p.id === photoId)) : [];
+      if (names.every((n) => fields[n] === old[n]) && !dropped.length && !added.length)
+        return { post: before, dropped };
+      await this.attachPhotos(tx, userId, id, added);
+      await tx.attachment.deleteMany({ where: { id: { in: dropped.map((p) => p.id) } } });
+      const post = await tx.communityPost.update({
         where: { id },
         data: { ...toColumns(fields), editedAt: this.clock.now() },
         include: communityInclude,
       });
+      return { post, dropped };
     });
+    await this.attachments.removeFiles(dropped);
     return this.toDto(userId, post);
   }
 
@@ -107,6 +126,11 @@ export class CommunityPostsService {
 
   async contact(userId: string, id: string): Promise<ConversationDto> {
     return this.conversations.contactAuthor(userId, (await this.access.requireVisible(userId, id)).authorId);
+  }
+
+  private async attachPhotos(tx: Prisma.TransactionClient, userId: string, communityPostId: string, ids: string[]) {
+    await this.attachments.assertPhotos(userId, ids, tx);
+    await this.attachments.claimPhotos(tx, userId, ids, { communityPostId });
   }
 
   /** Hôm nay theo giờ Việt Nam. */

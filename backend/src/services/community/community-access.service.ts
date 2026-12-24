@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import { isStaff } from '@utt/shared';
 import { PrismaService } from '../../config/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
 import { communityInclude, type CommunityRow } from '../../models/community.model';
 import { forbidden, notFound } from '../../utils/errors';
 import { SafetyService } from '../moderation/safety.service';
+import { UsersService } from '../users/users.service';
 
 const POST_NOT_FOUND = 'Không tìm thấy bài đăng này.';
 
@@ -13,6 +15,7 @@ export class CommunityAccessService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly safety: SafetyService,
+    private readonly users: UsersService,
   ) {}
 
   /** Bài chưa bị ẩn và tác giả không chặn nhau với người xem, dù người xem là kiểm duyệt viên. */
@@ -37,6 +40,17 @@ export class CommunityAccessService {
     const post = await this.requireVisible(userId, id);
     if (post.authorId !== userId) throw forbidden('Chỉ người đăng mới làm được việc này với bài.');
     return post;
+  }
+
+  /**
+   * Ai xem được bài thì xem được ảnh. Thêm kiểm duyệt viên khi bài từng bị báo cáo, kể cả lúc bài đang ẩn hay chặn nhau,
+   * để xét được ảnh ở trang Kiểm duyệt.
+   */
+  async canSeePhoto(viewerId: string, postId: string): Promise<boolean> {
+    if (await this.find(viewerId, postId)) return true;
+    if (!isStaff((await this.users.findById(viewerId))?.role)) return false;
+    const where = { targetId: postId, targetType: { in: ['STUDY_POST' as const, 'CLASSIFIED' as const] } };
+    return (await this.prisma.report.count({ where })) > 0;
   }
 
   /** Khóa dòng của bài tới hết giao dịch rồi đọc lại; bài vừa bị xóa hay ẩn thì 404. Gọi sau `requireOwn`. */

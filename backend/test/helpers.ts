@@ -8,7 +8,7 @@ import { type Clock, CLOCK } from '../src/config/clock';
 import { loadEnv } from '../src/config/env';
 import { PrismaService } from '../src/config/prisma.service';
 import { RedisService } from '../src/config/redis.service';
-import type { PrismaClient } from '../src/generated/prisma/client';
+import type { Prisma, PrismaClient } from '../src/generated/prisma/client';
 import { configureApp } from '../src/main';
 import { IDENTITY_KEYS } from '../src/services/auth/identity-keys';
 import { type PushSender, WEB_PUSH_SENDER } from '../src/services/notifications/push.service';
@@ -137,4 +137,37 @@ export function sidOf(agent: ReturnType<typeof request.agent>): string {
   const c = jar.getCookies({ domain: '127.0.0.1', path: '/', secure: false, script: false }).find((x) => x.name === 'sid');
   if (!c) throw new Error('agent chưa có cookie sid');
   return decodeURIComponent(c.value);
+}
+
+/**
+ * Dựng tình huống "cùng lúc" không trông vào may rủi: giữ khóa một dòng, chạy lần lượt từng việc trong `starts` và chờ
+ * Postgres báo việc đó đã đợi khóa rồi mới chạy việc sau, làm `last` rồi mới nhả khóa.
+ */
+export async function whileLocked<T>(
+  prisma: PrismaClient,
+  table: 'CommunityPost' | 'Attachment',
+  id: string,
+  starts: (() => Promise<T>)[],
+  last: (tx: Prisma.TransactionClient) => Promise<unknown> = async () => undefined,
+): Promise<T[]> {
+  const running: Promise<T>[] = [];
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRawUnsafe(`SELECT 1 FROM "${table}" WHERE "id" = $1 FOR UPDATE`, id);
+      for (const start of starts) {
+        running.push(start());
+        for (let i = 0; ; i++) {
+          const [{ n }] = await prisma.$queryRaw<{ n: bigint }[]>`
+            SELECT count(*) AS n FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+          if (Number(n) >= running.length) break;
+          if (i === 200) throw new Error(`Chỉ có ${n}/${running.length} lệnh đợi khóa`);
+          await new Promise((r) => setTimeout(r, 25));
+        }
+      }
+      await last(tx);
+    },
+    { timeout: 20_000 },
+  );
+  return Promise.all(running);
 }

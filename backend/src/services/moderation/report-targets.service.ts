@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { communityReportType, type ReportTargetPreview, type ReportTargetType } from '@utt/shared';
 import { CLOCK, type Clock } from '../../config/clock';
 import { PrismaService } from '../../config/prisma.service';
+import { communityInclude, toPhotoDtos } from '../../models/community.model';
 import { notFound } from '../../utils/errors';
 import { excerpt } from '../../utils/text';
 import { ChatAccessService } from '../chat/chat-access.service';
@@ -34,6 +35,7 @@ interface Content {
   hidden: boolean;
   /** Nội dung cha đã ẩn (câu hỏi của câu trả lời này): không ai thấy, dù bản thân nó chưa bị ẩn. */
   parentHidden?: boolean;
+  photos?: ReportTargetPreview['photos'];
 }
 
 /** Mô tả một loại nội dung ẩn mềm bằng cột hiddenAt. */
@@ -239,10 +241,10 @@ export class ReportTargetsService {
       targetType: 'CommunityPost',
       refusesOwn: true,
       find: async (id) => {
-        const post = await this.prisma.communityPost.findUnique({ where: { id } });
+        const post = await this.prisma.communityPost.findUnique({ where: { id }, include: communityInclude });
         if (!post || communityReportType(post.kind) !== type) return null;
         const summary = excerpt([post.title, post.body].filter(Boolean).join(': '));
-        return { authorId: post.authorId, summary, hidden: !!post.hiddenAt };
+        return { authorId: post.authorId, summary, hidden: !!post.hiddenAt, photos: toPhotoDtos(post) };
       },
       visibleTo: async (userId, id) => !!(await this.community.find(userId, id)),
       update: (args) => this.prisma.communityPost.updateMany(args),
@@ -261,9 +263,9 @@ export class ReportTargetsService {
       },
       preview: async (id) => {
         const content = await find(id);
-        return (
-          content && { summary: content.summary, hidden: content.hidden, ...(await this.authorOf(content.authorId)) }
-        );
+        if (!content) return null;
+        const { summary, hidden, photos, authorId } = content;
+        return { summary, hidden, photos, ...(await this.authorOf(authorId)) };
       },
       hide: async (actorId, id) => {
         await this.users.assertStaff(actorId, 'Bạn không có quyền ẩn nội dung này.');
