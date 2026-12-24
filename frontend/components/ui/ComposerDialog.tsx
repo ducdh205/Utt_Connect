@@ -61,12 +61,13 @@ export function ComposerDialog({
             type="button"
             aria-label="Đóng"
             onClick={requestClose}
-            className="absolute right-3 flex h-10 w-10 items-center justify-center rounded-full bg-hover text-muted"
+            className="absolute right-2 flex size-[44px] items-center justify-center rounded-full bg-hover text-muted"
           >
             <X size={22} aria-hidden />
           </button>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 *:shrink-0">{children}</div>
+        {/* scroll-pt: nhảy tới một ô thì thấy cả nhãn ở trên ô đó. */}
+        <div className="flex min-h-0 flex-1 scroll-pt-12 flex-col gap-3 overflow-y-auto p-4 *:shrink-0">{children}</div>
       </form>
     </dialog>
   );

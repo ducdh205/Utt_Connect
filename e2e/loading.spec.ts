@@ -134,6 +134,7 @@ test('mở thứ không còn: nói lý do và có đường quay về, không m�
     ['/u/khong-co', 'Về bảng tin'],
     ['/market/khong-co', 'Về Chợ'],
     ['/pages/khong-co', 'Về bảng tin'],
+    ['/community/khong-co', 'Về Cộng đồng'],
   ]) {
     await page.goto(path);
     await expect(page.getByRole('main').getByRole('alert')).toContainText('Không tìm thấy');
@@ -354,6 +355,7 @@ const LEFT: { name: string; as?: string; path: string; tab?: string; api: RegExp
   { name: 'khám phá hội nhóm', path: '/groups', api: /\/api\/groups\?/, message: 'Không tải được danh sách nhóm.', shown: 'group-card', empty: 'Chưa có nhóm nào' },
   { name: 'nhóm của tôi', path: '/groups?tab=mine', api: /\/api\/groups\/mine$/, message: 'Không tải được nhóm của bạn.', shown: 'group-card', empty: 'Bạn chưa vào nhóm nào' },
   { name: 'Cộng đồng', path: '/community', api: /\/api\/community\/posts\?/, message: 'Không tải được bài đăng.', shown: 'community-item', empty: 'Chưa có bài nào', json: list({ id: 'b', kind: 'STUDY_BUDDY', body: 'Tìm bạn ôn thi', photos: [], author: { id: 'x', name: 'An' }, createdAt: T }) },
+  { name: 'một bài Cộng đồng', path: '/community/b', api: /\/api\/community\/posts\/b$/, message: 'Không tải được bài này.', shown: 'community-post', json: { id: 'b', kind: 'STUDY_BUDDY', body: 'Tìm bạn ôn thi', photos: [], author: { id: 'x', name: 'An' }, createdAt: T } },
   { name: 'một hội nhóm', path: '/groups/GROUP', api: /\/api\/groups\/[0-9a-f-]{36}$/, message: 'Không tải được nhóm.', shown: 'cover-input' },
   { name: 'thành viên nhóm', path: '/groups/GROUP?tab=members', api: /\/members\?status=ACTIVE/, message: 'Không tải được danh sách.', shown: 'group-member' },
   { name: 'ảnh của nhóm', path: '/groups/GROUP?tab=images', api: /\/images\?/, message: 'Không tải được ảnh.', shown: 'group-images', empty: 'Chưa có ảnh nào', json: list({ id: 'i', postId: 'p', url: '/icon.svg', width: 9, height: 9 }) },

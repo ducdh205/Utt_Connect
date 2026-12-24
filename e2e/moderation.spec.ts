@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { loginDemo } from './helpers';
 
 test('báo cáo bài từ menu ⋯ → điều hành viên ẩn → bài biến mất khỏi bảng tin', async ({ browser }) => {
@@ -126,4 +126,66 @@ test('đang gõ ghi chú và mở "Hạn chế" mà hàng đợi tự làm mới
   await expect(page.getByText('Không cập nhật được.', { exact: false })).toBeVisible();
   await expect(note).toHaveValue('Đang gõ dở');
   await expect(page.getByLabel('Trong')).toHaveValue('168');
+});
+
+test('bài Cộng đồng bị báo cáo: xem được ảnh kể cả sau khi ẩn; tác giả xóa rồi thì không bỏ ẩn được; Xóa trong menu "⋯"', async ({ page, browser, baseURL }) => {
+  const tag = `Bài cộng đồng ${Date.now()}`;
+  await loginDemo(page, 'sv1@demo.test');
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64');
+  const add = async (body: string) => {
+    const up = await page.request.post('/api/uploads', { multipart: { file: { name: 'a.png', mimeType: 'image/png', buffer: PNG } } });
+    const photoIds = [((await up.json()) as { id: string }).id];
+    const res = await page.request.post('/api/community/posts', { data: { kind: 'STUDY_BUDDY', body, photoIds } });
+    return ((await res.json()) as { id: string }).id;
+  };
+  const [id, second] = [await add(`${tag} một`), await add(`${tag} hai`)];
+  const open = async (email: string) => {
+    const p = await (await browser.newContext({ baseURL, viewport: { width: 375, height: 800 } })).newPage();
+    await loginDemo(p, email);
+    return p;
+  };
+  const reporter = await open('sv2@demo.test');
+  await reporter.goto(`/community/${id}`);
+  await reporter.getByRole('button', { name: 'Tùy chọn cho bài đăng' }).click();
+  await expect(reporter.getByRole('menuitem', { name: 'Xóa' })).toHaveCount(0);
+  await reporter.getByRole('menuitem', { name: 'Báo cáo' }).click();
+  await reporter.getByRole('dialog', { name: 'Báo cáo bài đăng' }).getByLabel('Lý do báo cáo').fill('Ảnh xấu');
+  await reporter.getByRole('button', { name: 'Gửi báo cáo' }).click();
+  await expect(reporter.getByTestId('safety-notice')).toContainText('Đã gửi báo cáo');
+
+  const mod = await open('mod@demo.test');
+  const seen = async (item: Locator) => {
+    const img = item.getByRole('img', { name: 'Ảnh trong bài bị báo cáo' });
+    await img.scrollIntoViewIfNeeded();
+    await expect.poll(() => img.evaluate((e) => (e as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  };
+  await mod.goto('/moderation');
+  const item = mod.getByTestId('report').filter({ hasText: tag });
+  await seen(item);
+  await item.getByRole('button', { name: 'Ẩn', exact: true }).click();
+  await expect(item).toHaveCount(0);
+  await mod.reload();
+  await mod.getByRole('tab', { name: 'Đã xử lý' }).click();
+  const done = mod.getByTestId('report-done').filter({ hasText: tag });
+  await seen(done);
+
+  expect((await page.request.delete(`/api/community/posts/${id}`)).ok()).toBeTruthy();
+  await done.getByRole('button', { name: 'Bỏ ẩn' }).click();
+  const confirm = mod.getByRole('dialog', { name: 'Bỏ ẩn nội dung?' });
+  await confirm.getByRole('button', { name: 'Bỏ ẩn' }).click();
+  await expect(confirm.getByRole('alert')).toHaveText('Tác giả đã xóa bài này nên không bỏ ẩn được.');
+
+  await mod.goto(`/community/${second}`);
+  await mod.getByRole('button', { name: 'Tùy chọn cho bài đăng' }).click();
+  await mod.getByRole('menuitem', { name: 'Xóa' }).click();
+  const remove = mod.getByRole('dialog', { name: 'Xóa bài đăng?' });
+  const { name } = (await (await page.request.get('/api/me')).json()) as { name: string };
+  await expect(remove).toContainText(
+    `Đây là bài của ${name}. Bài sẽ biến mất với mọi người, kể cả người đăng. Việc này được ghi vào nhật ký.`,
+  );
+  await remove.getByRole('button', { name: 'Xóa', exact: true }).click();
+  await expect(mod).toHaveURL(/\/community\?kind=STUDY_BUDDY$/);
+  expect((await page.request.get(`/api/community/posts/${second}`)).status()).toBe(404);
+  await reporter.context().close();
+  await mod.context().close();
 });

@@ -89,11 +89,14 @@ function SettingsForm({ initial }: { initial: Me }) {
         <br />
         <span className="text-sm text-muted">{me.email}</span>
       </p>
-      <PolicySelect
-        label="Ai được nhắn tin cho bạn"
-        value={me.messagePolicy}
-        onChange={(messagePolicy) => change({ messagePolicy })}
-      />
+      <div className="flex flex-col gap-1">
+        <PolicySelect
+          label="Ai được nhắn tin cho bạn"
+          value={me.messagePolicy}
+          onChange={(messagePolicy) => change({ messagePolicy })}
+        />
+        <p className="text-sm text-muted">Người xem tin bán ở Chợ và bài ở Cộng đồng của bạn vẫn nhắn được cho bạn.</p>
+      </div>
       <PolicySelect
         label="Ai được xem hồ sơ của bạn"
         value={me.profilePolicy}

@@ -14,14 +14,11 @@ import { ErrorNote } from '@/components/ui/ErrorNote';
 import { LoadState } from '@/components/ui/LoadState';
 import { CardSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch, errorMessage } from '@/lib/api';
-import { getDraft, saveDraft, useMe } from '@/lib/chat';
+import { suggestDraft, useMe } from '@/lib/chat';
 import { ListingComposer } from './ListingComposer';
 import { formatVnd } from '@/lib/format';
 import { formatRelative } from '@/lib/time';
 import { SellDialog } from './SellDialog';
-
-/** Câu chào điền sẵn mà người mua chưa sửa chữ nào. */
-const GREETING = /^Chào bạn, mình quan tâm ".*" \(.*\)\. Món này còn không bạn\?$/;
 
 export function ListingDetail({ id }: { id: string }) {
   const router = useRouter();
@@ -46,9 +43,11 @@ export function ListingDetail({ id }: { id: string }) {
     setNote(null);
     try {
       const conv = await apiFetch<ConversationDto>(`/market/listings/${id}/contact`, { method: 'POST' });
-      const text = l && `Chào bạn, mình quan tâm "${l.title}" (${formatVnd(l.price)}). Món này còn không bạn?`;
-      const typed = getDraft(conv.id).text;
-      if (text && (!typed.trim() || GREETING.test(typed))) saveDraft(conv.id, { text });
+      if (l)
+        suggestDraft(
+          conv.id,
+          `Chào bạn, mình quan tâm "${l.title}" (${formatVnd(l.price)}). Món này còn không bạn?`,
+        );
       router.push(`/chat/${conv.id}`);
     } catch (e) {
       setNote(errorMessage(e, 'Không mở được cuộc trò chuyện.'));

@@ -2,6 +2,7 @@ import { COMMUNITY_KIND_LABELS, type CommunityPostDto } from '@utt/shared';
 import Link from 'next/link';
 import { Card } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { rememberList } from '@/lib/community';
 import { formatRelative } from '@/lib/time';
 import { CommunityFacts } from './CommunityFacts';
 
@@ -12,6 +13,7 @@ export function CommunityCard({ post: p, showKind }: { post: CommunityPostDto; s
     <li>
       <Link
         href={`/community/${p.id}`}
+        onClick={() => rememberList(p.id)}
         data-testid="community-item"
         className="flex gap-3 rounded-2xl bg-surface p-3 text-ink"
       >

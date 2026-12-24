@@ -185,3 +185,13 @@ const drafts = new Map<string, Draft>();
 export const getDraft = (conversationId: string): Draft => drafts.get(conversationId) ?? EMPTY_DRAFT;
 export const saveDraft = (conversationId: string, draft: Partial<Draft>): void =>
   void drafts.set(conversationId, { ...getDraft(conversationId), ...draft });
+
+/** Các câu chào đã điền sẵn. */
+const suggested = new Set<string>();
+/** Điền sẵn câu chào (bấm Liên hệ ở Chợ, Cộng đồng). Ô nhập đang có chữ người dùng tự gõ thì để nguyên. */
+export function suggestDraft(conversationId: string, text: string): void {
+  const typed = getDraft(conversationId).text;
+  if (typed.trim() && !suggested.has(typed)) return;
+  suggested.add(text);
+  saveDraft(conversationId, { text });
+}

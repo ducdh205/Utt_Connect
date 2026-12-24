@@ -138,11 +138,11 @@ describe('bài Cộng đồng: đăng, xem, sửa, xóa, liên hệ', () => {
     });
 
     it.each<[CommunityKind, string]>([
-      ['TUTOR', 'Hãy chọn Nhận dạy hoặc Cần gia sư.'],
-      ['ROOM', 'Hãy chọn Cho thuê hoặc Cần thuê.'],
-      ['ROOMMATE', 'Hãy chọn Có phòng, tìm người hoặc Tìm chỗ ở.'],
-      ['LOST_FOUND', 'Hãy chọn Nhặt được hoặc Bị mất.'],
-      ['JOB', 'Hãy chọn Tuyển người hoặc Tìm việc.'],
+      ['TUTOR', 'Hãy chọn "Nhận dạy" hoặc "Cần gia sư".'],
+      ['ROOM', 'Hãy chọn "Cho thuê" hoặc "Cần thuê".'],
+      ['ROOMMATE', 'Hãy chọn "Có phòng, tìm người" hoặc "Tìm chỗ ở".'],
+      ['LOST_FOUND', 'Hãy chọn "Nhặt được" hoặc "Bị mất".'],
+      ['JOB', 'Hãy chọn "Tuyển người" hoặc "Tìm việc".'],
     ])('%s thiếu bên đăng → 422 "%s"', async (kind, message) => {
       for (const side of [undefined, null, ' ']) {
         const res = await post(kind, { side });

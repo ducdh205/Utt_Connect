@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { randomBytes } from 'node:crypto';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { loginDemo } from './helpers';
 
 const ROOM = { kind: 'ROOM', side: 'OFFER', place: 'Cầu Giấy', price: 2_500_000, body: 'Phòng khép kín.' };
@@ -18,6 +19,46 @@ test.afterEach(async ({ page }) => {
   made = [];
 });
 
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
+  'base64',
+);
+const image = (name: string, padding = 0) => ({
+  name,
+  mimeType: 'image/png',
+  buffer: Buffer.concat([PNG, randomBytes(padding)]),
+});
+async function upload(page: Page, name: string): Promise<string> {
+  const res = await page.request.post('/api/uploads', { multipart: { file: image(name) } });
+  return ((await res.json()) as { id: string }).id;
+}
+
+/** Mở trang bằng tài khoản thứ hai, trong ngữ cảnh riêng. */
+async function openAs(browser: Browser, page: Page, email: string): Promise<Page> {
+  const ctx = await browser.newContext({ baseURL: new URL(page.url()).origin, viewport: page.viewportSize() });
+  const other = await ctx.newPage();
+  await loginDemo(other, email);
+  return other;
+}
+
+const postButton = (page: Page) => page.getByRole('button', { name: /^Đăng bài: / });
+const composer = (page: Page) => page.getByRole('dialog', { name: /^(Đăng bài: |Sửa bài)/ });
+/** Bấm nút gửi của form, chờ máy chủ nhận bài mới. */
+async function submitNew(page: Page): Promise<string> {
+  const created = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/community/posts'));
+  await composer(page).getByRole('button', { name: 'Đăng bài', exact: true }).click();
+  const { id } = (await (await created).json()) as { id: string };
+  made.push(id);
+  return id;
+}
+const main = (page: Page) => page.getByRole('main');
+const openMenu = (page: Page) => page.getByRole('button', { name: 'Tùy chọn cho bài đăng' }).click();
+/** Mã các ảnh đang hiện, theo thứ tự. */
+const photoIds = (page: Page) =>
+  main(page)
+    .locator('img[src*="/attachments/"]')
+    .evaluateAll((els) => els.map((e) => /attachments\/([^/]+)/.exec((e as HTMLImageElement).src)![1]));
+
 const cards = (page: Page) => page.getByTestId('community-item');
 const card = (page: Page, text: string) => cards(page).filter({ hasText: text });
 const tab = (page: Page, name: string) =>
@@ -26,6 +67,7 @@ const search = (page: Page) => page.getByRole('searchbox', { name: /^Tìm trong 
 
 /** Điện thoại: bộ lọc gập lại sau nút "Lọc". Máy tính: luôn hiện. */
 async function openFilters(page: Page) {
+  await expect(search(page)).toBeVisible();
   const button = page.getByRole('button', { name: /^Lọc/ });
   if (await button.isVisible()) await button.click();
 }
@@ -73,7 +115,7 @@ for (const width of [375, 1280])
       // Không có gì khớp thì có đường về danh sách đầy đủ.
       await page.getByLabel('Giá từ').fill('2.900.000');
       await expect(page.getByText('Không có bài nào khớp')).toBeVisible();
-      await page.getByRole('button', { name: 'Xóa bộ lọc' }).last().click();
+      await page.getByRole('button', { name: 'Xóa bộ lọc' }).click();
       await expect(page).toHaveURL('/community?kind=ROOM');
       await expect(search(page)).toHaveValue('');
       await expect(page.getByLabel('Giá từ')).toHaveValue('');
@@ -204,7 +246,7 @@ for (const width of [375, 1280])
       await expect(card(page, `Có môn ${n}`)).toContainText(course.name);
       await search(page).fill('khongcochunaynhuthe');
       await expect(page.getByText('Không có bài nào khớp')).toBeVisible();
-      await expect(page.getByText(/lọc theo môn/)).toBeVisible();
+      await expect(page.getByText('Muốn tìm theo môn học thì chọn môn trong bộ lọc.')).toBeVisible();
       await search(page).fill('');
       await openFilters(page);
       await page.getByLabel('Môn học').selectOption(course.id);
@@ -283,25 +325,748 @@ for (const width of [375, 1280])
       await expect(cards(page).nth(2)).toContainText(/30\.000\s₫ mỗi giờ/);
     });
 
-    test('đăng bài Bạn học và Gia sư từ nút Đăng bài', async ({ page }) => {
+    test('Ctrl+bấm một bài ngay khi vừa gõ: mở tab mới, trang này vẫn tìm theo chữ vừa gõ', async ({
+      page,
+      context,
+    }) => {
       await loginDemo(page);
-      for (const [url, kind] of [
-        ['/community', 'Bạn học'],
-        ['/community?kind=TUTOR', 'Gia sư'],
-      ]) {
-        const body = `Đăng thử ${kind} ${Date.now()}`;
-        await page.goto(url);
-        await page.getByRole('button', { name: `Đăng bài: ${kind}` }).click();
-        const dialog = page.getByRole('dialog', { name: `Đăng bài: ${kind}` });
-        await dialog.getByLabel('Nội dung').fill(body);
-        if (kind === 'Gia sư') await dialog.getByLabel('Bên đăng').selectOption('Nhận dạy');
-        const created = page.waitForResponse(
-          (r) => r.request().method() === 'POST' && r.url().endsWith('/community/posts'),
-        );
-        await dialog.getByRole('button', { name: 'Đăng bài', exact: true }).click();
-        made.push(((await (await created).json()) as { id: string }).id);
-        await expect(card(page, body)).toBeVisible();
+      const n = Date.now();
+      await addPost(page, { kind: 'STUDY_BUDDY', body: `Bài mở tab mới ${n}` });
+      await addPost(page, { kind: 'STUDY_BUDDY', body: `Bài khác ${n}` });
+      await page.goto('/community');
+      await expect(card(page, `Bài khác ${n}`)).toBeVisible();
+      await search(page).fill(`tab ${n}`);
+      const opened = context.waitForEvent('page');
+      await card(page, `Bài mở tab mới ${n}`).click({ modifiers: ['ControlOrMeta'] });
+      await (await opened).close();
+      await expect(page).toHaveURL(`/community?kind=STUDY_BUDDY&q=tab+${n}`);
+      await expect(cards(page)).toHaveCount(1);
+    });
+
+    if (width === 1280)
+      test('vừa gõ xong bấm "Cộng đồng" ở menu, vẫn ở mục đó: chữ vừa gõ vẫn được tìm', async ({ page }) => {
+        await loginDemo(page);
+        await page.goto('/community?kind=STUDY_BUDDY');
+        await page.waitForLoadState('networkidle');
+        await search(page).fill('ở lại');
+        await page.getByRole('link', { name: 'Cộng đồng', exact: true }).click();
+        await expect(page).toHaveURL(/q=/);
+        await expect(search(page)).toHaveValue('ở lại');
+      });
+
+    test('"Về Cộng đồng": từ danh sách thì về đúng bộ lọc, mở thẳng bằng link thì về mục của bài', async ({ page }) => {
+      await loginDemo(page);
+      const n = Date.now();
+      const id = await addPost(page, { ...ROOM, title: `Phòng để về ${n}` });
+      const url = `/community?kind=ROOM&q=${n}&side=OFFER`;
+      await page.goto(url);
+      await card(page, String(n)).click();
+      await page.getByRole('link', { name: 'Về Cộng đồng' }).click();
+      await expect(page).toHaveURL(url);
+      await expect(card(page, String(n))).toBeVisible();
+      await page.goto('/community?view=mine');
+      await card(page, String(n)).click();
+      await page.getByRole('link', { name: 'Về Cộng đồng' }).click();
+      await expect(page).toHaveURL('/community?view=mine');
+      await page.goto(`/community/${id}`);
+      await page.getByRole('link', { name: 'Về Cộng đồng' }).click();
+      await expect(page).toHaveURL('/community?kind=ROOM');
+    });
+
+    test('Bạn học: mở form, gõ nội dung, bấm Đăng bài là xong; đang lọc thì bỏ lọc để thấy bài', async ({ page }) => {
+      await loginDemo(page);
+      const body = `Đăng nhanh ${Date.now()}`;
+      await page.goto('/community?q=khongcobainaonhuthe');
+      await expect(page.getByText('Không có bài nào khớp')).toBeVisible();
+      await postButton(page).click();
+      // Con trỏ đã ở ô Nội dung: gõ được ngay.
+      await expect(composer(page).getByLabel('Nội dung')).toBeFocused();
+      await page.keyboard.type(body);
+      await expect(composer(page)).toContainText(
+        'Ai xem bài cũng nhắn được cho bạn, kể cả khi bạn đang tắt nhận tin nhắn.',
+      );
+      // Form ngắn không bị kéo giãn cho đầy màn hình: ô sau nằm sát ô trước.
+      const top = async (label: string) => (await composer(page).getByText(label, { exact: true }).boundingBox())!.y;
+      const body0 = (await composer(page).getByLabel('Nội dung').boundingBox())!;
+      expect((await top('Môn học (tùy chọn)')) - body0.y - body0.height).toBeLessThan(44);
+      await submitNew(page);
+      await expect(composer(page)).toHaveCount(0);
+      await expect(page).toHaveURL('/community?kind=STUDY_BUDDY');
+      await expect(card(page, body)).toBeVisible();
+    });
+
+    test('Gia sư: tìm được mọi môn của trường; chữ môn gõ dở mà chưa chọn thì nhắc, không âm thầm bỏ', async ({
+      page,
+    }) => {
+      await loginDemo(page);
+      const body = `Nhận dạy kèm ${Date.now()}`;
+      const { items } = (await (await page.request.get('/api/courses?q=')).json()) as {
+        items: { code: string; name: string }[];
+      };
+      const course = items[items.length - 1];
+      await page.goto('/community?kind=TUTOR');
+      await postButton(page).click();
+      const form = composer(page);
+      await form.getByRole('radio', { name: 'Nhận dạy' }).check();
+      await form.getByLabel('Nội dung').fill(body);
+      await form.getByLabel('Môn học').fill('khongcomonnay');
+      await expect(form.getByText('Không có môn nào khớp.')).toBeVisible();
+      await form.getByLabel('Môn học').press('Enter');
+      await expect(form.getByLabel('Môn học')).not.toHaveAttribute('aria-invalid', 'true');
+      await form.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+      await expect(form.getByLabel('Môn học')).toHaveAccessibleDescription(/Hãy chọn một môn/);
+      await form.getByLabel('Môn học').fill(course.code.toLowerCase());
+      await form.getByRole('button', { name: `${course.code} - ${course.name}` }).click();
+      await submitNew(page);
+      await expect(card(page, body)).toContainText(course.name);
+      await expect(card(page, body)).toContainText('Nhận dạy');
+    });
+
+    test('Phòng trọ: báo thiếu ở đúng ô, hiểu "2tr5", hỏi lại giá quá thấp, đăng kèm 2 ảnh', async ({ page }) => {
+      await loginDemo(page);
+      const title = `Phòng đăng thử ${Date.now()}`;
+      await page.goto('/community?kind=ROOM');
+      await postButton(page).click();
+      const form = composer(page);
+      let sent = 0;
+      page.on('request', (r) => void (r.method() === 'POST' && r.url().endsWith('/community/posts') && sent++));
+      const submit = form.getByRole('button', { name: 'Đăng bài', exact: true });
+      await submit.click();
+      await expect(form.getByRole('radiogroup', { name: 'Bên đăng' })).toHaveAccessibleDescription(
+        'Hãy chọn "Cho thuê" hoặc "Cần thuê".',
+      );
+      await expect(form.getByLabel('Tiêu đề')).toHaveAccessibleDescription('Tiêu đề không được để trống.');
+      await form.getByRole('radio', { name: 'Cho thuê' }).check();
+      await form.getByLabel('Tiêu đề').fill(title);
+      await form.getByLabel('Khu vực').fill('Thanh Xuân');
+      await form.getByLabel('Nội dung').fill('Có chỗ để xe');
+      const price = form.getByLabel('Giá mỗi tháng');
+      await price.fill('2tr5');
+      await expect(price).toHaveAccessibleDescription(/2\.500\.000\s₫/);
+      await price.fill('3');
+      await submit.click();
+      await expect(price).toHaveAccessibleDescription(
+        /^Giá 3\s₫ mỗi tháng có đúng không\? Ví dụ 2,5 triệu thì gõ 2,5tr\.$/,
+      );
+      await expect(price).toBeFocused();
+      expect(sent).toBe(0);
+      await price.fill('2tr5');
+      await page.getByTestId('community-photos').setInputFiles([image('mot.png'), image('hai.png')]);
+      await expect(form.getByRole('img', { name: 'hai.png' })).toBeVisible();
+      const id = await submitNew(page);
+      await card(page, title).click();
+      await expect(page).toHaveURL(`/community/${id}`);
+      await expect(main(page)).toContainText(/2\.500\.000\s₫/);
+      await expect(page.getByRole('button', { name: /^Xem ảnh/ })).toHaveCount(2);
+    });
+
+    test('đang viết dở mà bấm Esc thì hỏi; chọn ở lại thì chữ còn nguyên', async ({ page }) => {
+      await loginDemo(page);
+      await page.goto('/community');
+      await postButton(page).click();
+      await composer(page).getByLabel('Nội dung').fill('Viết dở');
+      const asked: string[] = [];
+      let leave = false;
+      page.on('dialog', (d) => {
+        asked.push(d.message());
+        void (leave ? d.accept() : d.dismiss());
+      });
+      await page.keyboard.press('Escape');
+      await expect.poll(() => asked.length).toBe(1);
+      await expect(composer(page).getByLabel('Nội dung')).toHaveValue('Viết dở');
+      leave = true;
+      await page.keyboard.press('Escape');
+      await expect(composer(page)).toHaveCount(0);
+      await postButton(page).click();
+      await expect(composer(page).getByLabel('Nội dung')).toHaveValue('');
+      await page.keyboard.press('Escape');
+      await expect(composer(page)).toHaveCount(0);
+      expect(asked).toHaveLength(2);
+    });
+
+    test('sửa: bỏ một ảnh, thêm một ảnh, đổi giá; giá quá thấp bấm Lưu lần hai thì nhận', async ({ page }) => {
+      await loginDemo(page);
+      const old = [await upload(page, 'cu-1.png'), await upload(page, 'cu-2.png')];
+      const id = await addPost(page, { ...ROOM, title: `Phòng để sửa ${Date.now()}`, photoIds: old });
+      await page.goto(`/community/${id}`);
+      await expect(main(page)).not.toContainText('Đã chỉnh sửa');
+      await openMenu(page);
+      await page.getByRole('menuitem', { name: 'Sửa bài' }).click();
+      const form = composer(page);
+      await expect(form.getByRole('radio', { name: 'Cho thuê' })).toBeChecked();
+      await form
+        .getByRole('button', { name: /^Bỏ ảnh/ })
+        .first()
+        .click();
+      const added = page.waitForResponse('**/api/uploads');
+      await page.getByTestId('community-photos').setInputFiles(image('moi.png'));
+      const fresh = ((await (await added).json()) as { id: string }).id;
+      await expect(form.getByRole('img', { name: 'moi.png' })).toBeVisible();
+      await form.getByLabel('Giá mỗi tháng').fill('2tr8');
+      await form.getByRole('button', { name: 'Lưu', exact: true }).click();
+      await expect(form).toHaveCount(0);
+      await expect(main(page)).toContainText(/2\.800\.000\s₫/);
+      await expect(main(page)).toContainText('Đã chỉnh sửa');
+      expect(await photoIds(page)).toEqual([old[1], fresh]);
+
+      await openMenu(page);
+      await page.getByRole('menuitem', { name: 'Sửa bài' }).click();
+      await form.getByLabel('Giá mỗi tháng').fill('90k');
+      await form.getByRole('button', { name: 'Lưu', exact: true }).click();
+      await expect(form.getByLabel('Giá mỗi tháng')).toHaveAccessibleDescription(/có đúng không/);
+      await form.getByRole('button', { name: 'Lưu', exact: true }).click();
+      await expect(form).toHaveCount(0);
+      await expect(main(page)).toContainText(/90\.000\s₫/);
+    });
+
+    test('sửa trên hai máy: lưu sau không ghi đè ô và ảnh máy kia đã đổi', async ({ page }) => {
+      await loginDemo(page);
+      const photos = [await upload(page, 'a.png'), await upload(page, 'b.png')];
+      const id = await addPost(page, { ...ROOM, title: `Phòng hai máy ${Date.now()}`, photoIds: photos });
+      await page.goto(`/community/${id}`);
+      await openMenu(page);
+      await page.getByRole('menuitem', { name: 'Sửa bài' }).click();
+      const other = await page.request.patch(`/api/community/posts/${id}`, {
+        data: { place: 'Hà Đông', photoIds: [photos[1]] },
+      });
+      expect(other.ok()).toBeTruthy();
+      await composer(page).getByLabel('Nội dung').fill('Đã đổi nội dung');
+      await composer(page).getByRole('button', { name: 'Lưu', exact: true }).click();
+      await expect(composer(page)).toHaveCount(0);
+      await expect(main(page)).toContainText('Đã đổi nội dung');
+      await expect(main(page)).toContainText('Hà Đông');
+      expect(await photoIds(page)).toEqual([photos[1]]);
+    });
+
+    test('chọn cùng lúc một ảnh lớn rồi một ảnh nhỏ: ảnh lớn vẫn đứng đầu ở thẻ và trang chi tiết', async ({
+      page,
+    }) => {
+      await loginDemo(page);
+      const body = `Bài hai ảnh ${Date.now()}`;
+      await page.goto('/community');
+      await postButton(page).click();
+      await composer(page).getByLabel('Nội dung').fill(body);
+      const ids: Record<string, string> = {};
+      page.on('response', (r) => {
+        if (r.url().endsWith('/api/uploads'))
+          void r.json().then((a: { id: string; name: string }) => (ids[a.name] = a.id));
+      });
+      await page.getByTestId('community-photos').setInputFiles([image('lon.png', 3 * 1024 * 1024), image('nho.png')]);
+      await expect(composer(page).getByRole('img', { name: 'nho.png' })).toBeVisible();
+      await submitNew(page);
+      await expect(card(page, body).locator('img')).toHaveAttribute('src', new RegExp(ids['lon.png']));
+      await card(page, body).click();
+      await expect(page.getByRole('button', { name: /^Xem ảnh/ })).toHaveCount(2);
+      expect(await photoIds(page)).toEqual([ids['lon.png'], ids['nho.png']]);
+    });
+
+    test('ảnh thứ hai tải hỏng: giữ chữ và ảnh đầu, chưa đăng gì; thêm lại rồi đăng thì chỉ có một bài', async ({
+      page,
+    }) => {
+      await loginDemo(page);
+      const body = `Ảnh hỏng ${Date.now()}`;
+      await page.goto('/community');
+      await postButton(page).click();
+      const form = composer(page);
+      await form.getByLabel('Nội dung').fill(body);
+      let n = 0;
+      await page.route('**/api/uploads', (r) => (++n === 2 ? r.abort() : r.continue()));
+      await page.getByTestId('community-photos').setInputFiles([image('mot.png'), image('hai.png'), image('ba.png')]);
+      await expect(form.getByRole('alert')).toContainText('Chưa tải được hai.png và 1 tệp sau đó.');
+      await expect(form.getByLabel('Nội dung')).toHaveValue(body);
+      await expect(form.getByRole('img')).toHaveCount(1);
+      const mine = async () => {
+        const res = await page.request.get('/api/community/posts/mine?limit=50');
+        return ((await res.json()) as { items: { body: string }[] }).items.filter((p) => p.body === body).length;
+      };
+      expect(await mine()).toBe(0);
+      await page.getByTestId('community-photos').setInputFiles([image('hai.png'), image('ba.png')]);
+      await expect(form.getByRole('img')).toHaveCount(3);
+      await expect(form.getByRole('alert')).toHaveCount(0);
+      await submitNew(page);
+      await expect(card(page, body)).toHaveCount(1);
+      expect(await mine()).toBe(1);
+    });
+
+    test('mất kết nối khi bấm Đăng: "Bài của tôi" mở ở tab mới, chữ đã gõ còn nguyên', async ({ page, context }) => {
+      await loginDemo(page);
+      const body = `Mất mạng ${Date.now()}`;
+      await page.goto('/community');
+      await postButton(page).click();
+      const form = composer(page);
+      await form.getByLabel('Nội dung').fill(body);
+      // Máy chủ nhận được bài nhưng câu trả lời không về tới.
+      await page.route('**/api/community/posts', async (r) => {
+        const res = await r.fetch();
+        made.push(((await res.json()) as { id: string }).id);
+        await r.abort();
+      });
+      await form.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+      await expect(form.getByRole('alert')).toHaveText(
+        'Mất kết nối. Hãy xem "Bài của tôi" trước khi đăng lại, để không đăng trùng.',
+      );
+      await expect(form.getByLabel('Nội dung')).toHaveValue(body);
+      const opened = context.waitForEvent('page');
+      await form.getByRole('link', { name: 'Bài của tôi' }).click();
+      const list = await opened;
+      await expect(list).toHaveURL('/community?view=mine');
+      await expect(card(list, body)).toHaveCount(1);
+      await expect(form.getByLabel('Nội dung')).toHaveValue(body);
+    });
+
+    test('máy chủ từ chối: hiện nguyên câu trong form, chữ còn nguyên', async ({ page }) => {
+      await loginDemo(page);
+      await page.goto('/community');
+      await postButton(page).click();
+      const form = composer(page);
+      await form.getByLabel('Nội dung').fill('Học vui vcl');
+      await form.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+      await expect(form.getByRole('alert')).toHaveText('Nội dung có từ không phù hợp ("vcl").');
+      await expect(form.getByLabel('Nội dung')).toHaveValue('Học vui vcl');
+    });
+
+    test('người khác: Lưu rồi thấy ở "Đã lưu"; Liên hệ có câu soạn sẵn, không đè chữ đang gõ', async ({
+      page,
+      browser,
+    }) => {
+      await loginDemo(page);
+      const n = Date.now();
+      const { items } = (await (await page.request.get('/api/courses?q=')).json()) as {
+        items: { id: string; name: string }[];
+      };
+      const room = await addPost(page, { ...ROOM, title: `Phòng lưu ${n}` });
+      const buddy = await addPost(page, { kind: 'STUDY_BUDDY', body: `Bạn học lưu ${n}`, courseId: items[0].id });
+      const tutor = await addPost(page, { kind: 'TUTOR', side: 'SEEK', body: `Gia sư lưu ${n}` });
+      await page.goto('/community');
+      const other = await openAs(browser, page, 'sv2@demo.test');
+      const see = async (id: string, kind: string) => {
+        // Đi trong trang: tải lại thì mất tin nháp.
+        await other.goBack();
+        await other.getByRole('link', { name: 'Về Cộng đồng' }).click();
+        await tab(other, kind).click();
+        await other.locator(`a[href="/community/${id}"]`).click();
+        await other.getByRole('button', { name: 'Liên hệ' }).click();
+        await expect(other).toHaveURL(/\/chat\/[0-9a-f-]{36}$/);
+      };
+      await other.goto(`/community/${room}`);
+      await expect(main(other)).toContainText('Xem phòng tận nơi rồi mới đặt cọc.');
+      await other.getByRole('button', { name: 'Lưu', exact: true }).click();
+      await expect(other.getByRole('button', { name: 'Bỏ lưu' })).toBeVisible();
+      await other.getByRole('button', { name: 'Liên hệ' }).click();
+      await expect(other).toHaveURL(/\/chat\/[0-9a-f-]{36}$/);
+      const box = other.getByLabel('Nhập tin nhắn');
+      await expect(box).toHaveValue(`Chào bạn, mình nhắn về bài "Phòng lưu ${n}" trong Cộng đồng.`);
+      await see(buddy, 'Bạn học');
+      await expect(box).toHaveValue(`Chào bạn, mình nhắn về bài Bạn học môn ${items[0].name} trong Cộng đồng.`);
+      await box.fill('Đang gõ dở');
+      await see(tutor, 'Gia sư');
+      await expect(box).toHaveValue('Đang gõ dở');
+      await other.goto('/community?view=saved');
+      await expect(card(other, `Phòng lưu ${n}`)).toBeVisible();
+      await card(other, `Phòng lưu ${n}`).click();
+      await other.getByRole('button', { name: 'Bỏ lưu' }).click();
+      await expect(other.getByRole('button', { name: 'Lưu', exact: true })).toBeVisible();
+      await other.getByRole('link', { name: 'Về Cộng đồng' }).click();
+      await expect(other.getByRole('heading', { level: 1, name: 'Đã lưu' })).toBeVisible();
+      await expect(card(other, `Phòng lưu ${n}`)).toHaveCount(0);
+      await other.context().close();
+    });
+
+    test('bài vừa xong lúc người khác đang mở: Liên hệ báo đã xong; mở lại thì bài hiện lại', async ({
+      page,
+      browser,
+    }) => {
+      await loginDemo(page);
+      const title = `Phòng sắp xong ${Date.now()}`;
+      const id = await addPost(page, { ...ROOM, title });
+      await page.goto(`/community/${id}`);
+      await expect(page.getByRole('button', { name: 'Liên hệ' })).toHaveCount(0);
+      const other = await openAs(browser, page, 'sv2@demo.test');
+      await other.goto(`/community/${id}`);
+      await expect(other.getByRole('button', { name: 'Liên hệ' })).toBeVisible();
+      await page.getByRole('button', { name: 'Đánh dấu đã xong' }).click();
+      await expect(page.getByTestId('done-badge')).toHaveText('Đã xong');
+      await other.getByRole('button', { name: 'Liên hệ' }).click();
+      await expect(main(other).getByRole('alert')).toHaveText('Bài này đã xong.');
+      await expect(other.getByTestId('done-badge')).toBeVisible();
+      await expect(other.getByRole('button', { name: 'Liên hệ' })).toHaveCount(0);
+      await other.context().close();
+
+      await page.getByRole('link', { name: 'Về Cộng đồng' }).click();
+      await expect(page).toHaveURL('/community?kind=ROOM');
+      await expect(page.getByTestId('loading')).toHaveCount(0);
+      await expect(card(page, title)).toHaveCount(0);
+      await page.getByRole('link', { name: 'Bài của tôi' }).click();
+      await card(page, title).click();
+      await page.getByRole('button', { name: 'Mở lại' }).click();
+      await expect(page.getByTestId('done-badge')).toHaveCount(0);
+      await page.goto('/community?kind=ROOM');
+      await expect(card(page, title)).toBeVisible();
+    });
+
+    test('bị chặn lúc đang mở bài: bấm Lưu thì nói không tìm thấy bài', async ({ page, browser }) => {
+      await loginDemo(page);
+      const id = await addPost(page, { ...ROOM, title: `Phòng chặn ${Date.now()}` });
+      await page.goto(`/community/${id}`);
+      const other = await openAs(browser, page, 'sv2@demo.test');
+      const { id: otherId } = (await (await other.request.get('/api/me')).json()) as { id: string };
+      await other.goto(`/community/${id}`);
+      const save = other.getByRole('button', { name: 'Lưu', exact: true });
+      await expect(save).toBeVisible();
+      expect((await page.request.post('/api/blocks', { data: { userId: otherId } })).ok()).toBeTruthy();
+      try {
+        await save.click();
+        await expect(main(other).getByRole('alert')).toHaveText('Không tìm thấy bài đăng này.');
+        await expect(save).toHaveCount(0);
+      } finally {
+        await page.request.delete(`/api/blocks/${otherId}`);
       }
+      await other.context().close();
+    });
+
+    test('bài cũ thiếu ô: trang chi tiết không có "null" hay nhãn trống, bấm Sửa mở được form', async ({ page }) => {
+      await loginDemo(page);
+      const old = {
+        id: 'bai-cu',
+        kind: 'ROOM',
+        side: null,
+        title: 'Phòng bài cũ',
+        body: 'Nội dung cũ',
+        course: null,
+        price: null,
+        payUnit: null,
+        place: null,
+        happenedOn: null,
+        photos: [],
+        author: { id: 'a', name: 'An' },
+        createdAt: '2026-01-05T00:00:00Z',
+        editedAt: null,
+        doneAt: null,
+        mine: true,
+        saved: false,
+        canRemove: true,
+      };
+      await page.route('**/api/community/posts/bai-cu', (r) => r.fulfill({ json: old }));
+      await page.goto('/community/bai-cu');
+      await expect(page.getByRole('heading', { level: 1, name: 'Phòng bài cũ' })).toBeVisible();
+      await expect(main(page)).not.toContainText(/null|Khu vực|Giá/);
+      await openMenu(page);
+      await page.getByRole('menuitem', { name: 'Sửa bài' }).click();
+      const form = composer(page);
+      await expect(form.getByLabel('Tiêu đề')).toHaveValue('Phòng bài cũ');
+      await expect(form.getByLabel('Khu vực')).toHaveValue('');
+      await form.getByLabel('Nội dung').fill('Nội dung mới');
+      await form.getByRole('button', { name: 'Lưu', exact: true }).click();
+      await expect(form.getByRole('radiogroup', { name: 'Bên đăng' })).toHaveAccessibleDescription(/^Hãy chọn/);
+      await expect(form.getByLabel('Khu vực')).toHaveAccessibleDescription('Khu vực không được để trống.');
+    });
+
+    for (const missing of ['Bên đăng', 'Tiêu đề'])
+      test(`giá quá thấp mà còn thiếu ${missing}: điền xong ô thiếu thì vẫn hỏi lại giá rồi mới đăng`, async ({
+        page,
+      }) => {
+        await loginDemo(page);
+        const title = `Phòng giá 3 ${Date.now()}`;
+        await page.goto('/community?kind=ROOM');
+        await postButton(page).click();
+        const form = composer(page);
+        let sent = 0;
+        page.on('request', (r) => void (r.method() === 'POST' && r.url().endsWith('/community/posts') && sent++));
+        const submit = form.getByRole('button', { name: 'Đăng bài', exact: true });
+        const fill = {
+          'Bên đăng': () => form.getByRole('radio', { name: 'Cho thuê' }).check(),
+          'Tiêu đề': () => form.getByLabel('Tiêu đề').fill(title),
+        };
+        for (const [name, run] of Object.entries(fill)) if (name !== missing) await run();
+        await form.getByLabel('Khu vực').fill('Thanh Xuân');
+        await form.getByLabel('Nội dung').fill('Có chỗ để xe');
+        const price = form.getByLabel('Giá mỗi tháng');
+        await price.fill('3');
+        await submit.click();
+        await expect(form.getByText(/^(Hãy chọn|Tiêu đề không được)/)).toBeVisible();
+        await expect(price).not.toHaveAccessibleDescription(/có đúng không/);
+        await fill[missing as keyof typeof fill]();
+        await submit.click();
+        await expect(price).toHaveAccessibleDescription(/^Giá 3\s₫ mỗi tháng có đúng không\?/);
+        // Đổi bên đăng thì ô giá mang nghĩa khác: hỏi lại từ đầu.
+        await form.getByRole('radio', { name: 'Cần thuê' }).check();
+        await submit.click();
+        const most = form.getByLabel('Giá tối đa mỗi tháng');
+        await expect(most).toHaveAccessibleDescription(/có đúng không/);
+        expect(sent).toBe(0);
+        await submitNew(page);
+        await expect(card(page, title)).toBeVisible();
+      });
+
+    test('giá 0: báo ngay ở ô; ở bộ lọc thì "Giá từ 0" vẫn lọc được', async ({ page }) => {
+      await loginDemo(page);
+      await page.goto('/community?kind=ROOM');
+      await openFilters(page);
+      await page.getByLabel('Giá từ').fill('0');
+      await expect(page).toHaveURL('/community?kind=ROOM&from=0');
+      await expect(page.getByLabel('Giá từ')).not.toHaveAttribute('aria-invalid', 'true');
+      await postButton(page).click();
+      const price = composer(page).getByLabel('Giá mỗi tháng');
+      await price.fill('0');
+      await expect(price).toHaveAccessibleDescription('Số tiền phải lớn hơn 0.');
+      await expect(price).toHaveAttribute('aria-invalid', 'true');
+      await price.fill('');
+      await expect(price).not.toHaveAttribute('aria-invalid', 'true');
+    });
+
+    test('Việc làm: có lương thì phải chọn tính theo gì, báo ở đúng ô; xóa lương thì đăng được luôn', async ({
+      page,
+    }) => {
+      await loginDemo(page);
+      const title = `Tuyển phục vụ ${Date.now()}`;
+      await page.goto('/community?kind=JOB');
+      await postButton(page).click();
+      const form = composer(page);
+      await form.getByRole('radio', { name: 'Tuyển người' }).check();
+      await form.getByLabel('Tiêu đề').fill(title);
+      await form.getByLabel('Nội dung').fill('Ca tối');
+      await form.getByLabel('Lương').fill('30k');
+      await form.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+      const unit = form.getByLabel('Tính theo');
+      await expect(unit).toHaveAccessibleDescription('Hãy chọn lương tính theo giờ, ca hay tháng.');
+      await expect(unit).toBeFocused();
+      await unit.selectOption('mỗi giờ');
+      await expect(unit).not.toHaveAttribute('aria-invalid', 'true');
+      await form.getByLabel('Lương').fill('');
+      await submitNew(page);
+      await expect(card(page, title)).toContainText('Lương thỏa thuận');
+    });
+
+    test('chặn người đăng ở trang chi tiết: báo đã chặn, về danh sách không thoáng thấy bài của họ', async ({
+      page,
+      browser,
+    }) => {
+      await loginDemo(page);
+      const me = (await (await page.request.get('/api/me')).json()) as { id: string; name: string };
+      const title = `Phòng của người bị chặn ${Date.now()}`;
+      await addPost(page, { ...ROOM, title });
+      await page.goto('/community');
+      const other = await openAs(browser, page, 'sv2@demo.test');
+      other.on('dialog', (d) => void d.accept());
+      await other.goto('/community?kind=ROOM');
+      await card(other, title).click();
+      await openMenu(other);
+      try {
+        await other.getByRole('menuitem', { name: `Chặn ${me.name}` }).click();
+        await expect(main(other).getByRole('status')).toHaveText(`Đã chặn ${me.name}. Bỏ chặn tại mục Cài đặt.`);
+        await expect(main(other).getByText(title)).toHaveCount(0);
+        await other.route('**/api/community/posts?**', async (r) => {
+          await new Promise((done) => setTimeout(done, 1000));
+          await r.continue();
+        });
+        await other.getByRole('link', { name: 'Về Cộng đồng' }).click();
+        await expect(tab(other, 'Phòng trọ')).toBeVisible();
+        expect(await card(other, title).count()).toBe(0);
+        await expect(cards(other).or(other.getByText('Chưa có bài nào')).first()).toBeVisible();
+        await expect(card(other, title)).toHaveCount(0);
+      } finally {
+        await other.request.delete(`/api/blocks/${me.id}`);
+        await other.context().close();
+      }
+    });
+
+    test('"Về Cộng đồng" về đúng chỗ đang cuộn, kể cả khi ghé hồ sơ người đăng; vào từ menu thì ở đầu trang', async ({
+      page,
+    }) => {
+      await loginDemo(page);
+      const n = Date.now();
+      for (let i = 0; i < 26; i++) await addPost(page, { ...ROOM, title: `Phòng về chỗ ${n} số ${i}.` });
+      const url = `/community?kind=ROOM&q=${n}`;
+      await page.goto(url);
+      await expect(cards(page)).toHaveCount(20);
+      await cards(page).last().scrollIntoViewIfNeeded();
+      await expect(cards(page)).toHaveCount(26);
+      const opened = card(page, `Phòng về chỗ ${n} số 2.`);
+      await opened.scrollIntoViewIfNeeded();
+      const scrollY = () => page.evaluate(() => window.scrollY);
+      const at = await scrollY();
+      expect(at).toBeGreaterThan(500);
+      await opened.click();
+      const back = page.getByRole('link', { name: 'Về Cộng đồng' });
+      await expect(back).toBeInViewport();
+      await back.click();
+      await expect(page).toHaveURL(url);
+      await expect(opened).toBeInViewport();
+      expect(Math.abs((await scrollY()) - at)).toBeLessThan(5);
+
+      await opened.click();
+      await main(page).locator('article a[href^="/u/"]').click();
+      await expect(page).toHaveURL(/\/u\//);
+      await page.goBack();
+      await back.click();
+      await expect(page).toHaveURL(url);
+      await expect(opened).toBeInViewport();
+      await page.waitForLoadState('networkidle');
+      expect(Math.abs((await scrollY()) - at)).toBeLessThan(5);
+
+      if (width === 1280) await page.getByRole('link', { name: 'Cộng đồng', exact: true }).click();
+      else {
+        await page.getByTestId('bottom-nav').getByRole('link', { name: 'Menu' }).click();
+        await main(page).getByRole('link', { name: 'Cộng đồng' }).click();
+      }
+      await expect(tab(page, 'Bạn học')).toHaveAttribute('aria-selected', 'true');
+      await expect(search(page)).toHaveValue('');
+      expect(await scrollY()).toBe(0);
+    });
+
+    test('bấm nút quay lại khi đang soạn: mở lại form mục đó thì chữ, ô và ảnh còn nguyên; đăng xong thì form trống', async ({
+      page,
+    }) => {
+      await loginDemo(page);
+      const title = `Phòng soạn dở ${Date.now()}`;
+      await page.goto('/menu');
+      const enter = async () => {
+        await main(page).getByRole('link', { name: 'Cộng đồng' }).click();
+        await tab(page, 'Phòng trọ').click();
+        await expect(tab(page, 'Phòng trọ')).toHaveAttribute('aria-selected', 'true');
+        await postButton(page).click();
+      };
+      const form = composer(page);
+      await enter();
+      await form.getByRole('radio', { name: 'Cho thuê' }).check();
+      await form.getByLabel('Tiêu đề').fill(title);
+      await form.getByLabel('Giá mỗi tháng').fill('2tr5');
+      await page.getByTestId('community-photos').setInputFiles(image('nhap.png'));
+      await expect(form.getByRole('img', { name: 'nhap.png' })).toBeVisible();
+      await page.goBack();
+      await expect(tab(page, 'Bạn học')).toHaveAttribute('aria-selected', 'true');
+      // Form của mục khác không đứng trên danh sách vừa đổi, và không mang chữ của mục kia.
+      await expect(form).toHaveCount(0);
+      await postButton(page).click();
+      await expect(form.getByLabel('Nội dung')).toHaveValue('');
+      await page.keyboard.press('Escape');
+      await page.goBack();
+      await expect(page).toHaveURL('/menu');
+      await enter();
+      await expect(form.getByRole('radio', { name: 'Cho thuê' })).toBeChecked();
+      await expect(form.getByLabel('Tiêu đề')).toHaveValue(title);
+      await expect(form.getByLabel('Giá mỗi tháng')).toHaveValue('2tr5');
+      await expect(form.getByRole('img', { name: 'nhap.png' })).toBeVisible();
+      await form.getByLabel('Khu vực').fill('Thanh Xuân');
+      await form.getByLabel('Nội dung').fill('Có chỗ để xe');
+      await submitNew(page);
+      await expect(card(page, title).locator('img')).toBeVisible();
+      await postButton(page).click();
+      await expect(form.getByLabel('Tiêu đề')).toHaveValue('');
+      await expect(form.getByRole('img')).toHaveCount(0);
+    });
+
+    test('bấm nút quay lại lúc đang gửi: bài vẫn lên một lần, trang vừa về không bị đổi địa chỉ', async ({ page }) => {
+      await loginDemo(page);
+      const body = `Gửi rồi quay lại ${Date.now()}`;
+      await page.goto('/menu');
+      await main(page).getByRole('link', { name: 'Cộng đồng' }).click();
+      await postButton(page).click();
+      await composer(page).getByLabel('Nội dung').fill(body);
+      await page.route('**/api/community/posts', async (r) => {
+        const res = await r.fetch();
+        await new Promise((done) => setTimeout(done, 1000));
+        await r.fulfill({ response: res });
+      });
+      const sent = submitNew(page);
+      await expect(composer(page).getByRole('button', { name: 'Đang đăng…' })).toBeVisible();
+      await page.goBack();
+      await sent;
+      await page.waitForTimeout(500);
+      await expect(page).toHaveURL('/menu');
+      await main(page).getByRole('link', { name: 'Cộng đồng' }).click();
+      await expect(card(page, body)).toHaveCount(1);
+      await postButton(page).click();
+      await expect(composer(page).getByLabel('Nội dung')).toHaveValue('');
+    });
+
+    test('ảnh trong bài soạn dở không dùng được nữa: lỗi hiện rõ, bỏ ảnh ra thì đăng được', async ({ page }) => {
+      await loginDemo(page);
+      const body = `Ảnh đã mất ${Date.now()}`;
+      await page.goto('/menu');
+      await main(page).getByRole('link', { name: 'Cộng đồng' }).click();
+      await postButton(page).click();
+      const form = composer(page);
+      await form.getByLabel('Nội dung').fill(body);
+      const uploaded = page.waitForResponse('**/api/uploads');
+      await page.getByTestId('community-photos').setInputFiles(image('mat.png'));
+      const { id } = (await (await uploaded).json()) as { id: string };
+      await expect(form.getByRole('img', { name: 'mat.png' })).toBeVisible();
+      await page.goBack();
+      // Ảnh đã nằm trong bài khác thì máy chủ từ chối y như khi ảnh đã bị dọn.
+      await addPost(page, { kind: 'STUDY_BUDDY', body: 'Bài giữ ảnh', photoIds: [id] });
+      await main(page).getByRole('link', { name: 'Cộng đồng' }).click();
+      await postButton(page).click();
+      await form.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+      await expect(form.getByRole('alert')).toContainText('Hãy bỏ ảnh đó rồi thêm lại');
+      await expect(form.getByLabel('Nội dung')).toHaveValue(body);
+      await form.getByRole('button', { name: 'Bỏ ảnh mat.png' }).click();
+      await submitNew(page);
+      await expect(card(page, body)).toHaveCount(1);
+    });
+
+    test('tiêu điểm: chọn môn, bỏ môn, bỏ ảnh thì về chỗ gần đó', async ({ page }) => {
+      await loginDemo(page);
+      const { items } = (await (await page.request.get('/api/courses?q=')).json()) as {
+        items: { code: string; name: string }[];
+      };
+      await page.goto('/community');
+      await postButton(page).click();
+      const form = composer(page);
+      await expect(form.getByLabel('Nội dung')).toBeFocused();
+      await form.getByLabel('Môn học').fill(items[0].code);
+      await form.getByRole('button', { name: `${items[0].code} - ${items[0].name}` }).press('Enter');
+      const drop = form.getByRole('button', { name: 'Bỏ môn đã chọn' });
+      await expect(drop).toBeFocused();
+      await drop.press('Enter');
+      await expect(form.getByLabel('Môn học')).toBeFocused();
+      await page.getByTestId('community-photos').setInputFiles([image('mot.png'), image('hai.png')]);
+      await form.getByRole('button', { name: 'Bỏ ảnh hai.png' }).press('Enter');
+      await expect(form.getByRole('button', { name: 'Bỏ ảnh mot.png' })).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(form.getByRole('button', { name: /^Thêm ảnh/ })).toBeFocused();
+    });
+
+    test('bài bị xóa lúc người khác đang mở: bấm gì cũng chỉ còn một câu lý do, không hỏi máy chủ hai lần', async ({
+      page,
+      browser,
+    }) => {
+      await loginDemo(page);
+      await page.goto('/community');
+      const other = await openAs(browser, page, 'sv2@demo.test');
+      for (const name of ['Liên hệ', 'Bỏ lưu']) {
+        const id = await addPost(page, { ...ROOM, title: `Phòng biến mất ${Date.now()}` });
+        expect((await other.request.post(`/api/community/posts/${id}/save`)).ok()).toBeTruthy();
+        await other.goto(`/community/${id}`);
+        await expect(other.getByRole('button', { name })).toBeVisible();
+        expect((await page.request.delete(`/api/community/posts/${id}`)).ok()).toBeTruthy();
+        let reads = 0;
+        other.on('request', (r) => void (r.method() === 'GET' && r.url().endsWith(`/posts/${id}`) && reads++));
+        await other.getByRole('button', { name }).click();
+        await expect(other.getByRole('button', { name })).toHaveCount(0);
+        await expect(main(other).getByRole('alert')).toHaveText('Không tìm thấy bài đăng này.');
+        await expect(other.getByTestId('community-post')).toHaveCount(0);
+        await expect(other.getByRole('link', { name: 'Về Cộng đồng' })).toHaveCount(1);
+        expect(reads).toBe(1);
+      }
+      await other.context().close();
+    });
+
+    test('xóa bài của mình: hỏi lại, rồi về danh sách không còn bài', async ({ page }) => {
+      await loginDemo(page);
+      const title = `Phòng để xóa ${Date.now()}`;
+      await addPost(page, { ...ROOM, title });
+      await page.goto('/community?kind=ROOM');
+      await card(page, title).click();
+      await openMenu(page);
+      await page.getByRole('menuitem', { name: 'Xóa' }).click();
+      await page
+        .getByRole('dialog', { name: 'Xóa bài đăng?' })
+        .getByRole('button', { name: 'Xóa', exact: true })
+        .click();
+      await expect(page).toHaveURL('/community?kind=ROOM');
+      await expect(page.getByTestId('loading')).toHaveCount(0);
+      await expect(card(page, title)).toHaveCount(0);
     });
   });
 
@@ -326,6 +1091,142 @@ test('375×667: thấy trọn bài đầu tiên của Phòng trọ mà không cu
     );
   expect(small).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+});
+
+test('mục nào cũng đăng được; Đồ thất lạc nhắc giữ kín đặc điểm và che số thẻ', async ({ page }) => {
+  await loginDemo(page);
+  for (const kind of ['STUDY_BUDDY', 'TUTOR', 'ROOM', 'ROOMMATE', 'LOST_FOUND', 'JOB']) {
+    await page.goto(`/community?kind=${kind}`);
+    await postButton(page).click();
+    await expect(composer(page).getByLabel('Nội dung')).toBeVisible();
+  }
+  await page.goto('/community?kind=LOST_FOUND');
+  await postButton(page).click();
+  const form = composer(page);
+  const keep = form.getByText('Đừng ghi hết đặc điểm. Hãy hỏi người nhận trước khi trả.');
+  const cover = form.getByText('Che số thẻ sinh viên, căn cước trong ảnh trước khi đăng.');
+  await form.getByRole('radio', { name: 'Bị mất' }).check();
+  await expect(cover).toBeVisible();
+  await expect(keep).toHaveCount(0);
+  await form.getByRole('radio', { name: 'Nhặt được' }).check();
+  await expect(cover).toBeVisible();
+  await expect(keep).toBeVisible();
+  const title = `Nhặt được ví ${Date.now()}`;
+  await form.getByLabel('Tiêu đề').fill(title);
+  await form.getByLabel('Nơi nhặt được').fill('Căng tin');
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+  await expect(form.getByLabel('Ngày nhặt được')).toHaveAttribute('max', today);
+  await form.getByLabel('Ngày nhặt được').fill(today);
+  await form.getByLabel('Nội dung').fill('Ví màu nâu');
+  const id = await submitNew(page);
+  const small = await main(page)
+    .locator('a, button')
+    .evaluateAll((els) => els.filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 44).length);
+  expect(small).toBe(0);
+
+  await loginDemo(page, 'sv2@demo.test');
+  await page.goto(`/community/${id}`);
+  await expect(main(page)).toContainText('Hãy tả đặc điểm món đồ để người nhặt biết đúng là của bạn.');
+  await loginDemo(page);
+});
+
+test('375×667: form và trang chi tiết không tràn ngang, vùng bấm đủ 44px', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await loginDemo(page);
+  const long = 'Phongtrokhepkingancongtruongcobancong'.repeat(3);
+  const photoIds = [await upload(page, 'a.png')];
+  const id = await addPost(page, { ...ROOM, title: long, place: long.slice(0, 100), photoIds });
+  // Mép phải vượt màn hình là tràn, kể cả khi khung ngoài đã cắt bớt.
+  const tooWide = (box: Locator) =>
+    box.evaluate((d) =>
+      [...d.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > 375).map((e) => e.outerHTML),
+    );
+  await page.goto(`/community/${id}`);
+  await expect(main(page).getByRole('heading', { name: long })).toBeVisible();
+  expect(await tooWide(main(page))).toEqual([]);
+  await openMenu(page);
+  await page.getByRole('menuitem', { name: 'Sửa bài' }).click();
+  await expect(composer(page).getByLabel('Tiêu đề')).toBeVisible();
+  const small = await composer(page)
+    .locator('button, input:not([type=file], [type=radio]), select, label:has(input[type=radio])')
+    .evaluateAll((els) =>
+      els
+        .filter((e) => e.checkVisibility())
+        .map((e) => [e.textContent, Math.round(e.getBoundingClientRect().height)] as const)
+        .filter(([, h]) => h < 44),
+    );
+  expect(small).toEqual([]);
+  expect(await tooWide(composer(page))).toEqual([]);
+});
+
+test('375px, chữ phóng 200%: nút và ô chọn bên đăng không tràn khung', async ({ page }) => {
+  await loginDemo(page);
+  const id = await addPost(page, { ...ROOM, title: `Phòng chữ to ${Date.now()}` });
+  await loginDemo(page, 'sv2@demo.test');
+  /** Chữ hay nút lòi ra khỏi khung chứa nó. */
+  const spills = (box: Locator, items: string) =>
+    box.evaluate((d, items) => {
+      const edge = d.getBoundingClientRect().right;
+      return [...d.querySelectorAll<HTMLElement>(items)]
+        .filter((e) => e.getBoundingClientRect().right > edge || e.scrollWidth > e.clientWidth)
+        .map((e) => e.textContent);
+    }, items);
+  const zoom = () => page.evaluate(() => void (document.documentElement.style.fontSize = '200%'));
+  await page.goto(`/community/${id}`);
+  await expect(page.getByRole('button', { name: 'Liên hệ' })).toBeVisible();
+  await zoom();
+  expect(await spills(page.getByTestId('community-post'), 'button')).toEqual([]);
+  for (const kind of ['ROOMMATE', 'JOB']) {
+    await page.goto(`/community?kind=${kind}`);
+    await zoom();
+    await postButton(page).click();
+    await expect(composer(page).getByRole('radiogroup')).toBeVisible();
+    expect(await spills(composer(page), 'label')).toEqual([]);
+  }
+  await loginDemo(page);
+});
+
+test('1280×800, gửi form trống: thấy cả nhãn "Bên đăng", không bị thanh tiêu đề che', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await loginDemo(page);
+  for (const kind of ['ROOM', 'JOB']) {
+    await page.goto(`/community?kind=${kind}`);
+    await postButton(page).click();
+    const form = composer(page);
+    await form.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+    await expect(form.getByText(/^Hãy chọn "/)).toBeInViewport();
+    const label = (await form.getByText('Bên đăng', { exact: true }).boundingBox())!;
+    const title = (await form.getByRole('button', { name: 'Đóng' }).boundingBox())!;
+    expect(label.y).toBeGreaterThan(title.y + title.height);
+  }
+});
+
+test('đăng xuất rồi vào bằng tài khoản khác: không thấy bài soạn dở của người trước', async ({ page }) => {
+  await loginDemo(page);
+  // Đi trong trang, không tự tải lại: chỉ có việc đăng xuất mới được xóa bộ nhớ.
+  await page.goto('/menu');
+  await main(page).getByRole('link', { name: 'Cộng đồng' }).click();
+  await postButton(page).click();
+  await composer(page).getByLabel('Nội dung').fill('Của người trước');
+  await page.goBack();
+  await page.getByRole('button', { name: 'Đăng xuất' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByLabel('Email').fill('sv2@demo.test');
+  await page.getByLabel('Mã truy cập').fill(process.env.DEMO_PASSCODE ?? 'demo-passcode');
+  await page.getByRole('button', { name: 'Đăng nhập' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.getByTestId('bottom-nav').getByRole('link', { name: 'Menu' }).click();
+  await main(page).getByRole('link', { name: 'Cộng đồng' }).click();
+  await postButton(page).click();
+  await expect(composer(page).getByLabel('Nội dung')).toHaveValue('');
+});
+
+test('Cài đặt nói rõ người xem bài vẫn nhắn được', async ({ page }) => {
+  await loginDemo(page);
+  await page.goto('/settings');
+  await expect(
+    page.getByText('Người xem tin bán ở Chợ và bài ở Cộng đồng của bạn vẫn nhắn được cho bạn.'),
+  ).toBeVisible();
 });
 
 test('Chợ hiểu giá gõ "2tr5"', async ({ page }) => {

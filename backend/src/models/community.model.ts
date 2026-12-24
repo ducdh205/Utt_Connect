@@ -115,7 +115,8 @@ export function parseCommunityFields(kind: CommunityKind, input: CommunityPostIn
   const side = read(input.side, rule.sides && COMMUNITY_SIDE_LABEL, false, (value, label) =>
     requireOneOf(value, COMMUNITY_SIDES, label),
   );
-  if (rule.sides && !side) throw invalid(`Hãy chọn ${COMMUNITY_SIDES.map((s) => rule.sides![s]).join(' hoặc ')}.`);
+  if (rule.sides && !side)
+    throw invalid(`Hãy chọn ${COMMUNITY_SIDES.map((s) => `"${rule.sides![s]}"`).join(' hoặc ')}.`);
   const readField = <T>(value: unknown, field: CommunityField | null, parse: (value: unknown, label: string) => T) =>
     read(value, field && fieldLabel(field, side), isRequired(field, side), parse);
 

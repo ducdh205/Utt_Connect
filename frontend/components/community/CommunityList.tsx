@@ -2,12 +2,12 @@
 
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { CommunityPostDto, Page } from '@utt/shared';
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { LoadError } from '@/components/ui/LoadError';
 import { Loading } from '@/components/ui/Loading';
 import { LoadState } from '@/components/ui/LoadState';
 import { apiFetch } from '@/lib/api';
-import { communityKeys } from '@/lib/community';
+import { communityKeys, restoreScroll } from '@/lib/community';
 import { cursorParam } from '@/lib/groups';
 import { CommunityCard, CommunitySkeletons } from './CommunityCard';
 
@@ -30,6 +30,11 @@ export function CommunityList({
   });
   const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = q;
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
+
+  const shown = items.length > 0;
+  useLayoutEffect(() => {
+    if (shown) restoreScroll();
+  }, [shown]);
 
   useEffect(() => {
     const el = sentinel.current;

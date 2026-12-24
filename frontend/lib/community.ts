@@ -67,6 +67,26 @@ export const isFiltering = (f: CommunityFilter): boolean => filterUrl(f) !== fil
 export const listPath = ({ kind, q, side, from, to, course }: CommunityFilter): string =>
   `/community/posts?${query({ limit: 20, kind, q, side, priceFrom: from, priceTo: to, courseId: course })}`;
 
+/** Chỗ đang xem ở một danh sách. */
+interface ListSpot {
+  url: string;
+  scrollY: number;
+}
+const urlNow = () => window.location.pathname + window.location.search;
+/** Danh sách mà mỗi bài vừa được mở ra từ đó, để "Về Cộng đồng" về đúng chỗ. Tải lại trang thì quên. */
+const openedFrom = new Map<string, ListSpot>();
+export const rememberList = (postId: string) => void openedFrom.set(postId, { url: urlNow(), scrollY: window.scrollY });
+export const listOf = (postId: string): ListSpot | undefined => openedFrom.get(postId);
+
+let returning: ListSpot | undefined;
+/** Gọi khi đang rời trang chi tiết về `spot`: danh sách đó hiện ra thì cuộn lại chỗ cũ. */
+export const returnTo = (spot?: ListSpot) => void (returning = spot);
+/** Danh sách vừa có bài để xem: cuộn về chỗ cũ, một lần, nếu người dùng đang quay về chính nó. */
+export function restoreScroll(): void {
+  if (returning?.url === urlNow()) window.scrollTo({ top: returning.scrollY, behavior: 'instant' });
+  returning = undefined;
+}
+
 const all = ['community'] as const;
 export const communityKeys = {
   all,

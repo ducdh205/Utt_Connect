@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { COMMUNITY_KIND_LABELS, COMMUNITY_KINDS, COMMUNITY_RULES } from '@utt/shared';
+import { COMMUNITY_KIND_LABELS, COMMUNITY_KINDS, COMMUNITY_RULES, type CommunityKind } from '@utt/shared';
 import { ArrowLeft, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -12,8 +12,8 @@ import { SlideIn } from '@/components/ui/SlideIn';
 import { Tabs } from '@/components/ui/Tabs';
 import { communityKeys, filterUrl, isFiltering, listPath, noFilter, readFilter } from '@/lib/community';
 import { CommunityFilters } from './CommunityFilters';
+import { CommunityForm } from './CommunityForm';
 import { CommunityList } from './CommunityList';
-import { PostComposer } from './PostComposer';
 
 /** Các danh sách gom bài của cả sáu mục, kể cả bài đã xong. */
 const VIEWS = {
@@ -51,12 +51,13 @@ function Browse() {
   const filter = readFilter(useSearchParams());
   const { kind } = filter;
   const label = COMMUNITY_KIND_LABELS[kind];
-  const [composing, setComposing] = useState(false);
-  // Form cũ mới đăng được hai mục này; CommunityForm thay nó thì mục nào cũng đăng được.
-  const canPost = kind === 'STUDY_BUDDY' || kind === 'TUTOR';
+  /** Mục đang soạn bài. Mục đang xem đổi (nút quay lại) thì đóng form, bài soạn dở vẫn được nhớ. */
+  const [composing, setComposing] = useState<CommunityKind | null>(null);
+  if (composing && composing !== kind) setComposing(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const filtering = isFiltering(filter);
 
-  const clear = () => window.history.replaceState(null, '', filterUrl(noFilter(kind)));
+  const clear = (k: CommunityKind) => window.history.replaceState(null, '', filterUrl(noFilter(k)));
 
   return (
     <section className="flex flex-col gap-4">
@@ -72,16 +73,10 @@ function Browse() {
               {VIEWS[v].title}
             </Link>
           ))}
-          {canPost && (
-            <Button
-              aria-label={`Đăng bài: ${label}`}
-              onClick={() => setComposing(true)}
-              className="ml-2 hidden lg:grid"
-            >
-              <Plus size={20} aria-hidden />
-              Đăng bài
-            </Button>
-          )}
+          <Button aria-label={`Đăng bài: ${label}`} onClick={() => setComposing(kind)} className="ml-2 hidden lg:grid">
+            <Plus size={20} aria-hidden />
+            Đăng bài
+          </Button>
         </div>
       </div>
       <div className="-mx-4">
@@ -96,7 +91,12 @@ function Browse() {
       </div>
       <SlideIn id={kind} index={COMMUNITY_KINDS.indexOf(kind)}>
         <div id="community-panel" role="tabpanel" aria-labelledby={`tab-${kind}`} className="flex flex-col gap-3">
-          <CommunityFilters filter={filter} onChange={(f) => window.history.replaceState(null, '', filterUrl(f))} />
+          <CommunityFilters
+            filter={filter}
+            open={filtersOpen}
+            onOpen={setFiltersOpen}
+            onChange={(f) => window.history.replaceState(null, '', filterUrl(f))}
+          />
           <CommunityList
             path={listPath(filter)}
             empty={
@@ -105,46 +105,45 @@ function Browse() {
                   title="Không có bài nào khớp."
                   hint={
                     COMMUNITY_RULES[kind].course && filter.q
-                      ? 'Muốn tìm theo môn học thì lọc theo môn, đừng gõ tên môn vào ô tìm.'
+                      ? 'Muốn tìm theo môn học thì chọn môn trong bộ lọc.'
                       : 'Thử gõ ngắn hơn hoặc lọc rộng hơn.'
                   }
                   action={
-                    <Button variant="outline" onClick={clear}>
-                      Xóa bộ lọc
-                    </Button>
+                    // Khung lọc đang hiện thì đã có nút này rồi.
+                    !filtersOpen && (
+                      <Button variant="outline" onClick={() => clear(kind)} className="lg:hidden">
+                        Xóa bộ lọc
+                      </Button>
+                    )
                   }
                 />
               ) : (
                 <EmptyState
                   title={`Chưa có bài nào trong mục ${label}.`}
-                  action={canPost && <Button onClick={() => setComposing(true)}>Đăng bài đầu tiên</Button>}
+                  action={<Button onClick={() => setComposing(kind)}>Đăng bài đầu tiên</Button>}
                 />
               )
             }
           />
         </div>
       </SlideIn>
-      {canPost && (
-        <>
-          <button
-            type="button"
-            aria-label={`Đăng bài: ${label}`}
-            onClick={() => setComposing(true)}
-            className="fixed right-4 bottom-[calc(80px+env(safe-area-inset-bottom))] z-10 flex size-[56px] items-center justify-center rounded-full bg-accent text-on-accent shadow-float lg:hidden"
-          >
-            <Plus size={28} aria-hidden />
-          </button>
-          <PostComposer
-            key={kind}
-            open={composing}
-            kind={kind}
-            onClose={() => setComposing(false)}
-            onCreated={() => {
-              clear();
-              void qc.resetQueries({ queryKey: communityKeys.all });
-            }}
-          />
-        </>
+      <button
+        type="button"
+        aria-label={`Đăng bài: ${label}`}
+        onClick={() => setComposing(kind)}
+        className="fixed right-4 bottom-[calc(80px+env(safe-area-inset-bottom))] z-10 flex size-[56px] items-center justify-center rounded-full bg-accent text-on-accent shadow-float lg:hidden"
+      >
+        <Plus size={28} aria-hidden />
+      </button>
+      {composing && (
+        <CommunityForm
+          kind={composing}
+          onClose={() => setComposing(null)}
+          onSaved={() => {
+            clear(composing);
+            void qc.resetQueries({ queryKey: communityKeys.all });
+          }}
+        />
       )}
     </section>
   );
