@@ -74,6 +74,7 @@ Mục nào cũng có nội dung và tối đa 4 ảnh. Trừ Bạn học, mỗi 
 | Xóa | Có | Có, ghi nhật ký | Không |
 
 - Hai người chặn nhau thì không thấy bài của nhau ở danh sách, Đã lưu và link trực tiếp (báo không tìm thấy). Bỏ chặn thì bài đã lưu hiện lại. Kiểm duyệt viên cũng theo quy tắc chặn như mọi người; bài bị báo cáo thì họ xử lý ở trang Kiểm duyệt.
+- Bài của tài khoản đang bị khóa thì ẩn với mọi người ở danh sách, Đã lưu và link trực tiếp; mở khóa thì hiện lại như cũ. Bài đã bị báo cáo vẫn xử lý được ở trang Kiểm duyệt. (Chủ dự án quyết ngày 2026-12-24.)
 - Người đang bị hạn chế đăng bài thì không đăng, sửa hay mở lại được; vẫn đánh dấu xong và xóa được.
 - Ảnh theo đúng quyền xem bài, kể cả khi chặn nhau: bài bị ẩn hay xóa thì ảnh cũng hết xem được, và trình duyệt không giữ lại ảnh. Ảnh Chợ hiện không kiểm việc chặn nhau, nên không chép nguyên theo Chợ.
 - Lọc từ thô tục áp dụng cho tiêu đề, nội dung và ô khu vực, nơi mất, nơi làm.
