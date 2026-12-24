@@ -18,6 +18,16 @@ export const loadFailed = (q: Load) => q.data === undefined && q.errorUpdateCoun
 /** Không còn hoặc không được xem: thử lại cũng vô ích. */
 export const isDenied = (e: unknown) => e instanceof ApiError && (e.status === 403 || e.status === 404);
 
+/** Không được xem hoặc không còn: nói lý do và đưa đường quay về. */
+export function Denied({ reason, back }: { reason: string; back?: React.ReactNode }) {
+  return (
+    <Card className="flex flex-col items-start gap-2 p-4">
+      <ErrorNote>{reason}</ErrorNote>
+      {back}
+    </Card>
+  );
+}
+
 /**
  * Trạng thái của một lần tải, đặt ngay trên nội dung: chưa có dữ liệu thì khung chờ (`children`) hoặc lỗi kèm "Thử lại";
  * đã có dữ liệu mà làm mới hỏng thì chỉ báo nhỏ, nội dung cũ giữ nguyên. Không còn hoặc không được xem (403, 404) thì
@@ -28,23 +38,23 @@ export function LoadState({
   label,
   message,
   back,
+  compact,
   children,
 }: {
   q: Load;
   label: string;
   message: string;
   back?: React.ReactNode;
+  /** Lỗi hiện gọn trong một hàng, dùng bên trong thẻ khác. */
+  compact?: boolean;
   children?: React.ReactNode;
 }) {
   if (q.data !== undefined)
     return q.error && <ErrorNote>Không cập nhật được. Bạn đang xem nội dung đã tải trước đó.</ErrorNote>;
-  if (q.error && isDenied(q.error))
+  if (q.error && isDenied(q.error)) return <Denied reason={q.error.message} back={back} />;
+  if (loadFailed(q))
     return (
-      <Card className="flex flex-col items-start gap-2 p-4">
-        <ErrorNote>{q.error.message}</ErrorNote>
-        {back}
-      </Card>
+      <LoadError compact={compact} message={message} onRetry={() => void q.refetch()} retrying={q.isFetching} />
     );
-  if (loadFailed(q)) return <LoadError message={message} onRetry={() => void q.refetch()} retrying={q.isFetching} />;
   return children && <Loading label={label}>{children}</Loading>;
 }

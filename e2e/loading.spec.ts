@@ -340,3 +340,137 @@ test('tải thêm tin ở Chợ bị lỗi: tin đang xem còn nguyên, bấm "T
   await retry(page).click();
   await expect(page.getByText('Tin trang hai')).toBeVisible();
 });
+
+const T = '2026-12-01T00:00:00Z';
+const list = (item: object) => ({ items: [item], nextCursor: null });
+const report = (id: string, extra: object = {}) => ({
+  id, createdAt: T, targetType: 'POST', targetId: 't', reason: 'Nội dung rác', status: 'OPEN', reporter: { id: 'x', name: 'An' },
+  target: { summary: 'Bài bị báo cáo', authorId: 'y', authorName: 'Bình' }, resolvedAt: null, note: null, ...extra,
+});
+const notice = { id: 'n1', type: 'section.closing', payload: { title: 'Môn sắp đóng', body: 'Còn 14 ngày', url: '/' }, readAt: null, createdAt: T };
+
+/** Địa chỉ, lời gọi API bị chậm rồi hỏng, câu báo lỗi, thứ hiện ra khi thử lại, và dữ liệu giả khi dữ liệu demo không chắc có. */
+const LEFT: { name: string; as?: string; path: string; tab?: string; api: RegExp; message: string; shown: string; empty?: string; json?: object }[] = [
+  { name: 'khám phá hội nhóm', path: '/groups', api: /\/api\/groups\?/, message: 'Không tải được danh sách nhóm.', shown: 'group-card', empty: 'Chưa có nhóm nào' },
+  { name: 'nhóm của tôi', path: '/groups?tab=mine', api: /\/api\/groups\/mine$/, message: 'Không tải được nhóm của bạn.', shown: 'group-card', empty: 'Bạn chưa vào nhóm nào' },
+  { name: 'một hội nhóm', path: '/groups/GROUP', api: /\/api\/groups\/[0-9a-f-]{36}$/, message: 'Không tải được nhóm.', shown: 'cover-input' },
+  { name: 'thành viên nhóm', path: '/groups/GROUP?tab=members', api: /\/members\?status=ACTIVE/, message: 'Không tải được danh sách.', shown: 'group-member' },
+  { name: 'ảnh của nhóm', path: '/groups/GROUP?tab=images', api: /\/images\?/, message: 'Không tải được ảnh.', shown: 'group-images', empty: 'Chưa có ảnh nào', json: list({ id: 'i', postId: 'p', url: '/icon.svg', width: 9, height: 9 }) },
+  { name: 'tìm người', path: '/people?q=nguyen', api: /\/api\/search\/people/, message: 'Không tìm được.', shown: 'person', empty: 'Không tìm thấy ai' },
+  { name: 'tìm kiếm', path: '/search?q=nguyen&tab=people', api: /\/api\/search\/people/, message: 'Không tìm được.', shown: 'search-people', empty: 'Không tìm thấy' },
+  { name: 'thông báo', path: '/notifications', api: /\/api\/notifications\?/, message: 'Không tải được thông báo.', shown: 'notification-item', empty: 'Chưa có thông báo nào', json: { ...list(notice), unreadCount: 1 } },
+  { name: 'trang cá nhân', path: '/u/ME', api: /\/api\/users\/[^/]+$/, message: 'Không tải được hồ sơ.', shown: 'cover-input' },
+  { name: 'trang chính thức', path: '/pages/p1', api: /\/api\/pages\/p1$/, message: 'Không tải được trang này.', shown: 'page-head', json: { id: 'p1', name: 'Đoàn trường', kind: 'CLUB', isAdmin: false } },
+  { name: 'sự kiện của trang', path: '/pages/p1', api: /\/api\/pages\/p1\/events/, message: 'Không tải được sự kiện.', shown: 'event', empty: 'Chưa có sự kiện nào', json: list({ id: 'e', pageId: 'p1', title: 'Ngày hội', place: 'Sân A', startsAt: T, attendeeCount: 0, attending: false }) },
+  { name: 'cài đặt', path: '/settings', api: /\/api\/me$/, message: 'Không tải được cài đặt.', shown: 'settings-form' },
+  { name: 'người đã chặn', path: '/settings', api: /\/api\/blocks$/, message: 'Không tải được danh sách chặn.', shown: 'blocked-user', empty: 'Bạn chưa chặn ai', json: { items: [{ userId: 'u', name: 'Bình', createdAt: T }] } },
+  { name: 'báo cáo đang chờ', as: 'mod@demo.test', path: '/moderation', api: /reports\?status=OPEN/, message: 'Không tải được hàng đợi báo cáo.', shown: 'report', empty: 'Không có báo cáo nào', json: list(report('r1')) },
+  { name: 'báo cáo đã xử lý', as: 'mod@demo.test', path: '/moderation', tab: 'Đã xử lý', api: /reports\?status=RESOLVED/, message: 'Không tải được lịch sử xử lý.', shown: 'report-done', empty: 'Chưa xử lý báo cáo nào', json: list(report('r2', { status: 'RESOLVED', resolvedAt: T })) },
+  { name: 'đang hạn chế', as: 'mod@demo.test', path: '/moderation', tab: 'Đang hạn chế', api: /\/restrictions$/, message: 'Không tải được danh sách hạn chế.', shown: 'restriction', empty: 'Không có ai đang bị hạn chế', json: { items: [{ id: 'h', userId: 'u', userName: 'Bình', feature: 'POST', until: T, createdAt: T }] } },
+  { name: 'số liệu', as: 'admin@demo.test', path: '/admin', api: /\/admin\/stats$/, message: 'Không tải được số liệu.', shown: 'stat-sections' },
+  { name: 'tài khoản chờ duyệt', as: 'admin@demo.test', path: '/admin', api: /\/pending-users$/, message: 'Không tải được danh sách chờ duyệt.', shown: 'pending-user', empty: 'Không có tài khoản nào', json: list({ id: 'u', name: 'Bình', email: 'b@demo.test', role: 'STUDENT', createdAt: T }) },
+  { name: 'nhật ký', as: 'admin@demo.test', path: '/admin', api: /\/admin\/audit\?/, message: 'Không tải được nhật ký.', shown: 'audit-row', empty: 'Chưa có thao tác nào', json: list({ id: 'a', createdAt: T, actor: { id: 'x', name: 'An' }, action: 'user.approve', targetType: 'User', targetId: 'u', meta: null }) },
+];
+
+for (const c of LEFT)
+  test(`${c.name}: tải chậm có khung chờ, hỏng có "Thử lại" và bấm thì hiện nội dung`, async ({ page }) => {
+    await loginDemo(page, c.as);
+    let path = c.path;
+    if (path.includes('GROUP') || c.shown === 'group-card') {
+      const made = await page.request.post('/api/groups', { data: { name: `Nhóm chờ tải ${Date.now()}`, visibility: 'PUBLIC' } });
+      path = path.replace('GROUP', ((await made.json()) as { id: string }).id);
+    }
+    if (path.includes('ME')) path = path.replace('ME', ((await (await page.request.get('/api/me')).json()) as { id: string }).id);
+    // Trang chính thức giả: hai lời gọi còn lại trả rỗng.
+    await page.route(/\/api\/pages\/p1/, (r) =>
+      r.fulfill({ json: r.request().url().endsWith('p1') ? { id: 'p1', name: 'Đoàn trường', kind: 'CLUB', isAdmin: false } : { items: [], nextCursor: null } }),
+    );
+    let broken = true;
+    await page.route(c.api, async (r) => {
+      if (!broken) return c.json ? r.fulfill({ json: c.json }) : r.fallback();
+      await new Promise((ok) => setTimeout(ok, 600));
+      await r.fulfill(api500);
+    });
+    await page.goto(path);
+    if (c.tab) await page.getByRole('tab', { name: c.tab }).click();
+    const main = page.getByRole('main');
+    await expect(main.getByTestId('loading').first()).toBeVisible();
+    await expect(main.getByRole('alert').filter({ hasText: c.message })).toBeVisible();
+    if (c.empty) await expect(main.getByText(c.empty)).toHaveCount(0);
+    broken = false;
+    await retry(page).first().click();
+    await expect(main.getByTestId(c.shown).first()).toBeAttached();
+    await expect(retry(page)).toHaveCount(0);
+    await expect(main.getByTestId('loading')).toHaveCount(0);
+  });
+
+test('không có quyền: nói rõ và có đường về, không khung chờ mãi, không "Thử lại"', async ({ page }) => {
+  await loginDemo(page);
+  const main = page.getByRole('main');
+  const denied = async (path: string, text: string) => {
+    await page.goto(path);
+    await expect(main.getByRole('alert')).toHaveText(text);
+    await page.waitForLoadState('networkidle');
+    await expect(main.getByTestId('loading')).toHaveCount(0);
+    await expect(retry(page)).toHaveCount(0);
+  };
+  await denied('/moderation', 'Chỉ điều hành viên hoặc quản trị viên mới được vào trang này.');
+  await denied('/admin', 'Chỉ quản trị viên mới được vào trang này.');
+  await main.getByRole('link', { name: 'Về bảng tin' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await loginDemo(page, 'mod@demo.test');
+  await denied('/admin', 'Chỉ quản trị viên mới được vào trang này.');
+  // Vừa bị rút quyền khi trang vẫn tưởng mình là điều hành viên.
+  await page.route('**/api/moderation/**', (r) => r.fulfill({ status: 403, json: { code: 'FORBIDDEN', message: 'Bạn không có quyền.' } }));
+  await denied('/moderation', 'Bạn không có quyền.');
+});
+
+test('chưa biết mình là ai vì mạng hỏng: trang Kiểm duyệt, Quản trị mời "Thử lại", không nói nhầm là không có quyền', async ({ page }) => {
+  await loginDemo(page, 'admin@demo.test');
+  for (const [path, heading] of [['/moderation', 'tab'], ['/admin', 'region']] as const) {
+    await page.route('**/api/me', (r) => r.fulfill(api500));
+    await page.goto(path);
+    await expect(retry(page)).toBeVisible();
+    await expect(page.getByText(/^Chỉ /)).toHaveCount(0);
+    await page.unroute('**/api/me');
+    await retry(page).click();
+    await expect(page.getByRole('main').getByRole(heading).first()).toBeVisible();
+  }
+});
+
+test('tìm kiếm hỏng một loại: loại khác vẫn hiện; hỏng hết thì không nói là "không tìm thấy"', async ({ page }) => {
+  await loginDemo(page);
+  const messages = '**/api/search/messages?*';
+  await page.route(messages, (r) => r.fulfill(api500));
+  await page.goto('/search?q=nguyen');
+  await expect(page.getByTestId('search-people')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Không tìm được tin nhắn.' })).toBeVisible();
+  await expect(retry(page)).toHaveCount(1);
+  await page.unroute(messages);
+  await retry(page).click();
+  await expect(retry(page)).toHaveCount(0);
+
+  await page.route(/\/api\/(search\/|groups\?|market\/)/, (r) => r.fulfill(api500));
+  await page.goto('/search?q=nguyen');
+  await expect(retry(page)).toHaveCount(1);
+  await expect(page.getByText(/^Không tìm thấy/)).toHaveCount(0);
+});
+
+test('đang có danh sách mà làm mới hỏng: hội nhóm, người đã chặn vẫn còn trên màn hình', async ({ page }) => {
+  await loginDemo(page);
+  await page.request.post('/api/groups', { data: { name: `Nhóm giữ lại ${Date.now()}`, visibility: 'PUBLIC' } });
+  await page.route('**/api/blocks', (r) => r.fulfill({ json: { items: [{ userId: 'u', name: 'Bình', createdAt: T }] } }));
+  for (const [path, api, shown] of [
+    ['/groups', /\/api\/groups\?/, 'group-card'],
+    ['/groups?tab=mine', /\/api\/groups\/mine/, 'group-card'],
+    ['/settings', /\/api\/blocks$/, 'blocked-user'],
+  ] as const) {
+    await page.goto(path);
+    const item = page.getByTestId(shown).first();
+    await expect(item).toBeVisible();
+    await page.route(api, (r) => r.fulfill(api500));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+    await expect(page.getByText('Không cập nhật được. Bạn đang xem nội dung đã tải trước đó.')).toBeVisible();
+    await expect(item).toBeVisible();
+  }
+});

@@ -138,7 +138,7 @@ export function VoiceRecorder({
       >
         <Trash2 size={18} aria-hidden />
       </button>
-      <span aria-hidden className="h-2.5 w-2.5 animate-pulse rounded-full bg-accent" />
+      <span aria-hidden className="h-2.5 w-2.5 animate-pulse rounded-full bg-bad" />
       <span className="flex-1 font-semibold text-brand tabular-nums" aria-live="off">
         Đang ghi {mmss(seconds)} / {mmss(MAX_SECONDS)}
       </span>

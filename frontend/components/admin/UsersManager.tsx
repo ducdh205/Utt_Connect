@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ROLES, type AdminUserDto } from '@utt/shared';
 import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
@@ -18,6 +19,7 @@ type PendingAction =
 
 export function UsersManager() {
   const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
   const [users, setUsers] = useState<AdminUserDto[] | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, setPending] = useState<PendingAction | null>(null);
@@ -27,10 +29,13 @@ export function UsersManager() {
   async function search(e: React.FormEvent) {
     e.preventDefault();
     setMessage(null);
+    setBusy(true);
     try {
       setUsers((await apiFetch<{ items: AdminUserDto[] }>(`/admin/users?q=${encodeURIComponent(text)}`)).items);
     } catch (err) {
       setMessage({ ok: false, text: errorMessage(err, 'Không tìm được người dùng.') });
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -59,17 +64,17 @@ export function UsersManager() {
 
   return (
     <AdminCard title="Người dùng">
-      <form onSubmit={(e) => void search(e)} className="flex gap-2">
+      <form onSubmit={(e) => void search(e)} className="flex flex-wrap gap-2">
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
           aria-label="Tìm người dùng"
           placeholder="Tên, email hoặc mã sinh viên"
-          className={`${field} min-w-0 flex-1`}
+          className={`${field} min-w-0 flex-1 basis-40`}
         />
-        <button type="submit" className="min-h-11 rounded-lg bg-accent px-4 font-bold text-on-accent">
+        <Button type="submit" busy={busy} busyLabel="">
           Tìm
-        </button>
+        </Button>
       </form>
       {message && (message.ok ? <p role="status">{message.text}</p> : <ErrorNote>{message.text}</ErrorNote>)}
       {users && users.length === 0 && <p className="text-muted">Không tìm thấy ai.</p>}
@@ -80,11 +85,11 @@ export function UsersManager() {
             data-testid="role-user"
             className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-2 first:border-t-0"
           >
-            <span className="min-w-0 flex-1">
+            <span className="min-w-0 flex-1 basis-40">
               <span className="flex flex-wrap items-center gap-2">
-                <span className="font-bold">{u.name}</span>
+                <span className="font-bold break-words">{u.name}</span>
                 <span
-                  className={`rounded-full px-2 text-xs font-semibold ${u.status === 'LOCKED' ? 'bg-ink text-surface' : u.status === 'PENDING' ? 'bg-accent text-on-accent' : 'bg-brand-soft text-brand'}`}
+                  className={`rounded-full px-2 text-xs font-semibold ${u.status === 'LOCKED' ? 'bg-ink text-surface' : 'bg-brand-soft text-brand'}`}
                 >
                   {STATUS_LABELS[u.status] ?? u.status}
                 </span>
@@ -95,12 +100,12 @@ export function UsersManager() {
                 {u.department ? ` · ${u.department}` : ''}
               </span>
             </span>
-            <span className="flex shrink-0 gap-2">
+            <span className="flex max-w-full flex-wrap gap-2">
               <select
                 aria-label={`Vai trò của ${u.name}`}
                 value={u.role}
                 onChange={(e) => setPending({ kind: 'role', user: u, role: e.target.value })}
-                className={field}
+                className={`${field} max-w-full`}
               >
                 {ROLES.map((r) => (
                   <option key={r} value={r}>
@@ -109,16 +114,15 @@ export function UsersManager() {
                 ))}
               </select>
               {u.role !== 'ADMIN' && (
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
                   onClick={() => {
                     setLockReason('');
                     setPending({ kind: u.status === 'LOCKED' ? 'unlock' : 'lock', user: u });
                   }}
-                  className="min-h-11 rounded-lg border border-brand bg-surface px-3 font-bold text-brand"
                 >
                   {u.status === 'LOCKED' ? 'Mở khóa' : 'Khóa'}
-                </button>
+                </Button>
               )}
             </span>
           </li>

@@ -1,13 +1,19 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { isStaff } from '@utt/shared';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { PushToggle } from '@/components/settings/PushToggle';
 import { ThemePicker } from '@/components/settings/ThemePicker';
 import { LogoutButton } from '@/components/shell/LogoutButton';
 import { BlockedList } from '@/components/settings/BlockedList';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { ErrorNote } from '@/components/ui/ErrorNote';
+import { LoadState } from '@/components/ui/LoadState';
+import { TextSkeleton } from '@/components/ui/Skeleton';
 
 type Policy = 'EVERYONE' | 'CLASSMATES' | 'NOBODY';
 
@@ -44,20 +50,20 @@ function PolicySelect({ label, value, onChange }: { label: string; value: Policy
   );
 }
 
-export default function SettingsPage() {
-  const [me, setMe] = useState<Me | null>(null);
+/** Giữ lựa chọn riêng từ lúc mở, nên làm mới ngầm không đụng tới chỗ đang sửa. */
+function SettingsForm({ initial }: { initial: Me }) {
+  const [me, setMe] = useState(initial);
+  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-
-  useEffect(() => {
-    apiFetch<Me>('/me')
-      .then(setMe)
-      .catch((e: unknown) => setMessage({ ok: false, text: errorMessage(e, 'Không tải được cài đặt.') }));
-  }, []);
+  const change = (patch: Partial<Me>) => {
+    setMe({ ...me, ...patch });
+    setMessage(null);
+  };
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (!me) return;
     setMessage(null);
+    setBusy(true);
     try {
       await apiFetch('/me/settings', {
         method: 'PATCH',
@@ -71,75 +77,73 @@ export default function SettingsPage() {
       setMessage({ ok: true, text: 'Đã lưu cài đặt.' });
     } catch (err) {
       setMessage({ ok: false, text: errorMessage(err, 'Không lưu được cài đặt.') });
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
+    <form onSubmit={save} data-testid="settings-form" className="flex flex-col gap-4 rounded-2xl bg-surface p-4">
+      <p className="break-words">
+        <span className="font-bold">{me.name}</span>
+        <br />
+        <span className="text-sm text-muted">{me.email}</span>
+      </p>
+      <PolicySelect
+        label="Ai được nhắn tin cho bạn"
+        value={me.messagePolicy}
+        onChange={(messagePolicy) => change({ messagePolicy })}
+      />
+      <PolicySelect
+        label="Ai được xem hồ sơ của bạn"
+        value={me.profilePolicy}
+        onChange={(profilePolicy) => change({ profilePolicy })}
+      />
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1">Giờ yên lặng (giờ Việt Nam)</legend>
+        <div className="flex flex-wrap gap-3">
+          <label className="flex min-w-0 flex-1 basis-28 flex-col gap-1">
+            <span className="text-sm text-muted">Từ</span>
+            <input
+              type="time"
+              value={me.quietFrom ?? ''}
+              onChange={(e) => change({ quietFrom: e.target.value || null })}
+              className={fieldClass}
+            />
+          </label>
+          <label className="flex min-w-0 flex-1 basis-28 flex-col gap-1">
+            <span className="text-sm text-muted">Đến</span>
+            <input
+              type="time"
+              value={me.quietTo ?? ''}
+              onChange={(e) => change({ quietTo: e.target.value || null })}
+              className={fieldClass}
+            />
+          </label>
+        </div>
+      </fieldset>
+      {message && (message.ok ? <p role="status">{message.text}</p> : <ErrorNote>{message.text}</ErrorNote>)}
+      <Button type="submit" busy={busy} busyLabel="Đang lưu…">
+        Lưu cài đặt
+      </Button>
+    </form>
+  );
+}
+
+export default function SettingsPage() {
+  // Mở trang là lấy bản mới, đang mở thì không tự tải lại.
+  const q = useQuery({ queryKey: ['settings'], queryFn: () => apiFetch<Me>('/me'), staleTime: Infinity, gcTime: 0 });
+  const me = q.data;
+  return (
     <section className="flex flex-col gap-4">
       <h1 className="text-2xl font-bold text-brand">Cài đặt</h1>
-      {message && (
-        <p
-          role={message.ok ? 'status' : 'alert'}
-          className="rounded-2xl bg-surface p-3"
-        >
-          {message.text}
-        </p>
-      )}
-      {me && (
-        <form
-          onSubmit={save}
-          className="flex flex-col gap-4 rounded-2xl bg-surface p-4"
-        >
-          <p>
-            <span className="font-bold">{me.name}</span>
-            <br />
-            <span className="text-sm text-muted">{me.email}</span>
-          </p>
-          <PolicySelect
-            label="Ai được nhắn tin cho bạn"
-            value={me.messagePolicy}
-            onChange={(v) => setMe({ ...me, messagePolicy: v })}
-          />
-          <PolicySelect
-            label="Ai được xem hồ sơ của bạn"
-            value={me.profilePolicy}
-            onChange={(v) => setMe({ ...me, profilePolicy: v })}
-          />
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1">Giờ yên lặng (giờ Việt Nam)</legend>
-            <div className="flex flex-wrap gap-3">
-              <label className="flex min-w-0 flex-1 basis-28 flex-col gap-1">
-                <span className="text-sm text-muted">Từ</span>
-                <input
-                  type="time"
-                  value={me.quietFrom ?? ''}
-                  onChange={(e) => setMe({ ...me, quietFrom: e.target.value || null })}
-                  className={fieldClass}
-                />
-              </label>
-              <label className="flex min-w-0 flex-1 basis-28 flex-col gap-1">
-                <span className="text-sm text-muted">Đến</span>
-                <input
-                  type="time"
-                  value={me.quietTo ?? ''}
-                  onChange={(e) => setMe({ ...me, quietTo: e.target.value || null })}
-                  className={fieldClass}
-                />
-              </label>
-            </div>
-          </fieldset>
-          <button
-            type="submit"
-            className="flex min-h-11 w-full items-center justify-center rounded-lg bg-accent px-4 text-base font-bold text-on-accent"
-          >
-            Lưu cài đặt
-          </button>
-        </form>
-      )}
-      <nav
-        aria-label="Cộng đồng"
-        className="flex flex-col gap-2 rounded-2xl bg-surface p-4"
-      >
+      <LoadState compact q={q} label="Đang tải cài đặt…" message="Không tải được cài đặt.">
+        <Card className="p-4">
+          <TextSkeleton lines={6} />
+        </Card>
+      </LoadState>
+      {me && <SettingsForm initial={me} />}
+      <nav aria-label="Cộng đồng" className="flex flex-col gap-2 rounded-2xl bg-surface p-4">
         <Link href="/community" className="flex min-h-11 items-center text-lg font-bold text-brand underline">
           Cộng đồng: bạn học, gia sư, rao vặt
         </Link>
@@ -147,10 +151,7 @@ export default function SettingsPage() {
       <ThemePicker />
       <PushToggle />
       {me && isStaff(me.role) && (
-        <nav
-          aria-label="Công cụ quản trị"
-          className="flex flex-col gap-2 rounded-2xl bg-surface p-4"
-        >
+        <nav aria-label="Công cụ quản trị" className="flex flex-col gap-2 rounded-2xl bg-surface p-4">
           <Link href="/moderation" className="flex min-h-11 items-center text-lg font-bold text-brand underline">
             Kiểm duyệt báo cáo
           </Link>

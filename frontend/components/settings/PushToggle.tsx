@@ -1,7 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { ErrorNote } from '@/components/ui/ErrorNote';
+import { Loading } from '@/components/ui/Loading';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { errorMessage } from '@/lib/api';
 import { currentSubscription, disablePush, enablePush, isIos, isStandalone, pushSupported } from '@/lib/push';
 
@@ -42,11 +46,13 @@ export function PushToggle() {
   }
 
   return (
-    <div
-      className="flex flex-col gap-2 rounded-2xl bg-surface p-4"
-      data-testid="push-toggle"
-    >
-      <h2 className="font-bold text-brand">Thông báo đẩy</h2>
+    <Card className="flex flex-col gap-2 p-4" data-testid="push-toggle">
+      <h2 className="text-lg font-bold text-brand">Thông báo đẩy</h2>
+      {state === 'loading' && (
+        <Loading label="Đang xem thiết bị này có nhận thông báo không…">
+          <Skeleton className="h-11 w-full rounded-lg" />
+        </Loading>
+      )}
       {state === 'ios-browser' && (
         <p className="text-muted">
           Trên iPhone, hãy thêm UTT Connect vào màn hình chính rồi mở lại từ đó để bật thông báo.
@@ -58,18 +64,11 @@ export function PushToggle() {
       )}
       {error && <ErrorNote>{error}</ErrorNote>}
       {(state === 'off' || state === 'on') && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void toggle()}
-          className={`flex min-h-11 w-full items-center justify-center rounded-lg px-4 text-base font-bold disabled:opacity-60 ${
-            state === 'on' ? 'border border-brand bg-surface text-brand' : 'bg-accent text-on-accent'
-          }`}
-        >
+        <Button variant={state === 'on' ? 'outline' : 'primary'} busy={busy} onClick={() => void toggle()}>
           {state === 'on' ? 'Tắt thông báo' : 'Bật thông báo'}
-        </button>
+        </Button>
       )}
       {state === 'on' && <p className="text-sm text-muted">Thiết bị này đang nhận thông báo đẩy.</p>}
-    </div>
+    </Card>
   );
 }

@@ -4,12 +4,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Card } from '@/components/ui/Card';
-import { ErrorNote } from '@/components/ui/ErrorNote';
-import { PostSkeleton } from '@/components/ui/Skeleton';
+import { isDenied, LoadState } from '@/components/ui/LoadState';
+import { CardSkeleton, PostSkeleton } from '@/components/ui/Skeleton';
 import { SlideIn } from '@/components/ui/SlideIn';
 import { Tabs } from '@/components/ui/Tabs';
-import { ApiError, errorMessage, onAccessDenied } from '@/lib/api';
+import { onAccessDenied } from '@/lib/api';
 import { forgetGroup, groupKey, isManager, refreshGroup, refreshGroupInfo, useGroup } from '@/lib/groups';
 import { DisbandDialog } from './DisbandDialog';
 import { GroupAbout } from './GroupAbout';
@@ -20,6 +19,13 @@ import { GroupManage } from './GroupManage';
 import { GroupMembers } from './GroupMembers';
 import { GroupPosts } from './GroupPosts';
 
+export const GroupSkeleton = () => (
+  <div className="flex flex-col gap-4">
+    <CardSkeleton />
+    <PostSkeleton />
+  </div>
+);
+
 type Tab = 'posts' | 'about' | 'members' | 'images' | 'manage';
 
 /** Trang của một hội nhóm; thẻ đang mở nằm trên địa chỉ (?tab=) để thông báo dẫn thẳng tới. */
@@ -28,7 +34,8 @@ export function GroupView({ id }: { id: string }) {
   const router = useRouter();
   const wanted = useSearchParams().get('tab');
   const [dialog, setDialog] = useState<'edit' | 'disband' | null>(null);
-  const { data: group, error } = useGroup(id);
+  const q = useGroup(id);
+  const group = q.data;
 
   // Vừa bị mời ra, hoặc nhóm vừa bị giải tán hay ẩn: việc đầu tiên bị từ chối thì xem lại nhóm để trang chuyển sang màn
   // đúng. Đang tải nhóm thì thôi, vì chính lần tải đó có thể là việc bị từ chối (gọi lại sẽ lặp mãi).
@@ -41,16 +48,21 @@ export function GroupView({ id }: { id: string }) {
   );
 
   // Lỗi mạng khi tải lại thì giữ trang đang xem; nhóm không còn (hoặc không còn quyền) thì báo ngay.
-  if (error && (!group || (error instanceof ApiError && error.status === 404)))
+  if (!group || isDenied(q.error))
     return (
-      <Card className="flex flex-col items-start gap-3 p-4">
-        <ErrorNote>{errorMessage(error, 'Không tải được nhóm.')}</ErrorNote>
-        <Link href="/groups" className="flex min-h-11 items-center font-semibold text-info hover:underline">
-          Về trang Hội nhóm
-        </Link>
-      </Card>
+      <LoadState
+        q={{ ...q, data: undefined }}
+        label="Đang tải nhóm…"
+        message="Không tải được nhóm."
+        back={
+          <Link href="/groups" className="flex min-h-11 items-center font-semibold text-info hover:underline">
+            Về trang Hội nhóm
+          </Link>
+        }
+      >
+        <GroupSkeleton />
+      </LoadState>
     );
-  if (!group) return <PostSkeleton />;
 
   const waiting = group.pendingMembers + group.pendingPosts;
   const items: { value: Tab; label: string }[] = [

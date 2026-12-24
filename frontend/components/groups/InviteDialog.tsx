@@ -1,15 +1,17 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
-import type { Page, PersonDto, SocialGroupDto } from '@utt/shared';
-import { Search } from 'lucide-react';
+import type { PersonDto, SocialGroupDto } from '@utt/shared';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
+import { LoadState } from '@/components/ui/LoadState';
+import { PersonRow } from '@/components/ui/PersonRow';
+import { SearchField } from '@/components/ui/SearchField';
+import { RowSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { useDebounced } from '@/lib/debounce';
 import { useModalDialog } from '@/lib/dialog';
-import { PersonRow } from './MemberList';
+import { usePeople } from '@/lib/people';
 
 /** Tìm người theo tên hoặc mã sinh viên rồi mời vào nhóm. */
 export function InviteDialog({ group, onClose }: { group: SocialGroupDto; onClose: () => void }) {
@@ -18,19 +20,19 @@ export function InviteDialog({ group, onClose }: { group: SocialGroupDto; onClos
   const term = useDebounced(q.trim());
   const [invited, setInvited] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
-  const people = useQuery({
-    queryKey: ['search', 'people', term],
-    queryFn: () => apiFetch<Page<PersonDto>>(`/search/people?q=${encodeURIComponent(term)}`),
-    enabled: !!term,
-  });
+  const [busy, setBusy] = useState<string | null>(null);
+  const people = usePeople(term);
 
   async function invite(p: PersonDto) {
     setError(null);
+    setBusy(p.id);
     try {
       await apiFetch(`/groups/${group.id}/invites`, { method: 'POST', body: JSON.stringify({ userId: p.id }) });
       setInvited((s) => new Set(s).add(p.id));
     } catch (e) {
       setError(errorMessage(e, 'Không mời được người này.'));
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -38,19 +40,19 @@ export function InviteDialog({ group, onClose }: { group: SocialGroupDto; onClos
     <dialog ref={ref} aria-label="Mời vào nhóm" onClose={onClose} className="modal">
       <div className="flex flex-col gap-3">
         <h2 className="text-lg font-bold text-brand">Mời vào nhóm</h2>
-        <label className="flex items-center gap-2 rounded-full bg-hover px-3 focus-within:ring-2 focus-within:ring-info">
-          <Search size={18} aria-hidden className="text-muted" />
-          <input
-            type="search"
-            aria-label="Tìm người để mời"
-            placeholder="Tên hoặc mã sinh viên"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            className="min-h-11 min-w-0 flex-1 bg-transparent text-base focus:outline-none"
-          />
-        </label>
+        <SearchField
+          label="Tìm người để mời"
+          placeholder="Tên hoặc mã sinh viên"
+          value={q}
+          onChange={setQ}
+          className="bg-hover"
+        />
         {error && <ErrorNote>{error}</ErrorNote>}
-        {people.isError && <ErrorNote>{errorMessage(people.error, 'Không tìm được.')}</ErrorNote>}
+        {term && (
+          <LoadState compact q={people} label="Đang tìm…" message="Không tìm được.">
+            <RowSkeleton rows={2} />
+          </LoadState>
+        )}
         {people.data?.items.length === 0 && <p className="text-muted">Không tìm thấy ai.</p>}
         <ul aria-label="Kết quả tìm" className="flex max-h-80 flex-col divide-y divide-line overflow-y-auto">
           {people.data?.items.map((p) => (
@@ -58,7 +60,13 @@ export function InviteDialog({ group, onClose }: { group: SocialGroupDto; onClos
               {invited.has(p.id) ? (
                 <span className="px-2 font-semibold text-muted">Đã mời</span>
               ) : (
-                <Button aria-label={`Mời ${p.name}`} onClick={() => void invite(p)}>
+                <Button
+                  busy={busy === p.id}
+                  busyLabel=""
+                  disabled={!!busy}
+                  aria-label={`Mời ${p.name}`}
+                  onClick={() => void invite(p)}
+                >
                   Mời
                 </Button>
               )}

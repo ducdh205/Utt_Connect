@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { TOPIC_LABELS, type PostDto, type ReactionDto, type ReactionKind, type SocialGroupDto } from '@utt/shared';
+import { TOPIC_LABELS, type PostDto, type ReactionDto, type ReactionKind } from '@utt/shared';
 import { Check, ChevronRight, MessageCircle, Pencil, Pin, PinOff, X } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -12,7 +12,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { ImageGrid } from '@/components/ui/ImageGrid';
 import { ApiError, apiFetch, errorMessage } from '@/lib/api';
-import { groupKey, refreshGroup, refreshGroupInfo } from '@/lib/groups';
+import { refreshGroup, refreshGroupInfo, useGroup } from '@/lib/groups';
 import { patchPost, removePost } from '@/lib/post-cache';
 import { formatDateTime, formatRelative } from '@/lib/time';
 import { CommentSection } from './CommentSection';
@@ -157,7 +157,6 @@ export function PostCard({
     ? { label: 'Bỏ ghim', icon: <PinOff size={18} aria-hidden />, onSelect: () => runModerate('pin', 'DELETE') }
     : { label: 'Ghim bài', icon: <Pin size={18} aria-hidden />, onSelect: () => runModerate('pin') };
   const action = 'flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg font-semibold transition-transform duration-(--t-press) hover:bg-hover active:scale-[0.96]';
-  const banned = !!post.group && qc.getQueryData<SocialGroupDto>(groupKey(post.group.id))?.myStatus === 'BANNED';
 
   if (replacedBy)
     return (
@@ -375,9 +374,14 @@ export function PostCard({
           onCommented={() => update((p) => ({ ...p, commentCount: p.commentCount + 1 }))}
         />
       )}
-      {showComments && !waiting && !post.canInteract && !banned && (
-        <p className="px-4 pb-3 text-sm text-muted">Vào nhóm để bình luận.</p>
-      )}
+      {showComments && !waiting && !post.canInteract && post.group && <JoinToComment groupId={post.group.id} />}
     </Card>
   );
+}
+
+/** Người bị cấm thì không mời: bài mở từ tìm kiếm không cho biết điều đó nên phải hỏi nhóm. */
+function JoinToComment({ groupId }: { groupId: string }) {
+  const { data: group } = useGroup(groupId);
+  if (!group || group.myStatus === 'BANNED') return null;
+  return <p className="px-4 pb-3 text-sm text-muted">Vào nhóm để bình luận.</p>;
 }

@@ -16,7 +16,7 @@ export function PinnedBar({
   testId?: string;
 }) {
   return (
-    <div data-testid={testId} className="flex shrink-0 flex-col bg-accent-soft px-4 text-accent-ink">
+    <div data-testid={testId} className="flex shrink-0 flex-col bg-brand-soft px-4 text-brand">
       <button
         type="button"
         aria-expanded={open}

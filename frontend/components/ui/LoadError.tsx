@@ -12,7 +12,7 @@ export function LoadError({
   message: string;
   onRetry: () => void;
   retrying?: boolean;
-  /** Một hàng, không hình: dùng ở cuối danh sách để nút không bị khuất dưới mép màn hình. */
+  /** Một hàng, không hình: dùng ở cuối danh sách (để nút không bị khuất dưới mép màn hình) hoặc bên trong thẻ khác. */
   compact?: boolean;
 }) {
   return (

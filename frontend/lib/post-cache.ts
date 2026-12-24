@@ -3,8 +3,8 @@ import type { Page, PostDto } from '@utt/shared';
 
 export type PostPages = InfiniteData<Page<PostDto>, string | undefined>;
 
-/** Danh sách bài đang nhớ: bảng tin (theo chủ đề), trang cá nhân và hội nhóm. */
-const LISTS = [['feed'], ['user-posts'], ['group-posts']];
+/** Danh sách bài đang nhớ: bảng tin (theo chủ đề), trang cá nhân, hội nhóm và trang chính thức. */
+const LISTS = [['feed'], ['user-posts'], ['group-posts'], ['page-posts']];
 
 function mapItems(qc: QueryClient, change: (items: PostDto[]) => PostDto[]) {
   for (const queryKey of LISTS)

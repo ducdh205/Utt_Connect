@@ -13,6 +13,7 @@ import { PostList } from '@/components/feed/PostList';
 import { PostComposer } from '@/components/feed/PostComposer';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { Avatar } from '@/components/ui/Avatar';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { loadFailed, LoadState } from '@/components/ui/LoadState';
@@ -75,6 +76,8 @@ export function ProfileView({ id }: { id: string }) {
     void qc.invalidateQueries({ queryKey: ['user-posts', id] });
   }
 
+  const head = 'flex flex-col items-center gap-3 px-4 pb-4 lg:flex-row lg:items-end lg:gap-4 lg:px-8';
+
   if (loadFailed(q)) {
     return (
       <div className="mx-auto max-w-[680px] px-4 pt-4">
@@ -97,7 +100,7 @@ export function ProfileView({ id }: { id: string }) {
       <div className="bg-surface">
         <div className="mx-auto max-w-[1000px]">
           <div className="relative">
-            <div className="aspect-[3/1] max-h-[360px] w-full overflow-hidden bg-linear-to-br from-brand to-av6 lg:rounded-b-lg">
+            <div className="aspect-[3/1] max-h-[360px] w-full overflow-hidden bg-linear-to-br from-av1 to-av6 lg:rounded-b-lg">
               {profile?.coverUrl && <img src={profile.coverUrl} alt="Ảnh bìa" className="h-full w-full object-cover" />}
             </div>
             {isMe && (
@@ -110,72 +113,66 @@ export function ProfileView({ id }: { id: string }) {
               />
             )}
           </div>
-          <div className="flex flex-col items-center gap-3 px-4 pb-4 lg:flex-row lg:items-end lg:gap-4 lg:px-8">
-            <div className="relative -mt-16 lg:-mt-10">
-              {profile ? (
+          {profile ? (
+            <div className={head}>
+              <div data-testid="profile-avatar" className="relative -mt-[64px] lg:-mt-[40px]">
                 <Avatar name={profile.name} id={profile.id} src={profile.avatarUrl} size="hero" ring />
-              ) : (
-                <Skeleton className="h-32 w-32 rounded-full lg:h-40 lg:w-40" />
-              )}
-              {isMe && (
-                <ImageButton
-                  kind="avatar"
-                  label="Đổi ảnh đại diện"
-                  save={saveImage('avatarId')}
-                  onError={setNote}
-                  className="absolute right-1 bottom-1"
-                />
-              )}
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-1 lg:items-start lg:pb-2">
-              {profile ? (
-                <h1 className="text-center text-3xl font-bold text-ink lg:text-left">{profile.name}</h1>
-              ) : (
-                <Skeleton className="h-8 w-56" />
-              )}
-              {profile && (
+                {isMe && (
+                  <ImageButton
+                    kind="avatar"
+                    label="Đổi ảnh đại diện"
+                    save={saveImage('avatarId')}
+                    onError={setNote}
+                    className="absolute right-1 bottom-1"
+                  />
+                )}
+              </div>
+              <div className="flex max-w-full min-w-0 flex-1 flex-col items-center gap-1 lg:items-start lg:pb-2">
+                <h1 className="max-w-full text-center text-3xl font-bold break-words text-ink lg:text-left">
+                  {profile.name}
+                </h1>
                 <p className="text-center text-muted lg:text-left">
                   <span>{ROLE_LABELS[profile.role]}</span>
                   {profile.department && <span> · {profile.department.name}</span>}
                 </p>
-              )}
-              {profile && <BadgeChips userId={profile.id} />}
+                <BadgeChips userId={profile.id} />
+              </div>
+              <div className="flex items-center gap-2 lg:pb-3">
+                {isMe ? (
+                  <Button variant="quiet" onClick={() => setEditing(true)}>
+                    <Pencil size={18} aria-hidden />
+                    Chỉnh sửa trang cá nhân
+                  </Button>
+                ) : (
+                  !blocked && (
+                    <>
+                      <Button busy={busy} busyLabel="Đang mở…" onClick={() => void message()}>
+                        <MessageCircle size={18} aria-hidden />
+                        Nhắn tin
+                      </Button>
+                      <SafetyMenu
+                        targetType="USER"
+                        targetId={profile.id}
+                        noun="người dùng"
+                        block={{ userId: profile.id, name: profile.name }}
+                        onBlocked={() => setBlocked(true)}
+                      />
+                    </>
+                  )
+                )}
+              </div>
             </div>
-            <div className="flex items-center gap-2 lg:pb-3">
-              {isMe ? (
-                <button
-                  type="button"
-                  onClick={() => setEditing(true)}
-                  className="flex min-h-10 items-center gap-2 rounded-lg bg-hover px-4 font-semibold text-ink"
-                >
-                  <Pencil size={18} aria-hidden />
-                  Chỉnh sửa trang cá nhân
-                </button>
-              ) : (
-                profile &&
-                !blocked && (
-                  <>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void message()}
-                      className="flex min-h-10 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-on-accent disabled:opacity-50"
-                    >
-                      <MessageCircle size={18} aria-hidden />
-                      Nhắn tin
-                    </button>
-                    <SafetyMenu
-                      targetType="USER"
-                      targetId={profile.id}
-                      noun="người dùng"
-                      block={{ userId: profile.id, name: profile.name }}
-                      onBlocked={() => setBlocked(true)}
-                    />
-                  </>
-                )
-              )}
-            </div>
-          </div>
+          ) : (
+            <LoadState q={q} label="Đang tải hồ sơ…" message="Không tải được hồ sơ.">
+              <div aria-hidden className={head}>
+                <Skeleton className="relative -mt-[64px] size-[128px] rounded-full ring-4 ring-surface lg:-mt-[40px] lg:size-[160px]" />
+                <div className="flex flex-col items-center gap-2 lg:items-start lg:pb-3">
+                  <Skeleton className="h-8 w-56" />
+                  <Skeleton className="h-4 w-40" />
+                </div>
+              </div>
+            </LoadState>
+          )}
           <div className="mx-4 border-t border-line lg:mx-8">
             <Tabs<Tab>
               label="Mục trên trang cá nhân"
@@ -196,7 +193,11 @@ export function ProfileView({ id }: { id: string }) {
             <ErrorNote>{note}</ErrorNote>
           </div>
         )}
-        {blocked && <p role="status">Bạn đã chặn người này.</p>}
+        {blocked && (
+          <Card role="status" className="p-4">
+            Bạn đã chặn người này.
+          </Card>
+        )}
         {profile && (tab === 'about' || tab === 'posts') && (
           <Card
             as="aside"
@@ -209,13 +210,9 @@ export function ProfileView({ id }: { id: string }) {
               isMe && <p className="text-center text-muted">Thêm vài dòng giới thiệu về bạn.</p>
             )}
             {isMe && (
-              <button
-                type="button"
-                onClick={() => setEditing(true)}
-                className="min-h-10 rounded-lg bg-hover font-semibold text-ink"
-              >
+              <Button variant="quiet" onClick={() => setEditing(true)}>
                 {profile.bio ? 'Chỉnh sửa tiểu sử' : 'Thêm tiểu sử'}
-              </button>
+              </Button>
             )}
             <ul className="flex flex-col gap-2 text-ink">
               {profile.department && (
@@ -266,7 +263,6 @@ export function ProfileView({ id }: { id: string }) {
       {isMe && profile && (
         <EditProfileDialog open={editing} profile={profile} onClose={() => setEditing(false)} onSaved={saved} />
       )}
-      {!profile && <span className="sr-only">Đang tải...</span>}
     </div>
   );
 }

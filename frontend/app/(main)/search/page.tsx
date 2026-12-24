@@ -1,15 +1,18 @@
 'use client';
 
-import { Search } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { TABS, type Tab, enc, SearchResults } from '@/components/search/SearchResults';
+import { Card } from '@/components/ui/Card';
+import { SearchField } from '@/components/ui/SearchField';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { Tabs } from '@/components/ui/Tabs';
 import { useDebounced } from '@/lib/debounce';
 
 function SearchView() {
   const params = useSearchParams();
   const [q, setQ] = useState(() => params.get('q') ?? '');
-  const tab = (TABS.find((t) => t.id === params.get('tab'))?.id ?? 'all') as Tab;
+  const tab = (TABS.find((t) => t.value === params.get('tab'))?.value ?? 'all') as Tab;
   // Tìm lại khi gõ ở ô tìm kiếm ở menu trái trong lúc đang ở trang này.
   useEffect(() => {
     const v = params.get('q');
@@ -33,33 +36,17 @@ function SearchView() {
           go({});
         }}
       >
-        <label className="flex min-h-11 items-center gap-2 rounded-full bg-surface px-4 focus-within:ring-2 focus-within:ring-info">
-          <Search size={18} aria-hidden className="text-muted" />
-          <input
-            type="search"
-            aria-label="Tìm người, bài viết, hội nhóm, tin bán, tin nhắn"
-            placeholder="Tìm người, bài viết, hội nhóm, tin bán…"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            autoFocus
-            className="min-h-11 flex-1 bg-transparent text-base text-ink focus:outline-none"
-          />
-        </label>
+        <SearchField
+          label="Tìm người, bài viết, hội nhóm, tin bán, tin nhắn"
+          placeholder="Tìm người, bài viết, hội nhóm, tin bán…"
+          value={q}
+          onChange={setQ}
+          autoFocus
+        />
       </form>
-      <div role="tablist" aria-label="Loại kết quả" className="flex gap-2 overflow-x-auto">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            type="button"
-            aria-selected={tab === t.id}
-            onClick={() => go({ tab: t.id })}
-            className={`min-h-9 shrink-0 rounded-full px-4 font-semibold ${tab === t.id ? 'bg-brand-soft text-brand' : 'bg-surface text-ink hover:bg-hover'}`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Card className="more-right overflow-hidden">
+        <Tabs label="Loại kết quả" items={[...TABS]} value={tab} onChange={(t) => go({ tab: t })} />
+      </Card>
       {!term ? (
         <p className="text-muted">
           Gõ tên bạn bè, mã sinh viên, nội dung bài viết, tên nhóm, món đồ cần mua hoặc câu trong tin nhắn. Không cần gõ
@@ -74,7 +61,7 @@ function SearchView() {
 
 export default function SearchPage() {
   return (
-    <Suspense fallback={<p className="text-muted">Đang tải...</p>}>
+    <Suspense fallback={<Skeleton className="h-11 w-full rounded-full" />}>
       <SearchView />
     </Suspense>
   );

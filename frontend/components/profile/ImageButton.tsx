@@ -61,7 +61,8 @@ export function ImageButton({
         title={uploading ? 'Ngừng tải' : label}
         disabled={busy && !uploading}
         onClick={() => (uploading ? cancel() : input.current?.click())}
-        className={`flex items-center gap-2 rounded-full bg-hover font-semibold text-ink ${kind === 'avatar' && !busy ? 'h-11 w-11 justify-center' : 'min-h-11 px-3'} ${className}`}
+        // Cỡ nút tính bằng px: nằm đè lên ảnh nên chữ phóng to cũng không được che hết ảnh.
+        className={`flex items-center justify-center gap-2 rounded-full bg-hover font-semibold text-ink ${kind === 'avatar' && !busy ? 'size-[44px]' : 'min-h-[44px] min-w-[44px] px-3'} ${className}`}
       >
         {uploading ? <X size={20} aria-hidden /> : <Camera size={20} aria-hidden />}
         {busy ? (

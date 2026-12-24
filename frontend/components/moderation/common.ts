@@ -1,4 +1,4 @@
-import { type ReportTargetType } from '@utt/shared';
+import { type ReportDto, type ReportTargetType } from '@utt/shared';
 
 export const TARGET_LABELS: Record<ReportTargetType, string> = {
   POST: 'Bài viết',
@@ -19,6 +19,7 @@ export const reportsKey = ['mod-reports'] as const;
 
 export const restrictionsKey = ['mod-restrictions'] as const;
 
-export const buttonClass = 'min-h-11 rounded-lg px-4 font-bold disabled:opacity-50';
+/** Các báo cáo cùng khóa này là về cùng một nội dung. */
+export const targetKey = (r: ReportDto) => `${r.targetType}:${r.targetId}`;
 
-export const fieldClass = 'min-h-11 rounded-lg border border-line bg-surface px-3 text-base text-ink';
+export const fieldClass = 'min-h-11 rounded-lg border border-field bg-surface px-3 text-base text-ink';

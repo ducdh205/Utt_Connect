@@ -147,3 +147,52 @@ for (const [width, size] of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 }
+
+test('chữ phóng to 200% ở 375px: các trang còn lại không tràn ngang, chữ thông báo không xuống dòng từng từ', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 375, height: 800 });
+  await loginDemo(page, 'sv1@demo.test');
+  const me = (await (await page.request.get('/api/me')).json()) as { id: string };
+  const made = await page.request.post('/api/groups', { data: { name: `Nhóm chữ to ${Date.now()}`, visibility: 'PUBLIC' } });
+  const group = `/groups/${((await made.json()) as { id: string }).id}`;
+  const post = { data: { topic: 'LIFE', body: `Bài chữ to ${Date.now()}` } };
+  const id = ((await (await page.request.post('/api/posts', post)).json()) as { id: string }).id;
+  await page.route(/\/api\/notifications\?/, (r) =>
+    r.fulfill({ json: { items: [{ id: 'n', type: 'section.closing', payload: { title: 'Nhập môn công nghệ phần mềm sắp đóng', body: 'Còn 14 ngày', url: '/' }, readAt: null, createdAt: new Date().toISOString() }], nextCursor: null, unreadCount: 1 } }),
+  );
+  await page.route('**/api/pages/p1**', (r) => r.fulfill({ json: { id: 'p1', name: 'Đoàn thanh niên trường', kind: 'CLUB', isAdmin: true } }));
+  await page.route('**/api/pages/p1/posts**', (r) => r.fulfill({ json: { items: [], nextCursor: null } }));
+  await page.route('**/api/pages/p1/events**', (r) =>
+    r.fulfill({ json: { items: [{ id: 'e', pageId: 'p1', title: 'Ngày hội việc làm', place: 'Hội trường A', startsAt: '2027-01-01T00:00:00Z', attendeeCount: 3, attending: false }], nextCursor: null } }),
+  );
+  await page.route('**/members?status=REQUESTED**', (r) =>
+    r.fulfill({ json: { items: [{ user: { id: 'u', name: 'Nguyễn Thị Phương Quỳnh' }, role: 'MEMBER', status: 'REQUESTED' }], nextCursor: null } }),
+  );
+  const fits = async (paths: string[]) => {
+    for (const path of paths) {
+      await page.goto(path);
+      await page.addStyleTag({ content: 'html { font-size: 200% }' });
+      await page.waitForLoadState('networkidle');
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeAttached();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(375);
+    }
+  };
+  await fits(['/notifications']);
+  expect((await page.getByText('Nhập môn công nghệ').boundingBox())!.width).toBeGreaterThan(180);
+  await fits([`/u/${me.id}`]);
+  // Ảnh đại diện không trồi lên trên ảnh bìa, chui vào dưới thanh trên.
+  const bar = (await page.getByTestId('topbar').boundingBox())!;
+  const avatar = (await page.getByTestId('profile-avatar').boundingBox())!;
+  expect(avatar.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  // Nút máy ảnh không che gần hết ảnh.
+  const camera = (await page.getByRole('button', { name: 'Đổi ảnh đại diện' }).boundingBox())!;
+  expect(camera.width).toBeLessThan(avatar.width / 2);
+  await fits(['/people?q=nguyen', '/search', '/search?q=nguyen', `/?post=${id}`, '/groups', group, `${group}?tab=about`, `${group}?tab=members`, `${group}?tab=manage`, '/menu', '/settings', '/pages/p1']);
+  await loginDemo(page, 'admin@demo.test');
+  await page.request.post('/api/reports', { data: { targetType: 'POST', targetId: id, reason: 'Nội dung rác' } });
+  await fits(['/moderation', '/admin']);
+  await page.getByLabel('Tìm người dùng').fill('nguyen');
+  await page.getByRole('button', { name: 'Tìm', exact: true }).click();
+  await expect(page.getByTestId('role-user').first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), 'kết quả tìm người dùng').toBeLessThanOrEqual(375);
+});

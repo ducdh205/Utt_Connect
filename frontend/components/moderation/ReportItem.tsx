@@ -3,24 +3,26 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReportDto } from '@utt/shared';
 import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { formatRelative } from '@/lib/time';
-import { reportsKey, restrictionsKey, TARGET_LABELS, buttonClass, fieldClass } from './common';
+import { reportsKey, restrictionsKey, TARGET_LABELS, fieldClass } from './common';
 import { ReportContext } from './ReportContext';
 import { RestrictForm } from './RestrictForm';
 import { TargetPreview } from './TargetPreview';
 
 export function ReportItem({ report, others }: { report: ReportDto; others: ReportDto[] }) {
   const qc = useQueryClient();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [restricting, setRestricting] = useState(false);
   const [note, setNote] = useState('');
   const canHide = report.targetType !== 'USER';
 
   async function act(path: string, body: object) {
-    setBusy(true);
+    setBusy(path);
     setError(null);
     try {
       await apiFetch(`/moderation/reports/${report.id}/${path}`, {
@@ -39,24 +41,24 @@ export function ReportItem({ report, others }: { report: ReportDto; others: Repo
       void qc.invalidateQueries({ queryKey: ['feed'] });
       await qc.invalidateQueries({ queryKey: reportsKey });
       await qc.invalidateQueries({ queryKey: restrictionsKey });
+      // Thẻ còn lại chỉ khi vừa có báo cáo mới về cùng nội dung.
+      setNote('');
     } catch (e) {
       setError(errorMessage(e, 'Không xử lý được báo cáo.'));
-      setBusy(false);
+    } finally {
+      setBusy(null);
     }
   }
 
   const reporters = [report, ...others];
   return (
-    <li
-      data-testid="report"
-      className="flex flex-col gap-2 rounded-2xl bg-surface p-4"
-    >
+    <Card as="li" data-testid="report" className="flex flex-col gap-2 p-4">
       <p className="flex flex-wrap items-center gap-x-2">
         <span className="rounded-full border border-info px-2 text-sm text-ink">
           {TARGET_LABELS[report.targetType]}
         </span>
         {others.length > 0 && (
-          <span className="rounded-full bg-accent px-2 text-sm font-bold text-on-accent">
+          <span className="rounded-full bg-brand-soft px-2 text-sm font-bold text-brand">
             {reporters.length} lượt báo cáo
           </span>
         )}
@@ -94,38 +96,34 @@ export function ReportItem({ report, others }: { report: ReportDto; others: Repo
       <RestrictForm
         hidden={!restricting}
         canHide={canHide}
-        busy={busy}
+        busy={busy === 'restrict'}
+        disabled={!!busy}
         onSubmit={(input) => void act('restrict', input)}
       />
       <div className="flex flex-wrap gap-2">
         {canHide && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void act('hide', {})}
-            className={`${buttonClass} bg-accent text-on-accent`}
-          >
+          <Button busy={busy === 'hide'} busyLabel="" disabled={!!busy} onClick={() => void act('hide', {})}>
             Ẩn
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
-          disabled={busy}
+        <Button
+          variant="outline"
+          disabled={!!busy}
           aria-expanded={restricting}
           onClick={() => setRestricting((v) => !v)}
-          className={`${buttonClass} border border-brand bg-surface text-brand`}
         >
           Hạn chế
-        </button>
-        <button
-          type="button"
-          disabled={busy}
+        </Button>
+        <Button
+          variant="quiet"
+          busy={busy === 'dismiss'}
+          busyLabel=""
+          disabled={!!busy}
           onClick={() => void act('dismiss', {})}
-          className={`${buttonClass} border border-line bg-surface text-ink`}
         >
           Bỏ qua
-        </button>
+        </Button>
       </div>
-    </li>
+    </Card>
   );
 }

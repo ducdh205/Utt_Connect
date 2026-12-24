@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ImageButton } from '@/components/profile/ImageButton';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
@@ -16,9 +17,6 @@ import { canInvite, forgetGroup, refreshGroup, refreshGroupInfo } from '@/lib/gr
 import { InviteDialog } from './InviteDialog';
 
 const VISIBILITY_ICONS = { PUBLIC: Globe, PRIVATE: Lock, SECRET: EyeOff };
-const primary =
-  'flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-on-accent disabled:opacity-50';
-const plain = 'flex min-h-11 items-center gap-2 rounded-lg bg-hover px-4 font-semibold text-ink disabled:opacity-50';
 
 /** Ảnh bìa, tên, số thành viên và các nút vào, rời, mời. `children` là hàng thẻ. */
 export function GroupHeader({
@@ -38,7 +36,7 @@ export function GroupHeader({
 }) {
   const qc = useQueryClient();
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'join' | 'leave' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -53,9 +51,9 @@ export function GroupHeader({
     await forgetGroup(qc, g.id);
   }
 
-  async function run(work: () => Promise<unknown>) {
+  async function run(what: 'join' | 'leave', work: () => Promise<unknown>) {
     if (busy) return;
-    setBusy(true);
+    setBusy(what);
     setError(null);
     try {
       await work();
@@ -64,12 +62,12 @@ export function GroupHeader({
       // Lỗi thường là do trang đã cũ (vừa được duyệt, vừa bị cấm): tải lại để các nút đúng.
       await refreshGroupInfo(qc, g.id);
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   const join = () =>
-    run(async () => {
+    run('join', async () => {
       await apiFetch(`/groups/${g.id}/join`, { method: 'POST' });
       void qc.resetQueries({ queryKey: ['feed'] });
       await refreshGroup(qc, g.id);
@@ -78,7 +76,7 @@ export function GroupHeader({
   return (
     <Card as="section">
       <div className="relative">
-        <div className="flex aspect-[5/2] max-h-60 w-full items-center justify-center overflow-hidden rounded-t-lg bg-linear-to-br from-av1 to-av3 text-white">
+        <div className="flex aspect-[5/2] max-h-60 w-full items-center justify-center overflow-hidden rounded-t-2xl bg-linear-to-br from-av1 to-av3 text-white">
           {g.coverUrl ? (
             <img src={g.coverUrl} alt="Ảnh bìa" className="h-full w-full object-cover" />
           ) : (
@@ -94,7 +92,7 @@ export function GroupHeader({
               await refreshGroup(qc, g.id);
             }}
             onError={setError}
-            className="absolute right-3 bottom-3 min-h-11 min-w-11 justify-center"
+            className="absolute right-3 bottom-3"
           />
         )}
       </div>
@@ -126,26 +124,26 @@ export function GroupHeader({
         {g.myStatus === 'REQUESTED' && <p className="text-ink">Yêu cầu của bạn đang chờ trưởng hoặc phó nhóm duyệt.</p>}
         <div className="flex flex-wrap items-center gap-2 empty:hidden">
           {(g.myStatus === null || g.myStatus === 'INVITED') && (
-            <button type="button" disabled={busy} onClick={() => void join()} className={primary}>
+            <Button busy={busy === 'join'} disabled={!!busy} onClick={() => void join()}>
               <UserPlus size={18} aria-hidden />
               {g.myStatus === null && g.visibility !== 'PUBLIC' ? 'Xin vào nhóm' : 'Vào nhóm'}
-            </button>
+            </Button>
           )}
           {(g.myStatus === 'INVITED' || g.myStatus === 'REQUESTED') && (
-            <button type="button" disabled={busy} onClick={() => void run(leave)} className={plain}>
+            <Button variant="quiet" busy={busy === 'leave'} disabled={!!busy} onClick={() => void run('leave', leave)}>
               {g.myStatus === 'INVITED' ? 'Từ chối' : 'Hủy yêu cầu'}
-            </button>
+            </Button>
           )}
           {canInvite(g) && (
-            <button type="button" onClick={() => setInviting(true)} className={primary}>
+            <Button onClick={() => setInviting(true)}>
               <UserPlus size={18} aria-hidden />
               Mời bạn bè
-            </button>
+            </Button>
           )}
           {waiting > 0 && (
-            <button type="button" onClick={onManage} className={plain}>
+            <Button variant="quiet" onClick={onManage}>
               {waiting} việc chờ duyệt
-            </button>
+            </Button>
           )}
         </div>
       </div>

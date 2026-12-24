@@ -24,9 +24,9 @@ const WIDE = /^\/(market$|classes(\/|$))/;
 
 /**
  * Trang chỉ mờ vào, không trượt: có phần tử position: fixed (khung tin, nút "+") thì trượt sẽ kéo cả phần tử đó đi theo;
- * trang của một lớp thì bìa tràn viền đang nở ra, trượt làm trang tràn ngang và trình duyệt bỏ hiệu ứng nở.
+ * trang của một lớp và trang cá nhân có bìa tràn viền thì trượt làm trang tràn ngang (và trình duyệt bỏ hiệu ứng bìa nở).
  */
-const FADE_ONLY = /^\/((chat|market|community)(\/|$)|classes\/)/;
+const FADE_ONLY = /^\/((chat|market|community)(\/|$)|(classes|u)\/)/;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
