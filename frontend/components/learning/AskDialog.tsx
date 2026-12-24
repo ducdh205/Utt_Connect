@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { QUESTION_BODY_MAX, QUESTION_TITLE_MAX, type QuestionDto } from '@utt/shared';
+import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { useModalDialog } from '@/lib/dialog';
@@ -46,12 +47,7 @@ export function AskDialog({
   }
 
   return (
-    <dialog
-      ref={ref}
-      aria-label="Đặt câu hỏi"
-      onClose={onClose}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface p-4 text-ink backdrop:bg-black/50"
-    >
+    <dialog ref={ref} aria-label="Đặt câu hỏi" onClose={onClose} className="modal">
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
         <h2 className="text-lg font-bold text-brand">Đặt câu hỏi</h2>
         <label className="flex flex-col gap-1">
@@ -61,7 +57,7 @@ export function AskDialog({
             onChange={(e) => setTitle(e.target.value)}
             maxLength={QUESTION_TITLE_MAX}
             required
-            className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base text-ink"
+            className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base text-ink"
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -72,25 +68,23 @@ export function AskDialog({
             maxLength={QUESTION_BODY_MAX}
             rows={5}
             required
-            className="rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink"
+            className="rounded-lg border border-field bg-surface px-3 py-2 text-base text-ink"
           />
         </label>
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-11 flex-1 rounded-lg border border-brand bg-surface px-4 font-bold text-brand"
-          >
+          <Button variant="outline" disabled={busy} onClick={onClose} className="flex-1">
             Hủy
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
-            disabled={busy || !title.trim() || !body.trim()}
-            className="min-h-11 flex-1 rounded-lg bg-accent px-4 font-bold text-on-accent disabled:opacity-50"
+            busy={busy}
+            busyLabel="Đang đăng…"
+            disabled={!title.trim() || !body.trim()}
+            className="flex-1"
           >
             Đăng câu hỏi
-          </button>
+          </Button>
         </div>
       </form>
     </dialog>

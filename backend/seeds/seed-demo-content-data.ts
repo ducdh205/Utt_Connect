@@ -1,4 +1,6 @@
-/** Nội dung tiếng Việt cho seed demo: bài viết, tin nhắn, tài liệu, tin bán. Dữ liệu hoàn toàn giả. */
+import type { CommunityKind, CommunitySide, GroupVisibility, PayUnit, Topic } from '@utt/shared';
+
+/** Nội dung tiếng Việt cho seed demo: bài viết, tin nhắn, tài liệu, tin bán, bài Cộng đồng. Dữ liệu hoàn toàn giả. */
 
 export const BAD_POST_MARKER = 'Kiếm tiền online, nhận 500k mỗi ngày';
 export const BAD_POST_BODY = `${BAD_POST_MARKER}! Nhắn Zalo 09xx xxx xxx để nhận việc ngay, chuyển trước 200k phí giữ chỗ nhé các bạn.`;
@@ -276,4 +278,128 @@ export const LISTINGS: DemoListing[] = [
   { title: 'Sách Quản trị logistics, bản in mới', price: 60000, category: 'Giáo trình', course: 'KTE1205', sellerNo: 20, daysAgo: 2 },
   { title: 'Áo khoác mùa đông size M, ít mặc', price: 150000, category: 'Quần áo', sellerNo: 21, daysAgo: 1 },
   { title: 'Giáo trình Nhập môn công nghệ phần mềm, bản cũ kèm sơ đồ UML', price: 45000, category: 'Giáo trình', course: 'INT1340', sellerNo: 3, daysAgo: 0 },
+];
+
+interface DemoGroup {
+  name: string;
+  visibility: GroupVisibility;
+  description: string;
+  rules?: string;
+  /** Số của sinh viên (svN): trưởng nhóm, phó nhóm, thành viên. */
+  leaderNo: number;
+  deputyNo?: number;
+  memberNos: number[];
+  /** Đang xin vào, và được mời mà chưa trả lời. */
+  requestNos?: number[];
+  inviteNos?: number[];
+  /** Bài đã lên, cũ trước; bài đầu được ghim. */
+  posts: { authorNo: number; topic: Topic; body: string; daysAgo: number }[];
+  /** Có thì nhóm bật duyệt bài và các bài này đang chờ. */
+  pending?: { authorNo: number; topic: Topic; body: string }[];
+}
+
+/** 4 hội nhóm. sv1 là trưởng nhóm riêng tư, có yêu cầu và bài chờ duyệt; được mời vào nhóm ẩn của sv9. */
+export const GROUPS: DemoGroup[] = [
+  {
+    name: 'Ôn thi Nhập môn công nghệ phần mềm',
+    visibility: 'PRIVATE',
+    description: 'Nhóm tự học của lớp INT1340: chia nhau tóm tắt chương, giải đề cũ và hẹn học chung ở thư viện.',
+    rules: 'Đăng đề thì ghi rõ năm và nguồn.\nKhông đăng bài làm đang trong thời gian thi hay nộp.\nKhông quảng cáo.',
+    leaderNo: 1,
+    deputyNo: 2,
+    memberNos: [3, 4, 5, 6, 8],
+    requestNos: [10, 11],
+    posts: [
+      { authorNo: 1, topic: 'STUDY', body: 'Mọi người đọc nội quy ở thẻ Giới thiệu trước nhé. Lịch học chung: tối thứ ba và thứ năm, 19h, thư viện tầng 2.', daysAgo: 9 },
+      { authorNo: 2, topic: 'STUDY', body: 'Mình tóm tắt xong chương mô hình thác nước và mô hình xoắn ốc, tối nay sẽ mang bản in tới.', daysAgo: 6 },
+      { authorNo: 4, topic: 'QA', body: 'Phần kiểm thử hộp đen có bạn nào có ví dụ dễ hiểu về phân vùng tương đương không?', daysAgo: 3 },
+    ],
+    pending: [{ authorNo: 6, topic: 'STUDY', body: 'Mình có bộ câu hỏi trắc nghiệm tự soạn cho chương 3 và 4, xin phép chia sẻ với nhóm.' }],
+  },
+  {
+    name: 'Hội mê bóng đá UTT',
+    visibility: 'PUBLIC',
+    description: 'Rủ nhau đá bóng cuối tuần, xem bóng và tổ chức giải giao hữu giữa các khoa.',
+    leaderNo: 12,
+    deputyNo: 13,
+    memberNos: [2, 14, 15, 16, 17, 18],
+    posts: [
+      { authorNo: 12, topic: 'EVENT', body: 'Sân cỏ nhân tạo gần trường đã đặt cố định chiều thứ bảy 16h. Ai đá được thì để lại bình luận trước tối thứ sáu.', daysAgo: 10 },
+      { authorNo: 15, topic: 'LIFE', body: 'Đội mình đang thiếu một thủ môn cho trận giao hữu tuần này, ai bắt gôn được không?', daysAgo: 4 },
+    ],
+  },
+  {
+    name: 'Góc nhiếp ảnh sinh viên',
+    visibility: 'PUBLIC',
+    description: 'Khoe ảnh, góp ý cho nhau và rủ đi chụp. Điện thoại hay máy ảnh đều được.',
+    rules: 'Ảnh chụp người khác thì phải được người đó đồng ý.',
+    leaderNo: 19,
+    memberNos: [1, 20, 21, 22],
+    posts: [
+      { authorNo: 19, topic: 'LIFE', body: 'Chủ đề ảnh tháng này: "Một góc sân trường". Mỗi người một tấm, cuối tháng cả nhóm cùng bình chọn.', daysAgo: 8 },
+      { authorNo: 21, topic: 'QA', body: 'Chụp thiếu sáng bằng điện thoại thì mọi người hay chỉnh thế nào cho đỡ nhiễu hạt?', daysAgo: 5 },
+    ],
+  },
+  {
+    name: 'Ban tổ chức đêm nhạc khoa',
+    visibility: 'SECRET',
+    description: 'Nhóm làm việc của ban tổ chức. Chưa công bố chương trình nên đừng chia sẻ ra ngoài.',
+    leaderNo: 9,
+    memberNos: [5, 7, 13],
+    inviteNos: [1],
+    posts: [
+      { authorNo: 9, topic: 'EVENT', body: 'Phân công: tuần này chốt danh sách tiết mục, tuần sau duyệt chương trình lần một.', daysAgo: 7 },
+      { authorNo: 13, topic: 'EVENT', body: 'Phần âm thanh mình đã hỏi được chỗ cho mượn loa và hai micro không dây.', daysAgo: 2 },
+    ],
+  },
+];
+
+export interface DemoCommunityPost {
+  kind: CommunityKind;
+  side?: CommunitySide;
+  title?: string;
+  body: string;
+  course?: string;
+  price?: number;
+  payUnit?: PayUnit;
+  place?: string;
+  /** Mất hoặc nhặt được trước ngày đăng mấy ngày. */
+  lostDaysBefore?: number;
+  /** Tên tệp trong `seeds/images`. */
+  photos?: string[];
+  authorNo: number;
+  daysAgo: number;
+  done?: boolean;
+  savedBySv1?: boolean;
+}
+
+/** Bài Cộng đồng đủ sáu mục. Mã của bài lấy theo thứ tự trong danh sách, nên bài mới chỉ thêm vào cuối. */
+export const COMMUNITY_POSTS: DemoCommunityPost[] = [
+  // Bạn học
+  { kind: 'STUDY_BUDDY', course: 'INT1306', body: 'Mình tìm 2 bạn ôn Cấu trúc dữ liệu và giải thuật cùng, mỗi tối thứ Ba và thứ Năm ngồi ở thư viện. Mình ổn phần danh sách liên kết, còn cây với đồ thị thì đang yếu, bạn nào mạnh phần đó thì tốt quá.', authorNo: 9, daysAgo: 0.3, savedBySv1: true },
+  { kind: 'STUDY_BUDDY', course: 'MAT1101', body: 'Có ai học lại Giải tích 1 kỳ này không? Lập nhóm giải đề cuối kỳ các năm trước với mình, mỗi tuần hai đề rồi chữa cho nhau. Học qua mạng cũng được.', authorNo: 12, daysAgo: 1.4 },
+  { kind: 'STUDY_BUDDY', course: 'INT1340', body: 'Nhóm mình làm bài tập lớn Nhập môn công nghệ phần mềm, đề tài quản lý phòng máy, đang có 3 người và cần thêm 1 bạn vẽ sơ đồ, viết tài liệu. Tuần nào cũng họp chiều thứ Bảy ở trường.', authorNo: 1, daysAgo: 2.6 },
+  { kind: 'STUDY_BUDDY', body: 'Tìm bạn luyện nói tiếng Anh buổi sáng trước giờ học, khoảng 30 phút ở ghế đá sân trường. Trình độ nào cũng được, miễn là đi đều.', authorNo: 16, daysAgo: 4.2 },
+  // Gia sư
+  { kind: 'TUTOR', side: 'OFFER', course: 'INT1319', body: 'Mình năm ba, nhận kèm Cơ sở dữ liệu: viết câu truy vấn, chuẩn hóa, vẽ sơ đồ quan hệ. Kèm tại thư viện hoặc qua mạng, buổi đầu học thử không lấy tiền. Học phí thỏa thuận theo số buổi.', authorNo: 10, daysAgo: 0.8, savedBySv1: true },
+  { kind: 'TUTOR', side: 'OFFER', course: 'MAT1101', body: 'Nhận dạy Giải tích 1 cho các bạn năm nhất, học theo nhóm 2 đến 4 người cho đỡ tốn. Mình soạn bài tập từ dễ tới khó, buổi nào cũng chữa bài cũ trước.', authorNo: 22, daysAgo: 3.5 },
+  { kind: 'TUTOR', side: 'SEEK', course: 'KTE1101', body: 'Mình cần người kèm Kinh tế vi mô khoảng 5 buổi trước kỳ thi, chủ yếu phần co giãn và tối đa hóa lợi nhuận. Rảnh các buổi tối trừ thứ Tư.', authorNo: 14, daysAgo: 1.9 },
+  // Phòng trọ
+  { kind: 'ROOM', side: 'OFFER', title: 'Phòng khép kín 18 m2 gần trường, có điều hòa', body: 'Phòng tầng 3, có cửa sổ thoáng, sẵn giường, bàn học và điều hòa. Điện nước tính theo công tơ riêng. Mình chuyển đi thực tập nên nhượng lại hợp đồng, cọc một tháng cho chủ nhà, xem phòng rồi hãy cọc.', price: 2600000, place: 'Triều Khúc, Thanh Xuân', photos: ['phong-tro.jpg', 'phong-bep.jpg'], authorNo: 13, daysAgo: 0.5, savedBySv1: true },
+  { kind: 'ROOM', side: 'OFFER', title: 'Phòng có bếp riêng, ở được 2 đến 3 người', body: 'Khu bếp tách riêng, có chỗ phơi đồ và chỗ để xe trong nhà. Chủ nhà dễ tính, về muộn báo trước một câu là được. Vào ở được từ đầu tháng sau.', price: 3400000, place: 'Tân Triều, Thanh Trì', photos: ['phong-bep.jpg'], authorNo: 19, daysAgo: 5.1 },
+  { kind: 'ROOM', side: 'SEEK', title: 'Cần thuê phòng dưới 2 triệu, đi bộ tới trường được', body: 'Mình ở một mình, chỉ cần sạch sẽ và yên tĩnh để học, không cần điều hòa. Ưu tiên nơi có chỗ để xe đạp. Bạn nào sắp trả phòng thì báo mình với.', price: 2000000, place: 'Quanh Triều Khúc', authorNo: 24, daysAgo: 2.2 },
+  // Ở ghép
+  { kind: 'ROOMMATE', side: 'OFFER', title: 'Phòng 4 giường tầng còn trống 1 chỗ, nữ', body: 'Phòng mình đang có 3 bạn nữ đều là sinh viên, còn một giường tầng trên. Mọi người ngủ trước 12 giờ, dọn phòng theo lịch mỗi tuần. Tiền điện nước chia đều.', price: 900000, place: 'Phùng Khoang, Nam Từ Liêm', photos: ['o-ghep.jpg'], authorNo: 18, daysAgo: 0.9 },
+  { kind: 'ROOMMATE', side: 'OFFER', title: 'Tìm 1 bạn nam ở cùng, phòng đã có đủ đồ', body: 'Bạn cùng phòng mình vừa ra trường nên còn trống một chỗ. Phòng có tủ lạnh, máy giặt dùng chung cả tầng. Mình hay đi làm thêm buổi tối nên phòng khá yên.', price: 1300000, place: 'Triều Khúc, Thanh Xuân', authorNo: 17, daysAgo: 3.1 },
+  { kind: 'ROOMMATE', side: 'SEEK', title: 'Nữ năm nhất tìm chỗ ở ghép gần trường', body: 'Mình gọn gàng, không hút thuốc, thỉnh thoảng nấu ăn. Mong ở cùng các bạn nữ trong trường cho tiện đi học chung. Có thể chuyển đến ngay trong tuần.', price: 1200000, place: 'Thanh Xuân hoặc Hà Đông', authorNo: 25, daysAgo: 6.3 },
+  // Đồ thất lạc
+  { kind: 'LOST_FOUND', side: 'OFFER', title: 'Nhặt được ví da màu nâu ở căng tin', body: 'Mình nhặt được chiếc ví da nâu có khuy cài trên bàn gần cửa sổ. Trong ví có gì mình không ghi ở đây, bạn nào mất thì nhắn mình và tả lại vài thứ bên trong để nhận.', place: 'Căng tin tầng 1', lostDaysBefore: 1, photos: ['vi-da.jpg'], authorNo: 8, daysAgo: 0.4 },
+  { kind: 'LOST_FOUND', side: 'SEEK', title: 'Mất chùm chìa khóa có móc hình trái tim', body: 'Chùm có một chìa xe máy và một chìa phòng, móc treo hình trái tim màu cam. Mình đi từ nhà để xe lên giảng đường A2 thì không thấy nữa. Ai nhặt được cho mình xin lại, mình mời nước.', place: 'Nhà để xe hoặc giảng đường A2', lostDaysBefore: 1, photos: ['chia-khoa.jpg'], authorNo: 20, daysAgo: 1.2 },
+  { kind: 'LOST_FOUND', side: 'OFFER', title: 'Nhặt được máy tính cầm tay trong phòng A2-301', body: 'Máy để quên ở dãy bàn cuối sau ca thi buổi chiều. Mặt sau có dán một hình nhỏ, bạn nói đúng hình gì thì mình trả.', place: 'Phòng A2-301', lostDaysBefore: 2, authorNo: 11, daysAgo: 4.6 },
+  { kind: 'LOST_FOUND', side: 'SEEK', title: 'Để quên ô gấp màu xanh ở thư viện', body: 'Ô gấp ba màu xanh đậm, cán hơi xước. Mình để ở giá gần cửa ra vào. Cảm ơn bạn đã giữ giúp, mình nhận lại được rồi.', place: 'Thư viện', lostDaysBefore: 3, authorNo: 15, daysAgo: 7.4, done: true },
+  // Việc làm
+  { kind: 'JOB', side: 'OFFER', title: 'Quán cà phê tuyển phục vụ ca tối', body: 'Quán gần trường cần 2 bạn làm ca 18 giờ đến 22 giờ, mỗi tuần ít nhất 3 ca. Chưa biết pha chế thì quán chỉ. Mùa thi đổi ca được, không thu tiền cọc hay tiền đồng phục.', price: 110000, payUnit: 'SHIFT', place: 'Triều Khúc, Thanh Xuân', photos: ['quan-ca-phe.jpg'], authorNo: 21, daysAgo: 0.7 },
+  { kind: 'JOB', side: 'OFFER', title: 'Hiệu sách cần người xếp sách cuối tuần', body: 'Việc là nhận sách, dán nhãn và xếp lên kệ, làm sáng thứ Bảy và Chủ nhật. Phù hợp với bạn nào cẩn thận, thích sách. Trả lương ngay cuối buổi.', price: 28000, payUnit: 'HOUR', place: 'Hà Đông', photos: ['sach.jpg'], authorNo: 23, daysAgo: 3.8 },
+  { kind: 'JOB', side: 'SEEK', title: 'Tìm việc làm thêm buổi sáng, có xe đạp', body: 'Mình học buổi chiều nên rảnh cả sáng, từng phụ bán hàng một năm. Có xe đạp nên đi giao đồ gần trường cũng được. Mong việc làm lâu dài.', place: 'Thanh Xuân', photos: ['xe-dap.jpg'], authorNo: 26, daysAgo: 2.9 },
+  { kind: 'JOB', side: 'OFFER', title: 'Cần 3 bạn phát tờ rơi ngày hội việc làm', body: 'Làm một buổi sáng ở cổng trường, có nước uống và áo mượn. Đã đủ người, cảm ơn các bạn đã nhắn.', price: 150000, payUnit: 'SHIFT', place: 'Cổng trường', authorNo: 5, daysAgo: 8.2, done: true },
 ];

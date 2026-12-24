@@ -8,7 +8,7 @@ import { Thread } from './Thread';
 const MAX_WINDOWS = 2;
 
 interface Dock {
-  /** Máy tính: mở cửa sổ chat nổi góc dưới phải. Điện thoại hoặc đang ở /chat: chuyển sang trang hội thoại. */
+  /** Máy tính: mở cửa sổ chat nổi, bên trái nút "Đoạn chat". Điện thoại hoặc đang ở /chat: chuyển sang trang hội thoại. */
   open: (conversationId: string) => void;
 }
 
@@ -39,11 +39,11 @@ export function ChatDockProvider({ children }: { children: React.ReactNode }) {
     <DockContext.Provider value={value}>
       {children}
       {desktop && !onChatPage && windows.length > 0 && (
-        <div data-testid="chat-dock" className="fixed right-4 bottom-0 z-30 flex flex-row-reverse items-end gap-3">
+        <div data-testid="chat-dock" className="fixed right-21 bottom-0 z-30 flex flex-row-reverse items-end gap-3">
           {windows.map((w) => (
             <div
               key={w.id}
-              className={`w-[340px] overflow-hidden rounded-t-lg bg-surface shadow-[0_4px_16px_rgb(0_0_0/0.25)] ${w.minimized ? 'h-12' : 'h-[460px]'}`}
+              className={`w-[320px] overflow-hidden rounded-t-lg bg-raised shadow-float xl:w-[340px] ${w.minimized ? 'h-12' : 'h-[460px]'}`}
             >
               <Thread
                 id={w.id}

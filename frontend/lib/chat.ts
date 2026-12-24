@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { SOCKET_EVENTS, type ConversationDto, type MessageDto } from '@utt/shared';
+import { SOCKET_EVENTS, type AttachmentDto, type ConversationDto, type MessageDto } from '@utt/shared';
 import { useCallback } from 'react';
 import { apiFetch } from './api';
 import { getSocket } from './socket';
@@ -17,6 +17,8 @@ const PAGE = 30;
 export const threadKey = (id: string) => ['thread', id] as const;
 export const conversationsKey = ['conversations'] as const;
 export const meKey = ['me'] as const;
+/** Số hội thoại gần đây ở cột phải và ở nút "Đoạn chat". */
+export const RECENT_CHATS = 12;
 
 const compareMessages = (a: MessageDto, b: MessageDto) =>
   a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
@@ -34,38 +36,36 @@ export function addToThread(qc: QueryClient, message: MessageDto) {
   );
 }
 
-/** Tin bị kiểm duyệt ẩn (message:updated): bỏ khỏi màn hình đang mở. */
+/** Tin bị thu hồi hoặc bị kiểm duyệt ẩn: bỏ khỏi màn hình đang mở và khỏi thanh tin đã ghim. */
 export function removeFromThread(qc: QueryClient, conversationId: string, messageId: string) {
   qc.setQueryData<ThreadData>(threadKey(conversationId), (old) =>
     old ? { ...old, messages: old.messages.filter((m) => m.id !== messageId) } : old,
   );
+  qc.setQueryData<MessageDto[]>(pinnedKey(conversationId), (old) => old?.filter((m) => m.id !== messageId));
 }
 
-/** Lấy lại tin bị lỡ: after=<tin cuối thật> rồi after=<nextCursor> tới khi null, gộp theo id. */
+/**
+ * Lấy lại những gì bị lỡ: tin mới (after=<tin cuối thật> rồi after=<nextCursor> tới khi null, gộp theo id), rồi bỏ tin đã
+ * bị thu hồi hoặc bị ẩn, tức tin đang giữ mà trang mới nhất của máy chủ không còn.
+ */
 async function syncThread(qc: QueryClient, conversationId: string): Promise<void> {
-  const data = qc.getQueryData<ThreadData>(threadKey(conversationId));
-  const last = data?.messages[data.messages.length - 1];
-  if (!last) return;
-  let after: string | null = last.id;
-  let first = true;
+  const held = qc.getQueryData<ThreadData>(threadKey(conversationId))?.messages ?? [];
+  const get = (query: string) =>
+    apiFetch<{ items: MessageDto[]; nextCursor: string | null }>(`/conversations/${conversationId}/messages?${query}`);
+  let after = held.at(-1)?.id ?? null;
+  if (!after) return;
   while (after) {
-    const page: { items: MessageDto[]; nextCursor: string | null } = await apiFetch(
-      `/conversations/${conversationId}/messages?limit=${PAGE}&after=${encodeURIComponent(after)}`,
+    const page = await get(`limit=${PAGE}&after=${encodeURIComponent(after)}`);
+    qc.setQueryData<ThreadData>(threadKey(conversationId), (old) =>
+      old ? { ...old, messages: mergeMessages(old.messages, page.items) } : old,
     );
-    // Trang đầu có phần gối trước mốc: tin trong khoảng đó mà server không còn trả là tin bị ẩn lúc offline.
-    // Chỉ cắt trong cửa sổ [tin đầu tiên server trả, mốc), không đụng tin cũ hơn.
-    const winStart = first ? page.items[0] : undefined;
-    const ids = new Set(page.items.map((m) => m.id));
-    first = false;
-    qc.setQueryData<ThreadData>(threadKey(conversationId), (old) => {
-      if (!old) return old;
-      const kept = winStart
-        ? old.messages.filter((m) => ids.has(m.id) || compareMessages(m, winStart) < 0 || compareMessages(m, last) >= 0)
-        : old.messages;
-      return { ...old, messages: mergeMessages(kept, page.items) };
-    });
     after = page.nextCursor;
   }
+  const latest = await get('limit=100');
+  const ids = new Set(latest.items.map((m) => m.id));
+  const oldest = latest.nextCursor ? mergeMessages([], latest.items)[0] : null;
+  const gone = held.filter((m) => !ids.has(m.id) && (!oldest || compareMessages(m, oldest) > 0));
+  for (const m of gone) removeFromThread(qc, conversationId, m.id);
 }
 
 /** Tin của một hội thoại: TanStack Query cho lần tải đầu và tin cũ, socket cho tin mới, đồng bộ lại khi nối lại. */
@@ -85,12 +85,20 @@ export function useConversation(id: string) {
 
   const loadOlder = useCallback(async () => {
     const data = qc.getQueryData<ThreadData>(threadKey(id));
-    if (!data?.olderCursor) return;
-    const page = await apiFetch<{ items: MessageDto[]; nextCursor: string | null }>(
-      `/conversations/${id}/messages?limit=${PAGE}&cursor=${encodeURIComponent(data.olderCursor)}`,
-    );
+    if (!data) return;
+    const known = new Set(data.messages.map((m) => m.id));
+    const older: MessageDto[] = [];
+    let cursor = data.olderCursor;
+    // syncThread có thể đã kéo về cả tin trước con trỏ: gặp trang toàn tin đã có thì tải tiếp, ghi một lần khi xong.
+    while (cursor && older.every((m) => known.has(m.id))) {
+      const page: { items: MessageDto[]; nextCursor: string | null } = await apiFetch(
+        `/conversations/${id}/messages?limit=${PAGE}&cursor=${encodeURIComponent(cursor)}`,
+      );
+      older.push(...page.items);
+      cursor = page.nextCursor;
+    }
     qc.setQueryData<ThreadData>(threadKey(id), (old) =>
-      old ? { messages: mergeMessages(old.messages, page.items), olderCursor: page.nextCursor } : old,
+      old ? { messages: mergeMessages(old.messages, older), olderCursor: cursor } : old,
     );
   }, [qc, id]);
 
@@ -105,8 +113,16 @@ export function useConversations() {
   });
 }
 
-export function markReadOnServer(conversationId: string, messageId: string) {
-  getSocket().emit(SOCKET_EVENTS.clientToServer.messageRead, { conversationId, messageId });
+/** Số hội thoại có tin chưa đọc. */
+export const useUnreadChats = () => useConversations().data?.filter((c) => c.unreadCount > 0).length ?? 0;
+
+/** Báo đã đọc tới tin này; máy chủ ghi xong thì làm mới số chưa đọc. */
+export function markReadOnServer(qc: QueryClient, conversationId: string, messageId: string) {
+  getSocket().emit(
+    SOCKET_EVENTS.clientToServer.messageRead,
+    { conversationId, messageId },
+    () => void qc.invalidateQueries({ queryKey: conversationsKey }),
+  );
 }
 
 /** Tài khoản hiện tại (dùng chung một cache cho mọi nơi cần biết "tôi là ai"). */
@@ -152,25 +168,28 @@ export function usePinned(conversationId: string) {
   });
 }
 
-const draftKey = (conversationId: string) => `chat-draft:${conversationId}`;
-
-/** Gửi kèm một câu soạn sẵn cho lần mở hội thoại kế tiếp (ô nhập sẽ điền sẵn, người dùng vẫn sửa được trước khi gửi). */
-export function setDraft(conversationId: string, text: string) {
-  try {
-    sessionStorage.setItem(draftKey(conversationId), text);
-  } catch {
-    /* trình duyệt chặn lưu trữ: bỏ qua, chỉ là tiện ích */
-  }
+/** Phần đang soạn dở của một hội thoại. */
+export interface Draft {
+  text: string;
+  files: AttachmentDto[];
+  replyTo: MessageDto | null;
+  /** Tệp chưa tải lên xong khi rời hội thoại: mở lại thì tải tiếp; bản ghi âm (`voice`) tải xong là gửi. */
+  uploading: { file: File; voice: boolean } | null;
 }
+const EMPTY_DRAFT: Draft = { text: '', files: [], replyTo: null, uploading: null };
+/** Chỉ trong bộ nhớ: đăng xuất hay hết phiên đều tải lại trang nên người sau không thấy. */
+const drafts = new Map<string, Draft>();
 
-/** Lấy và xóa câu soạn sẵn của hội thoại (rỗng nếu không có). */
-export function takeDraft(conversationId: string): string {
-  if (typeof window === 'undefined') return '';
-  try {
-    const t = sessionStorage.getItem(draftKey(conversationId)) ?? '';
-    sessionStorage.removeItem(draftKey(conversationId));
-    return t;
-  } catch {
-    return '';
-  }
+export const getDraft = (conversationId: string): Draft => drafts.get(conversationId) ?? EMPTY_DRAFT;
+export const saveDraft = (conversationId: string, draft: Partial<Draft>): void =>
+  void drafts.set(conversationId, { ...getDraft(conversationId), ...draft });
+
+/** Các câu chào đã điền sẵn. */
+const suggested = new Set<string>();
+/** Điền sẵn câu chào (bấm Liên hệ ở Chợ, Cộng đồng). Ô nhập đang có chữ người dùng tự gõ thì để nguyên. */
+export function suggestDraft(conversationId: string, text: string): void {
+  const typed = getDraft(conversationId).text;
+  if (typed.trim() && !suggested.has(typed)) return;
+  suggested.add(text);
+  saveDraft(conversationId, { text });
 }

@@ -25,9 +25,10 @@ import { LifecycleProcessor } from './classes/lifecycle.processor';
 import { LifecycleService } from './classes/lifecycle.service';
 import { RosterApplyService } from './classes/roster-apply.service';
 import { RosterPreviewService } from './classes/roster-preview.service';
-import { ClassifiedsService } from './community/classifieds.service';
+import { CommunityAccessService } from './community/community-access.service';
+import { CommunityPostsService } from './community/community-posts.service';
+import { CommunitySavesService } from './community/community-saves.service';
 import { PointsService } from './community/points.service';
-import { StudyPostsService } from './community/study-posts.service';
 import { DemoClockSync } from './demo/demo-clock-sync';
 import { DocumentsService } from './documents/documents.service';
 import { CommentsService } from './feed/comments.service';
@@ -35,6 +36,10 @@ import { EventsService } from './feed/events.service';
 import { PagesService } from './feed/pages.service';
 import { PostsService } from './feed/posts.service';
 import { ReactionsService } from './feed/reactions.service';
+import { GroupAccessService } from './groups/group-access.service';
+import { GroupMembersService } from './groups/group-members.service';
+import { GroupPostsService } from './groups/group-posts.service';
+import { SocialGroupsService } from './groups/social-groups.service';
 import { ChatExportService } from './learning/chat-export.service';
 import { CourseReviewsService } from './learning/course-reviews.service';
 import { QuestionsService } from './learning/questions.service';
@@ -94,6 +99,11 @@ export const SERVICES: Provider[] = [
   ReactionsService,
   PagesService,
   EventsService,
+  // Hội nhóm do người dùng tự lập
+  GroupAccessService,
+  SocialGroupsService,
+  GroupMembersService,
+  GroupPostsService,
   // Tài liệu, hỏi đáp, kinh nghiệm môn học
   DocumentsService,
   QuestionsService,
@@ -106,8 +116,9 @@ export const SERVICES: Provider[] = [
   // Chợ và cộng đồng
   ListingsService,
   SalesService,
-  StudyPostsService,
-  ClassifiedsService,
+  CommunityAccessService,
+  CommunityPostsService,
+  CommunitySavesService,
   PointsService,
   // An toàn và kiểm duyệt
   SafetyService,

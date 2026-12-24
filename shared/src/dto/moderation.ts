@@ -1,6 +1,7 @@
 import type { MessageDto } from './chat';
+import type { PostImageDto } from './feed';
 
-export const REPORT_TARGET_TYPES = ['POST', 'COMMENT', 'MESSAGE', 'USER', 'LISTING', 'DOCUMENT', 'STUDY_POST', 'CLASSIFIED', 'QUESTION', 'ANSWER', 'COURSE_REVIEW'] as const;
+export const REPORT_TARGET_TYPES = ['POST', 'COMMENT', 'MESSAGE', 'USER', 'LISTING', 'DOCUMENT', 'STUDY_POST', 'CLASSIFIED', 'QUESTION', 'ANSWER', 'COURSE_REVIEW', 'GROUP'] as const;
 export type ReportTargetType = (typeof REPORT_TARGET_TYPES)[number];
 
 export const RESTRICTION_FEATURES = ['POST', 'CHAT', 'SELL'] as const;
@@ -23,6 +24,8 @@ export interface ReportTargetPreview {
   authorName: string | null;
   /** Nội dung đang bị ẩn hoặc gỡ. */
   hidden?: boolean;
+  /** Ảnh của bài Cộng đồng; người điều hành xem được kể cả khi bài đang ẩn. */
+  photos?: PostImageDto[];
 }
 
 /** Hạn chế còn hiệu lực của một người dùng. */

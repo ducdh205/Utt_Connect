@@ -20,10 +20,9 @@ export function ImageGrid({ images, alt }: { images: PostImageDto[]; alt: string
             onClick={() => setViewing(i)}
             className={`block overflow-hidden bg-canvas ${n === 3 && i === 0 ? 'col-span-2' : ''}`}
           >
-            <img
+            <FadeImage
               src={img.url}
               alt={alt}
-              loading="lazy"
               // Ảnh đơn không có khung cố định: cho trình duyệt biết tỉ lệ để chừa chỗ trước khi tải xong.
               width={img.width ?? undefined}
               height={img.height ?? undefined}
@@ -34,6 +33,24 @@ export function ImageGrid({ images, alt }: { images: PostImageDto[]; alt: string
       </div>
       {viewing !== null && <ImageViewer images={images} start={viewing} alt={alt} onClose={() => setViewing(null)} />}
     </>
+  );
+}
+
+/** Ảnh mờ dần vào khi tải xong (hoặc hỏng, để còn thấy chữ thay thế). Ảnh có sẵn trong bộ nhớ thì hiện ngay. */
+function FadeImage({ className, ...img }: React.ImgHTMLAttributes<HTMLImageElement>) {
+  const [shown, setShown] = useState(false);
+  const show = () => setShown(true);
+  return (
+    <img
+      {...img}
+      loading="lazy"
+      ref={(el) => {
+        if (el?.complete) show();
+      }}
+      onLoad={show}
+      onError={show}
+      className={`transition-opacity duration-300 ${shown ? '' : 'opacity-0'} ${className}`}
+    />
   );
 }
 
@@ -64,7 +81,7 @@ function ImageViewer({
         if (e.key === 'ArrowLeft') go(-1);
         if (e.key === 'ArrowRight') go(1);
       }}
-      className="m-0 h-dvh max-h-none w-screen max-w-none bg-black/95 p-0 backdrop:bg-black/90"
+      className="fade-in m-0 h-dvh max-h-none w-screen max-w-none bg-black/95 p-0 backdrop:bg-transparent"
     >
       <div className="relative flex h-full w-full items-center justify-center">
         <img src={images[i].url} alt={alt} className="max-h-full max-w-full object-contain" />

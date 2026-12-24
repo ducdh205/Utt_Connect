@@ -263,7 +263,7 @@ test('PWA: manifest hợp lệ, biểu tượng tải được, trang có liên 
   const res = await request.get('/manifest.webmanifest');
   expect(res.ok()).toBeTruthy();
   const m = (await res.json()) as { name: string; theme_color: string; background_color: string; display: string; lang: string; start_url: string; icons: { src: string; sizes: string; purpose?: string }[] };
-  expect(m).toMatchObject({ name: 'UTT Connect', theme_color: '#262262', background_color: '#f5f5f5', display: 'standalone', lang: 'vi' });
+  expect(m).toMatchObject({ name: 'UTT Connect', theme_color: '#ffffff', background_color: '#f2f2f8', display: 'standalone', lang: 'vi' });
   expect(m.icons.some((i) => i.sizes === '192x192')).toBe(true);
   expect(m.icons.some((i) => i.sizes === '512x512')).toBe(true);
   expect(m.icons.some((i) => i.purpose === 'maskable')).toBe(true);
@@ -272,7 +272,10 @@ test('PWA: manifest hợp lệ, biểu tượng tải được, trang có liên 
   await page.goto('/login');
   await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href', '/manifest.webmanifest');
   await expect(page.locator('link[rel=apple-touch-icon]')).toHaveCount(1);
-  // Hai màu thanh trình duyệt: giao diện sáng và giao diện tối.
-  await expect(page.locator('meta[name=theme-color][media="(prefers-color-scheme: light)"]')).toHaveAttribute('content', '#262262');
-  await expect(page.locator('meta[name=theme-color][media="(prefers-color-scheme: dark)"]')).toHaveAttribute('content', '#242526');
+  // Thanh trình duyệt cùng màu thanh trên của giao diện đang hiện (mặc định theo máy).
+  const bar = page.locator('meta[name=theme-color]');
+  await expect(bar).toHaveAttribute('content', '#fff');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.reload();
+  await expect(bar).toHaveAttribute('content', '#1b1a28');
 });

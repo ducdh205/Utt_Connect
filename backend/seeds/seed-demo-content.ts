@@ -1,25 +1,36 @@
 import type { INestApplicationContext } from '@nestjs/common';
 import type { Topic } from '@utt/shared';
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import PDFDocument from 'pdfkit';
+import { CLOCK, type Clock } from '../src/config/clock';
 import { PrismaService } from '../src/config/prisma.service';
+import { dayOf } from '../src/models/community.model';
 import { IngestProcessor } from '../src/services/ai/ingest.processor';
+import { AttachmentsService } from '../src/services/chat/attachments.service';
 import { MembershipService } from '../src/services/chat/membership.service';
 import { MessagesService } from '../src/services/chat/messages.service';
 import { ClassesService } from '../src/services/classes/classes.service';
+import { CommunityPostsService } from '../src/services/community/community-posts.service';
+import { CommunitySavesService } from '../src/services/community/community-saves.service';
 import { DocumentsService } from '../src/services/documents/documents.service';
 import { EventsService } from '../src/services/feed/events.service';
 import { PagesService } from '../src/services/feed/pages.service';
 import { PostsService } from '../src/services/feed/posts.service';
+import { GroupMembersService } from '../src/services/groups/group-members.service';
+import { GroupPostsService } from '../src/services/groups/group-posts.service';
+import { SocialGroupsService } from '../src/services/groups/social-groups.service';
 import { ListingsService } from '../src/services/market/listings.service';
+import { VN_OFFSET_MS } from '../src/utils/time';
 import { SECTIONS } from './seed-data';
 import {
   BAD_POST_BODY,
   BAD_POST_MARKER,
   CHAT_BY_COURSE,
   CHAT_GENERIC,
+  COMMUNITY_POSTS,
   DOCS,
+  GROUPS,
   LISTINGS,
   PAGE,
   PAGE_EVENTS,
@@ -77,19 +88,93 @@ interface ContentSummary {
   documents: number;
   listings: number;
   events: number;
+  groups: number;
+  /** Số bài Cộng đồng vừa thêm, tính cả khi `skipped`. */
+  community: number;
   skipped: boolean;
+}
+
+/** Hội nhóm cùng thành viên, yêu cầu, lời mời và bài; ngày giờ lùi lại để trông như nhóm đã hoạt động ít lâu. */
+async function seedGroups(app: INestApplicationContext, sv: (n: number) => Promise<string>, now: number): Promise<void> {
+  const prisma = app.get(PrismaService, { strict: false });
+  const groups = app.get(SocialGroupsService, { strict: false });
+  const members = app.get(GroupMembersService, { strict: false });
+  const posts = app.get(GroupPostsService, { strict: false });
+  const founded = new Date(now - 14 * DAY);
+  for (const g of GROUPS) {
+    const leader = await sv(g.leaderNo);
+    const { id } = await groups.create(leader, { name: g.name, visibility: g.visibility, description: g.description, rules: g.rules });
+    for (const n of [...(g.deputyNo ? [g.deputyNo] : []), ...g.memberNos]) {
+      await members.invite(leader, id, await sv(n));
+      await members.join(await sv(n), id);
+    }
+    if (g.deputyNo) await members.setRole(leader, id, await sv(g.deputyNo), 'DEPUTY');
+    for (const n of g.requestNos ?? []) await members.join(await sv(n), id);
+    for (const n of g.inviteNos ?? []) await members.invite(leader, id, await sv(n));
+    for (const [i, p] of g.posts.entries()) {
+      const post = await posts.create(await sv(p.authorNo), id, { topic: p.topic, body: p.body });
+      if (i === 0) await posts.pin(leader, id, post.id);
+      await prisma.post.update({ where: { id: post.id }, data: { createdAt: new Date(now - p.daysAgo * DAY) } });
+    }
+    if (g.pending) await groups.update(leader, id, { approvePosts: true });
+    for (const p of g.pending ?? []) await posts.create(await sv(p.authorNo), id, { topic: p.topic, body: p.body });
+    await prisma.socialGroup.update({ where: { id }, data: { createdAt: founded } });
+    await prisma.socialGroupMember.updateMany({ where: { groupId: id, status: 'ACTIVE' }, data: { joinedAt: founded } });
+  }
+}
+
+/** Bản biên dịch của seed nằm ở `dist-seed`, không kèm ảnh. Mọi lệnh chạy seed đều đứng ở thư mục `backend`. */
+const IMAGES = resolve('seeds/images');
+
+/**
+ * Bài Cộng đồng, mỗi bài một mã cố định. Đã có mã đó thì bỏ qua, nên chạy lại trên bản đang dùng chỉ thêm bài còn thiếu,
+ * không đụng bài người dùng tự đăng hay bài demo họ đã sửa, đã xóa.
+ */
+async function seedCommunity(app: INestApplicationContext, sv: (n: number) => Promise<string>): Promise<number> {
+  const prisma = app.get(PrismaService, { strict: false });
+  const attachments = app.get(AttachmentsService, { strict: false });
+  const posts = app.get(CommunityPostsService, { strict: false });
+  const saves = app.get(CommunitySavesService, { strict: false });
+  const now = app.get<Clock>(CLOCK, { strict: false }).now().getTime();
+  let added = 0;
+  for (const [i, demo] of COMMUNITY_POSTS.entries()) {
+    const id = `c0d00000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`;
+    if (await prisma.communityPost.findUnique({ where: { id }, select: { id: true } })) continue;
+    const { course, lostDaysBefore, photos = [], authorNo, daysAgo, done, savedBySv1, ...fields } = demo;
+    const author = await sv(authorNo);
+    const createdAt = new Date(now - daysAgo * DAY);
+    const photoIds: string[] = [];
+    for (const name of photos) {
+      const buffer = readFileSync(join(IMAGES, name));
+      photoIds.push((await attachments.upload(author, { buffer, originalname: name, size: buffer.length })).id);
+    }
+    const post = await posts.create(author, {
+      ...fields,
+      photoIds,
+      courseId: course && (await prisma.course.findUniqueOrThrow({ where: { code: course }, select: { id: true } })).id,
+      happenedOn: lostDaysBefore && dayOf(new Date(createdAt.getTime() + VN_OFFSET_MS - lostDaysBefore * DAY)),
+    });
+    await prisma.communityPost.update({ where: { id: post.id }, data: { id, createdAt } });
+    if (done) await posts.markDone(author, id);
+    if (savedBySv1) await saves.save(await sv(1), id);
+    added++;
+  }
+  return added;
 }
 
 /**
  * Seed nội dung cho bản demo (sau `runSeed`): 40 bài, 200 tin nhắn, 15 tài liệu PDF đã nạp cho trợ lý AI,
- * 12 tin bán, 1 trang CLB với 2 sự kiện, 1 bài "xấu" cho bước báo cáo. Mọi thứ đi qua service của từng module.
- * Chạy lại khi đã có dữ liệu thì bỏ qua (nhận biết qua sự kiện của trang CLB, tạo sau cùng); lỗi giữa chừng thì chạy `npm run demo:reset`.
+ * 12 tin bán, 4 hội nhóm, bài Cộng đồng, 1 trang CLB với 2 sự kiện, 1 bài "xấu" cho bước báo cáo. Mọi thứ đi qua service của từng module.
+ * Chạy lại khi đã có dữ liệu thì chỉ thêm bài Cộng đồng còn thiếu, phần khác bỏ qua (nhận biết qua sự kiện của trang CLB, tạo sau cùng); lỗi giữa chừng thì chạy `npm run demo:reset`.
  * Tiến trình gọi nên tắt worker nền (NODE_ENV=test) để việc nạp tài liệu chỉ do hàm này làm.
  */
 export async function runContentSeed(app: INestApplicationContext): Promise<ContentSummary> {
   const prisma = app.get(PrismaService, { strict: false });
+  const userId = async (email: string) => (await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } })).id;
+  const sv = (n: number) => userId(`sv${n}@demo.test`);
   if ((await prisma.event.count()) > 0) {
-    return { posts: 0, messages: 0, documents: 0, listings: 0, events: 0, skipped: true };
+    const community = await seedCommunity(app, sv);
+    return { posts: 0, messages: 0, documents: 0, listings: 0, events: 0, groups: 0, community, skipped: true };
   }
   const posts = app.get(PostsService, { strict: false });
   const pages = app.get(PagesService, { strict: false });
@@ -102,9 +187,6 @@ export async function runContentSeed(app: INestApplicationContext): Promise<Cont
   const listingsService = app.get(ListingsService, { strict: false });
   const rand = rng(2026);
   const now = Date.now();
-
-  const userId = async (email: string) => (await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } })).id;
-  const sv = (n: number) => userId(`sv${n}@demo.test`);
 
   // 1. Hội thoại lớp (SECTION và ANNOUNCEMENT) cho mọi lớp đã seed.
   for (const id of await classes.listAllSectionIds()) await membership.syncSectionMembers(id);
@@ -182,10 +264,16 @@ export async function runContentSeed(app: INestApplicationContext): Promise<Cont
     listings++;
   }
 
-  // 6. Hai sự kiện của trang CLB, tạo sau cùng nên là dấu hiệu "đã seed xong" của hàm này.
+  // 6. 4 hội nhóm. Bài trong nhóm cũ ít nhất hai ngày nên không chen lên đầu bảng tin.
+  await seedGroups(app, sv, now);
+
+  // 7. Bài Cộng đồng.
+  const community = await seedCommunity(app, sv);
+
+  // 8. Hai sự kiện của trang CLB, tạo sau cùng nên là dấu hiệu "đã seed xong" của hàm này.
   for (const e of PAGE_EVENTS) {
     await events.createEvent(clubLead, page.id, { title: e.title, place: e.place, startsAt: new Date(now + e.daysFromNow * DAY).toISOString() });
   }
 
-  return { posts: posted.length, messages, documents, listings, events: PAGE_EVENTS.length, skipped: false };
+  return { posts: posted.length, messages, documents, listings, events: PAGE_EVENTS.length, groups: GROUPS.length, community, skipped: false };
 }

@@ -2,12 +2,14 @@
 
 import { discard, type OutboxEntry, retry } from '@/lib/outbox';
 import { formatTime } from '@/lib/time';
+import { bubbleClass, type GroupPos } from './MessageBubble';
 
-/** Tin của mình đang chờ gửi (mất mạng) hoặc gửi lỗi. */
-export function PendingMessage({ entry: e }: { entry: OutboxEntry }) {
+/** Tin của mình đang chờ gửi (mất mạng) hoặc gửi lỗi. Cùng cỡ với tin đã gửi để lúc gửi xong không nhảy. */
+export function PendingMessage({ entry: e, group }: { entry: OutboxEntry; group: GroupPos }) {
+  const startsGroup = group === 'single' || group === 'first';
   return (
-    <div data-testid="pending-message" className="mt-1 flex flex-col items-end">
-      <div className="max-w-[85%] rounded-[18px] bg-brand px-3 py-2 break-words whitespace-pre-wrap text-on-brand opacity-70">
+    <div data-testid="pending-message" className={`flex flex-col items-end ${startsGroup ? 'mt-2' : ''}`}>
+      <div data-bubble className={bubbleClass(true, group)}>
         {e.body}
         {e.attachmentIds.length > 0 && <p className="text-sm">[{e.attachmentIds.length} tệp đính kèm]</p>}
       </div>
@@ -15,7 +17,7 @@ export function PendingMessage({ entry: e }: { entry: OutboxEntry }) {
         <span className="px-1 text-xs text-muted">đang gửi… {formatTime(e.createdAt)}</span>
       ) : (
         <div className="flex flex-col items-end">
-          <span className="px-1 text-sm text-ink">{e.error ?? 'Không gửi được.'}</span>
+          <span className="px-1 text-sm font-semibold text-bad">{e.error ?? 'Không gửi được.'}</span>
           <div className="flex">
             <button
               type="button"

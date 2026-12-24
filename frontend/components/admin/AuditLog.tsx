@@ -2,8 +2,10 @@
 
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { RESTRICTION_LABELS, type AuditLogDto, type Page } from '@utt/shared';
-import { ErrorNote } from '@/components/ui/ErrorNote';
-import { apiFetch, errorMessage } from '@/lib/api';
+import { LoadState } from '@/components/ui/LoadState';
+import { MoreButton } from '@/components/ui/MoreButton';
+import { TextSkeleton } from '@/components/ui/Skeleton';
+import { apiFetch } from '@/lib/api';
 import { formatRelative } from '@/lib/time';
 import { ROLE_LABELS } from '@/lib/labels';
 import { AdminCard } from './AdminCard';
@@ -30,6 +32,7 @@ function describeAudit(r: AuditLogDto): string {
     'report.context_view': 'Xem ngữ cảnh tin nhắn bị báo cáo',
     'roster.apply': 'Áp dụng danh sách lớp',
     'section.leader': 'Đổi lớp trưởng',
+    'group.disband': `Giải tán nhóm ${String(m.name ?? '')}`,
   };
   if (map[r.action]) return map[r.action];
   const [kind, verb] = r.action.split('.');
@@ -43,7 +46,9 @@ function describeAudit(r: AuditLogDto): string {
     answer: 'câu trả lời',
     study_post: 'bài bạn học',
     classified: 'tin rao vặt',
+    community_post: 'bài Cộng đồng',
     course_review: 'kinh nghiệm môn',
+    group: 'hội nhóm',
   };
   const verbs: Record<string, string> = { hide: 'Ẩn', unhide: 'Bỏ ẩn', remove: 'Gỡ' };
   return verbs[verb] && noun[kind] ? `${verbs[verb]} ${noun[kind]}` : r.action;
@@ -60,7 +65,11 @@ export function AuditLog() {
   const rows = q.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <AdminCard title="Nhật ký thao tác">
-      {q.isError && <ErrorNote>{errorMessage(q.error, 'Không tải được nhật ký.')}</ErrorNote>}
+      {!q.isFetchNextPageError && (
+        <LoadState compact q={q} label="Đang tải nhật ký…" message="Không tải được nhật ký.">
+          <TextSkeleton lines={4} />
+        </LoadState>
+      )}
       {q.isSuccess && rows.length === 0 && <p className="text-muted">Chưa có thao tác nào.</p>}
       <ul className="flex flex-col">
         {rows.map((r) => (
@@ -72,16 +81,7 @@ export function AuditLog() {
           </li>
         ))}
       </ul>
-      {q.hasNextPage && (
-        <button
-          type="button"
-          onClick={() => void q.fetchNextPage()}
-          disabled={q.isFetchingNextPage}
-          className="min-h-11 font-bold text-brand underline"
-        >
-          Xem thêm
-        </button>
-      )}
+      <MoreButton q={q} message="Không tải thêm được nhật ký." />
     </AdminCard>
   );
 }

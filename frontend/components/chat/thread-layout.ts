@@ -1,4 +1,3 @@
-import type { MessageDto } from '@utt/shared';
 import { formatDayHeading, formatTime, vnDayKey } from '@/lib/time';
 import { type GroupPos } from './MessageBubble';
 
@@ -7,7 +6,13 @@ const GROUP_GAP = 5 * 60_000;
 
 const STAMP_GAP = 15 * 60_000;
 
-export function threadLayout(messages: MessageDto[]): { pos: GroupPos; stamp: string | null }[] {
+interface Item {
+  createdAt: string;
+  sender: { id: string };
+  pollId?: string | null;
+}
+
+export function threadLayout(messages: Item[]): { pos: GroupPos; stamp: string | null }[] {
   return messages.map((m, i) => {
     const prev = messages[i - 1];
     const next = messages[i + 1];

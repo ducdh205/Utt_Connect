@@ -11,6 +11,7 @@ interface Conv {
   type: string;
   sectionId: string | null;
   readOnly: boolean;
+  unreadCount: number;
 }
 const list = async (p: Page) => ((await (await p.request.get('/api/conversations?limit=100')).json()) as { items: Conv[] }).items;
 
@@ -69,6 +70,32 @@ test('giảng viên đăng thông báo: SV thấy chấm đếm trên chuông, m
     await lecturer.reload();
     await lecturer.getByTestId('announcement').first().getByRole('button', { name: 'Xem ai đã đọc' }).click();
     await expect(lecturer.getByTestId('readers')).toContainText('Đã đọc:');
+  } finally {
+    await sCtx.close();
+    await lCtx.close();
+  }
+});
+
+test('mở Thông báo của lớp thì số ở "Tin nhắn" giảm ngay; mở Hạn nộp hay Trò chuyện thì chưa tính là đã đọc', async ({ browser }) => {
+  const { sCtx, lCtx, student, lecturer, ann } = await twoUsers(browser);
+  const unread = async () => (await list(student)).find((c) => c.id === ann.id)!.unreadCount;
+  try {
+    const sent = await lecturer.request.post(`/api/conversations/${ann.id}/messages`, {
+      data: { clientId: crypto.randomUUID(), body: `Đổi phòng ${Date.now()}` },
+    });
+    expect(sent.ok()).toBeTruthy();
+    const chats = (await list(student)).filter((c) => c.unreadCount > 0).length;
+    const nav = (n: number) =>
+      student.getByTestId('bottom-nav').getByRole('link', { name: n ? `Tin nhắn, ${n} chưa đọc` : 'Tin nhắn', exact: true });
+    for (const tab of ['deadlines', 'chat']) {
+      await student.goto(`/classes/${ann.sectionId}?tab=${tab}`);
+      await expect(nav(chats)).toBeVisible();
+      await student.waitForTimeout(1200);
+      expect(await unread(), tab).toBeGreaterThan(0);
+    }
+    await student.getByRole('tab', { name: 'Thông báo' }).click();
+    await expect(nav(chats - 1)).toBeVisible({ timeout: 3000 });
+    expect(await unread()).toBe(0);
   } finally {
     await sCtx.close();
     await lCtx.close();

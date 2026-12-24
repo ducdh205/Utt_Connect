@@ -21,7 +21,7 @@ export function BadgeChips({ userId }: { userId: string }) {
           data-testid="badge"
           className="flex min-h-8 items-center gap-1 rounded-full border border-brand bg-surface px-3 text-sm font-bold text-brand"
         >
-          <Award size={16} aria-hidden className="text-accent" />
+          <Award size={16} aria-hidden />
           Huy hiệu {BADGE_LABELS[b]}
         </span>
       ))}

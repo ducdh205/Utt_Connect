@@ -2,6 +2,7 @@
 
 import type { ReportContextDto } from '@utt/shared';
 import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { formatTime } from '@/lib/time';
 
@@ -9,24 +10,25 @@ import { formatTime } from '@/lib/time';
 export function ReportContext({ reportId, onError }: { reportId: string; onError: (message: string | null) => void }) {
   const [context, setContext] = useState<ReportContextDto | null>(null);
 
+  const [busy, setBusy] = useState(false);
+
   async function load() {
     onError(null);
+    setBusy(true);
     try {
       setContext(await apiFetch<ReportContextDto>(`/moderation/reports/${reportId}/context`));
     } catch (e) {
       onError(errorMessage(e, 'Không tải được ngữ cảnh.'));
+    } finally {
+      setBusy(false);
     }
   }
 
   if (!context) {
     return (
-      <button
-        type="button"
-        onClick={() => void load()}
-        className="min-h-11 self-start text-lg font-bold text-info underline"
-      >
+      <Button variant="quiet" busy={busy} busyLabel="Đang tải…" className="self-start" onClick={() => void load()}>
         Xem ngữ cảnh
-      </button>
+      </Button>
     );
   }
   return (
@@ -34,7 +36,7 @@ export function ReportContext({ reportId, onError }: { reportId: string; onError
       {[...context.before, context.message].map((m) => (
         <li
           key={m.id}
-          className={m.id === context.message.id ? 'border-l-4 border-accent bg-canvas pl-2 font-bold' : 'pl-3'}
+          className={m.id === context.message.id ? 'border-l-4 border-brand bg-canvas pl-2 font-bold' : 'pl-3'}
         >
           <span className="text-sm text-muted">
             {m.sender.name}, {formatTime(m.createdAt)}

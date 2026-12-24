@@ -1,6 +1,6 @@
 # UTT Connect
 
-Mạng xã hội nội bộ cho sinh viên và giảng viên UTT: bảng tin, nhắn tin, lớp học phần, tài liệu, hỏi đáp, trợ lý AI theo môn, chợ sinh viên, kiểm duyệt. Đây là **bản demo** chạy trên dữ liệu giả.
+Mạng xã hội nội bộ cho sinh viên và giảng viên UTT: bảng tin, hội nhóm, nhắn tin, lớp học phần, tài liệu, hỏi đáp, trợ lý AI theo môn, chợ sinh viên, kiểm duyệt. Đây là **bản demo** chạy trên dữ liệu giả.
 
 ## Dự án gồm những gì
 
@@ -51,14 +51,15 @@ backend/test/      kiểm thử
 | --- | --- |
 | `auth` | Đăng nhập, phiên |
 | `users` | Hồ sơ, tìm người, quản trị tài khoản |
-| `classes` | Lớp học phần, nhập danh sách Excel, nhóm, hạn nộp, kết thúc lớp |
+| `classes` | Lớp học phần, nhập danh sách Excel, nhóm bài tập, hạn nộp, kết thúc lớp |
 | `chat` | Hội thoại, tin nhắn, bình chọn, tệp đính kèm, kết nối thời gian thực |
 | `feed` | Bài viết, bình luận, cảm xúc, trang chính thức, sự kiện |
+| `groups` | Hội nhóm người dùng tự lập: thành viên, duyệt và ghim bài. `group-access.service.ts` là nơi duy nhất quyết định ai xem được bài trong nhóm |
 | `documents` | Kho tài liệu của môn |
 | `learning` | Hỏi đáp, kinh nghiệm môn học |
 | `ai` | Trợ lý AI trả lời dựa trên tài liệu |
 | `market` | Chợ sinh viên |
-| `community` | Tìm bạn học, gia sư, rao vặt, điểm đóng góp |
+| `community` | Cộng đồng: đăng, tìm, lọc, lưu bài ở sáu mục (bạn học, gia sư, phòng trọ, ở ghép, đồ thất lạc, việc làm); điểm đóng góp. `community-access.service.ts` là nơi duy nhất quyết định ai xem được bài |
 | `moderation` | Báo cáo, chặn, hạn chế, nhật ký |
 | `notifications` | Thông báo trong ứng dụng và thông báo đẩy |
 | `demo` | Tua đồng hồ, chỉ có ở bản demo |
@@ -70,9 +71,13 @@ Thêm service hoặc controller mới thì khai báo trong `services/index.ts` h
 ```
 frontend/
   app/             mỗi thư mục là một trang: app/(main)/market là trang /market
+  app/gioi-thieu/  trang giới thiệu, hiện ở / khi chưa đăng nhập (proxy.ts lo việc này)
+  app/globals.css  mọi màu, bóng, tốc độ chuyển động, giao diện sáng và tối
+  app/fonts/       phông Hanken Grotesk, tách chữ Việt và chữ Latin
   components/      các mảnh giao diện, chia theo tính năng (feed, chat, market, ...)
   components/ui/   mảnh dùng chung: nút, hộp thoại, thẻ, ảnh đại diện
-  components/shell/  khung ngoài: thanh trên, menu
+  components/shell/  khung ngoài: menu trái (máy tính), thanh trên và thanh dưới (điện thoại)
+  components/landing/  các phần của trang giới thiệu, chín khối thả rơi
   lib/             gọi API (api.ts), dữ liệu chat, định dạng ngày giờ
 ```
 

@@ -34,8 +34,8 @@ export class FeedController {
   }
 
   @Get('feed/new-count')
-  newCount(@Query('after') after?: string, @Query('topic') topic?: string) {
-    return this.posts.countNewPosts({ after: after || undefined, topic: topic || undefined });
+  newCount(@CurrentUser() user: SessionUser, @Query('after') after?: string, @Query('topic') topic?: string) {
+    return this.posts.countNewPosts(user.id, { after: after || undefined, topic: topic || undefined });
   }
 
   @Get('users/:id/posts')
@@ -106,7 +106,7 @@ export class FeedController {
   }
 
   @Get('posts/:id/comments')
-  listComments(@Param('id', POST_ID) id: string, @PageQuery() page: PageOptions) {
-    return this.comments.listComments(id, page);
+  listComments(@CurrentUser() user: SessionUser, @Param('id', POST_ID) id: string, @PageQuery() page: PageOptions) {
+    return this.comments.listComments(user.id, id, page);
   }
 }

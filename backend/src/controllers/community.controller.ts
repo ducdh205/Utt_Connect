@@ -1,21 +1,22 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { CurrentUser, PageQuery } from '../middlewares/decorators';
-import { type ClassifiedInput, type StudyPostInput } from '../models/community.model';
+import { type CommunityFilterInput, type CommunityPostInput } from '../models/community.model';
 import { type SessionUser } from '../services/auth/session.service';
-import { ClassifiedsService } from '../services/community/classifieds.service';
+import { CommunityPostsService } from '../services/community/community-posts.service';
+import { CommunitySavesService } from '../services/community/community-saves.service';
 import { PointsService } from '../services/community/points.service';
-import { StudyPostsService } from '../services/community/study-posts.service';
 import { ProfilesService } from '../services/users/profiles.service';
 import { type PageOptions } from '../utils/pagination';
 import { uuidParam } from '../utils/validation';
 
 const ID = uuidParam();
+const POST_ID = uuidParam('Không tìm thấy bài đăng này.');
 
 @Controller('community')
 export class CommunityController {
   constructor(
-    private readonly studyPosts: StudyPostsService,
-    private readonly classifieds: ClassifiedsService,
+    private readonly posts: CommunityPostsService,
+    private readonly saves: CommunitySavesService,
     private readonly points: PointsService,
     private readonly profiles: ProfilesService,
   ) {}
@@ -27,76 +28,83 @@ export class CommunityController {
     return this.points.getBadges(id);
   }
 
-  // ---------- tìm bạn học, gia sư ----------
-
-  @Post('study-posts')
-  createStudyPost(@CurrentUser() user: SessionUser, @Body() body: StudyPostInput | undefined) {
-    return this.studyPosts.createStudyPost(user.id, body ?? {});
+  @Post('posts')
+  create(@CurrentUser() user: SessionUser, @Body() body: CommunityPostInput | undefined) {
+    return this.posts.create(user.id, body ?? {});
   }
 
-  @Get('study-posts')
-  listStudyPosts(
+  /** `kind` bắt buộc: mỗi mục một danh sách. */
+  @Get('posts')
+  list(@CurrentUser() user: SessionUser, @PageQuery() page: PageOptions, @Query() filter: CommunityFilterInput) {
+    return this.posts.list(user.id, { ...filter, ...page });
+  }
+
+  @Get('courses')
+  async courses(@CurrentUser() user: SessionUser, @Query('kind') kind: unknown) {
+    return { items: await this.posts.courses(user.id, kind) };
+  }
+
+  // `mine` và `saved` phải đứng trước `:id`, không thì bị hiểu là mã bài.
+  @Get('posts/mine')
+  mine(@CurrentUser() user: SessionUser, @PageQuery() page: PageOptions) {
+    return this.posts.mine(user.id, page);
+  }
+
+  @Get('posts/saved')
+  saved(@CurrentUser() user: SessionUser, @PageQuery() page: PageOptions) {
+    return this.posts.saved(user.id, page);
+  }
+
+  @Get('posts/:id')
+  get(@CurrentUser() user: SessionUser, @Param('id', POST_ID) id: string) {
+    return this.posts.get(user.id, id);
+  }
+
+  @Patch('posts/:id')
+  update(
     @CurrentUser() user: SessionUser,
-    @PageQuery() page: PageOptions,
-    @Query('kind') kind?: string,
-    @Query('courseId') courseId?: string,
+    @Param('id', POST_ID) id: string,
+    @Body() body: CommunityPostInput | undefined,
   ) {
-    return this.studyPosts.listStudyPosts(user.id, { ...page, kind, courseId });
+    return this.posts.update(user.id, id, body ?? {});
   }
 
-  @Patch('study-posts/:id')
-  updateStudyPost(
-    @CurrentUser() user: SessionUser,
-    @Param('id', ID) id: string,
-    @Body() body: StudyPostInput | undefined,
-  ) {
-    return this.studyPosts.updateStudyPost(user.id, id, body ?? {});
-  }
-
-  @Delete('study-posts/:id')
+  @Delete('posts/:id')
   @HttpCode(200)
-  async deleteStudyPost(@CurrentUser() user: SessionUser, @Param('id', ID) id: string) {
-    await this.studyPosts.deleteStudyPost(user.id, id);
+  async remove(@CurrentUser() user: SessionUser, @Param('id', POST_ID) id: string) {
+    await this.posts.remove(user.id, id);
     return { ok: true };
   }
 
-  @Post('study-posts/:id/contact')
+  @Post('posts/:id/done')
   @HttpCode(200)
-  contactStudyPost(@CurrentUser() user: SessionUser, @Param('id', ID) id: string) {
-    return this.studyPosts.contactStudyPost(user.id, id);
+  markDone(@CurrentUser() user: SessionUser, @Param('id', POST_ID) id: string) {
+    return this.posts.markDone(user.id, id);
   }
 
-  // ---------- rao vặt ----------
-
-  @Post('classifieds')
-  createClassified(@CurrentUser() user: SessionUser, @Body() body: ClassifiedInput | undefined) {
-    return this.classifieds.createClassified(user.id, body ?? {});
-  }
-
-  @Get('classifieds')
-  listClassifieds(@CurrentUser() user: SessionUser, @PageQuery() page: PageOptions, @Query('kind') kind?: string) {
-    return this.classifieds.listClassifieds(user.id, { ...page, kind });
-  }
-
-  @Patch('classifieds/:id')
-  updateClassified(
-    @CurrentUser() user: SessionUser,
-    @Param('id', ID) id: string,
-    @Body() body: ClassifiedInput | undefined,
-  ) {
-    return this.classifieds.updateClassified(user.id, id, body ?? {});
-  }
-
-  @Delete('classifieds/:id')
+  @Post('posts/:id/reopen')
   @HttpCode(200)
-  async deleteClassified(@CurrentUser() user: SessionUser, @Param('id', ID) id: string) {
-    await this.classifieds.deleteClassified(user.id, id);
-    return { ok: true };
+  reopen(@CurrentUser() user: SessionUser, @Param('id', POST_ID) id: string) {
+    return this.posts.reopen(user.id, id);
   }
 
-  @Post('classifieds/:id/contact')
+  @Post('posts/:id/save')
   @HttpCode(200)
-  contactClassified(@CurrentUser() user: SessionUser, @Param('id', ID) id: string) {
-    return this.classifieds.contactClassified(user.id, id);
+  async save(@CurrentUser() user: SessionUser, @Param('id', POST_ID) id: string) {
+    await this.saves.save(user.id, id);
+    return { saved: true };
+  }
+
+  @Delete('posts/:id/save')
+  @HttpCode(200)
+  async unsave(@CurrentUser() user: SessionUser, @Param('id', POST_ID) id: string) {
+    await this.saves.unsave(user.id, id);
+    return { saved: false };
+  }
+
+  @Post('posts/:id/contact')
+  @HttpCode(200)
+  contact(@CurrentUser() user: SessionUser, @Param('id', POST_ID) id: string) {
+    return this.posts.contact(user.id, id);
   }
 }

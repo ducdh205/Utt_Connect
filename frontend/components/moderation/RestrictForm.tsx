@@ -2,7 +2,8 @@
 
 import { RESTRICTION_FEATURES, RESTRICTION_LABELS, type RestrictionFeature } from '@utt/shared';
 import { useState } from 'react';
-import { buttonClass, fieldClass } from './common';
+import { Button } from '@/components/ui/Button';
+import { fieldClass } from './common';
 
 const DURATIONS = [
   { label: '1 giờ', hours: 1 },
@@ -22,11 +23,13 @@ export interface RestrictInput {
 export function RestrictForm({
   canHide,
   busy,
+  disabled,
   hidden,
   onSubmit,
 }: {
   canHide: boolean;
   busy: boolean;
+  disabled: boolean;
   hidden: boolean;
   onSubmit: (input: RestrictInput) => void;
 }) {
@@ -79,9 +82,9 @@ export function RestrictForm({
           <span>Đồng thời ẩn nội dung này</span>
         </label>
       )}
-      <button type="submit" disabled={busy} className={`${buttonClass} bg-accent text-on-accent`}>
+      <Button type="submit" busy={busy} busyLabel="Đang áp dụng…" disabled={disabled}>
         Áp dụng hạn chế
-      </button>
+      </Button>
     </form>
   );
 }

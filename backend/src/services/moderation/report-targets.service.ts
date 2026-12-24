@@ -1,12 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { ReportTargetPreview, ReportTargetType } from '@utt/shared';
+import { communityReportType, type ReportTargetPreview, type ReportTargetType } from '@utt/shared';
 import { CLOCK, type Clock } from '../../config/clock';
 import { PrismaService } from '../../config/prisma.service';
-import { notFound } from '../../utils/errors';
+import { communityInclude, toPhotoDtos } from '../../models/community.model';
+import { conflict, notFound } from '../../utils/errors';
 import { excerpt } from '../../utils/text';
 import { ChatAccessService } from '../chat/chat-access.service';
 import { MessageActionsService } from '../chat/message-actions.service';
+import { CommunityAccessService } from '../community/community-access.service';
 import { DocumentsService } from '../documents/documents.service';
+import { GroupAccessService } from '../groups/group-access.service';
 import { UsersService } from '../users/users.service';
 import { SafetyService } from './safety.service';
 
@@ -22,6 +25,8 @@ export interface ReportTarget {
   preview(id: string): Promise<ReportTargetPreview | null>;
   hide?(actorId: string, id: string): Promise<AuditEntry>;
   unhide?(actorId: string, id: string): Promise<AuditEntry>;
+  /** Tác giả không báo cáo được nội dung của mình. */
+  refusesOwn?: boolean;
 }
 
 interface Content {
@@ -30,6 +35,7 @@ interface Content {
   hidden: boolean;
   /** Nội dung cha đã ẩn (câu hỏi của câu trả lời này): không ai thấy, dù bản thân nó chưa bị ẩn. */
   parentHidden?: boolean;
+  photos?: ReportTargetPreview['photos'];
 }
 
 /** Mô tả một loại nội dung ẩn mềm bằng cột hiddenAt. */
@@ -39,10 +45,13 @@ interface SoftHidden {
   targetType: string;
   find(id: string): Promise<Content | null>;
   update(args: { where: { id: string; hiddenAt?: null }; data: { hiddenAt: Date | null } }): Promise<unknown>;
+  /** Điều kiện xem riêng của loại này, ngoài việc chưa bị ẩn (bài trong hội nhóm). */
+  visibleTo?(userId: string, id: string): Promise<boolean>;
   /** Hai người chặn nhau thì không thấy nội dung của nhau. */
   respectsBlocks?: boolean;
   /** Tác giả xóa hẳn được: ẩn một nội dung không còn nữa thì coi như xong. */
   mayBeGone?: boolean;
+  refusesOwn?: boolean;
 }
 
 /** Mọi loại nội dung báo cáo được. Thêm loại mới thì thêm một mục vào `targets`. */
@@ -55,6 +64,8 @@ export class ReportTargetsService {
     private readonly access: ChatAccessService,
     private readonly messageActions: MessageActionsService,
     private readonly documents: DocumentsService,
+    private readonly groups: GroupAccessService,
+    private readonly community: CommunityAccessService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -70,6 +81,7 @@ export class ReportTargetsService {
         const post = await this.prisma.post.findUnique({ where: { id } });
         return post && { authorId: post.authorId, summary: excerpt(post.body), hidden: !!post.hiddenAt };
       },
+      visibleTo: (userId, id) => this.groups.canSeePost(userId, id),
       update: (args) => this.prisma.post.updateMany(args),
     }),
 
@@ -85,6 +97,10 @@ export class ReportTargetsService {
             hidden: !!(comment.hiddenAt ?? comment.post.hiddenAt),
           }
         );
+      },
+      visibleTo: async (userId, id) => {
+        const comment = await this.prisma.comment.findUnique({ where: { id }, select: { postId: true } });
+        return !!comment && this.groups.canSeePost(userId, comment.postId);
       },
       update: (args) => this.prisma.comment.updateMany(args),
     }),
@@ -144,28 +160,29 @@ export class ReportTargetsService {
       update: (args) => this.prisma.listing.updateMany(args),
     }),
 
-    STUDY_POST: this.softHidden({
-      name: 'study_post',
-      targetType: 'StudyPost',
-      respectsBlocks: true,
-      find: async (id) => {
-        const post = await this.prisma.studyPost.findUnique({ where: { id } });
-        return post && { authorId: post.authorId, summary: post.body.slice(0, 200), hidden: !!post.hiddenAt };
-      },
-      update: (args) => this.prisma.studyPost.updateMany(args),
-    }),
+    STUDY_POST: this.communityPost('STUDY_POST'),
+    CLASSIFIED: this.communityPost('CLASSIFIED'),
 
-    CLASSIFIED: this.softHidden({
-      name: 'classified',
-      targetType: 'Classified',
-      respectsBlocks: true,
+    GROUP: this.softHidden({
+      name: 'group',
+      targetType: 'SocialGroup',
+      // Trưởng nhóm tự giải tán được: ẩn một nhóm không còn nữa thì coi như xong.
+      mayBeGone: true,
       find: async (id) => {
-        const classified = await this.prisma.classified.findUnique({ where: { id } });
+        const group = await this.prisma.socialGroup.findUnique({
+          where: { id },
+          include: { members: { where: { role: 'LEADER' }, select: { userId: true } } },
+        });
         return (
-          classified && { authorId: classified.authorId, summary: classified.title, hidden: !!classified.hiddenAt }
+          group && {
+            authorId: group.members[0]?.userId ?? '',
+            summary: excerpt([group.name, group.description].filter(Boolean).join(': ')),
+            hidden: !!group.hiddenAt,
+          }
         );
       },
-      update: (args) => this.prisma.classified.updateMany(args),
+      visibleTo: async (userId, id) => !!(await this.groups.findGroup(userId, id)),
+      update: (args) => this.prisma.socialGroup.updateMany(args),
     }),
 
     MESSAGE: {
@@ -217,18 +234,43 @@ export class ReportTargetsService {
     },
   };
 
-  private softHidden({ name, targetType, find, update, respectsBlocks, mayBeGone }: SoftHidden): ReportTarget {
+  /** Bài Cộng đồng nằm chung một bảng, mỗi mục chỉ nhận đúng một loại báo cáo. */
+  private communityPost(type: 'STUDY_POST' | 'CLASSIFIED'): ReportTarget {
+    return this.softHidden({
+      name: 'community_post',
+      targetType: 'CommunityPost',
+      refusesOwn: true,
+      find: async (id) => {
+        const post = await this.prisma.communityPost.findUnique({ where: { id }, include: communityInclude });
+        if (!post || communityReportType(post.kind) !== type) return null;
+        const heading = [post.title, post.place].filter(Boolean).join(', ');
+        const summary = [heading, excerpt(post.body)].filter(Boolean).join(': ');
+        return { authorId: post.authorId, summary, hidden: !!post.hiddenAt, photos: toPhotoDtos(post) };
+      },
+      visibleTo: async (userId, id) => !!(await this.community.find(userId, id)),
+      update: async ({ where, data }) => {
+        if (data.hiddenAt) return this.prisma.communityPost.updateMany({ where, data });
+        const { count } = await this.prisma.communityPost.updateMany({ where: { ...where, deletedAt: null }, data });
+        if (!count) throw conflict('Tác giả đã xóa bài này nên không bỏ ẩn được.');
+      },
+    });
+  }
+
+  private softHidden(options: SoftHidden): ReportTarget {
+    const { name, targetType, find, update, visibleTo, respectsBlocks, mayBeGone, refusesOwn } = options;
     return {
+      refusesOwn,
       canSee: async (userId, id) => {
         const content = await find(id);
         if (!content || content.hidden || content.parentHidden) return false;
+        if (visibleTo && !(await visibleTo(userId, id))) return false;
         return !(respectsBlocks && (await this.safety.isBlocked(userId, content.authorId)));
       },
       preview: async (id) => {
         const content = await find(id);
-        return (
-          content && { summary: content.summary, hidden: content.hidden, ...(await this.authorOf(content.authorId)) }
-        );
+        if (!content) return null;
+        const { summary, hidden, photos, authorId } = content;
+        return { summary, hidden, photos, ...(await this.authorOf(authorId)) };
       },
       hide: async (actorId, id) => {
         await this.users.assertStaff(actorId, 'Bạn không có quyền ẩn nội dung này.');

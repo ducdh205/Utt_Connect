@@ -38,6 +38,8 @@ export function VoiceRecorder({
   onError: (message: string) => void;
 }) {
   const [seconds, setSeconds] = useState<number | null>(null);
+  const wasRecording = useRef(false);
+  const mic = useRef<HTMLButtonElement>(null);
   const rec = useRef<{
     recorder: MediaRecorder;
     stream: MediaStream;
@@ -55,6 +57,12 @@ export function VoiceRecorder({
     const t = setTimeout(() => setSeconds((s) => (s === null ? s : s + 1)), 1000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seconds]);
+
+  // Bấm Gửi hay Bỏ thì hai nút đó mất đi: tiêu điểm về nút micro.
+  useEffect(() => {
+    if (seconds === null && wasRecording.current && document.activeElement === document.body) mic.current?.focus();
+    wasRecording.current = seconds !== null;
   }, [seconds]);
 
   // Rời trang khi đang ghi: tắt micro, không gửi.
@@ -104,11 +112,13 @@ export function VoiceRecorder({
   if (seconds === null) {
     return (
       <button
+        ref={mic}
         type="button"
         aria-label="Ghi âm tin nhắn thoại"
-        disabled={disabled}
-        onClick={() => void start()}
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-brand hover:bg-hover disabled:opacity-40"
+        // Đang tải lên cũng không dùng `disabled`, để nút giữ được tiêu điểm.
+        aria-disabled={disabled}
+        onClick={() => !disabled && void start()}
+        className="flex size-[44px] shrink-0 items-center justify-center rounded-full text-brand hover:bg-hover aria-disabled:opacity-40"
       >
         <Mic size={22} aria-hidden />
       </button>
@@ -118,17 +128,17 @@ export function VoiceRecorder({
     <div
       role="group"
       aria-label="Đang ghi âm"
-      className="flex min-h-11 flex-1 items-center gap-2 rounded-[22px] bg-brand-soft px-2"
+      className="flex min-h-11 flex-1 items-center gap-2 rounded-[22px] bg-brand-soft"
     >
       <button
         type="button"
         aria-label="Bỏ bản ghi âm"
         onClick={() => stop(false)}
-        className="flex h-9 w-9 items-center justify-center rounded-full text-brand hover:bg-surface"
+        className="flex size-[44px] shrink-0 items-center justify-center rounded-full text-brand hover:bg-surface"
       >
         <Trash2 size={18} aria-hidden />
       </button>
-      <span aria-hidden className="h-2.5 w-2.5 animate-pulse rounded-full bg-accent" />
+      <span aria-hidden className="h-2.5 w-2.5 animate-pulse rounded-full bg-bad" />
       <span className="flex-1 font-semibold text-brand tabular-nums" aria-live="off">
         Đang ghi {mmss(seconds)} / {mmss(MAX_SECONDS)}
       </span>
@@ -136,7 +146,7 @@ export function VoiceRecorder({
         type="button"
         aria-label="Gửi tin nhắn thoại"
         onClick={() => stop(true)}
-        className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-on-accent"
+        className="flex size-[44px] shrink-0 items-center justify-center rounded-full bg-accent text-on-accent"
       >
         <Send size={18} aria-hidden />
       </button>

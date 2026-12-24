@@ -14,16 +14,16 @@ export function SearchBox() {
         e.preventDefault();
         router.push(`/search${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`);
       }}
-      className="flex h-10 w-full max-w-60 items-center gap-2 rounded-full bg-on-bar/15 px-3"
+      className="mt-2 flex h-11 shrink-0 items-center gap-2 rounded-full bg-hover px-3.5 text-muted focus-within:ring-2 focus-within:ring-info"
     >
       <Search size={18} aria-hidden className="shrink-0" />
       <input
         type="search"
         aria-label="Tìm trên UTT Connect"
-        placeholder="Tìm trên UTT Connect"
+        placeholder="Tìm kiếm"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        className="min-w-0 flex-1 bg-transparent text-on-bar placeholder:text-on-bar/70 focus:outline-none"
+        className="min-w-0 flex-1 bg-transparent text-ink focus:outline-none"
       />
     </form>
   );

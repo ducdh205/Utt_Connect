@@ -9,6 +9,7 @@ import { CommunityController } from './community.controller';
 import { DevController } from './dev.controller';
 import { DocumentsController } from './documents.controller';
 import { FeedController } from './feed.controller';
+import { SocialGroupsController } from './groups.controller';
 import { HealthController } from './health.controller';
 import { LearningController } from './learning.controller';
 import { MarketController } from './market.controller';
@@ -39,6 +40,7 @@ export const CONTROLLERS: Type[] = [
   PushController,
   FeedController,
   PagesController,
+  SocialGroupsController,
   DocumentsController,
   LearningController,
   AiController,

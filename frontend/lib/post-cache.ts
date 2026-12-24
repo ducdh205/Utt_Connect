@@ -3,8 +3,8 @@ import type { Page, PostDto } from '@utt/shared';
 
 export type PostPages = InfiniteData<Page<PostDto>, string | undefined>;
 
-/** Danh sách bài đang nhớ: bảng tin (theo chủ đề) và trang cá nhân. */
-const LISTS = [['feed'], ['user-posts']];
+/** Danh sách bài đang nhớ: bảng tin (theo chủ đề), trang cá nhân, hội nhóm và trang chính thức. */
+const LISTS = [['feed'], ['user-posts'], ['group-posts'], ['page-posts']];
 
 function mapItems(qc: QueryClient, change: (items: PostDto[]) => PostDto[]) {
   for (const queryKey of LISTS)
@@ -19,7 +19,16 @@ export function patchPost(qc: QueryClient, id: string, change: (post: PostDto) =
   mapItems(qc, (items) => items.map((p) => (p.id === id ? change(p) : p)));
 }
 
-/** Bỏ một bài khỏi mọi danh sách (vừa xóa, hoặc vừa chặn tác giả). */
+/** Tải lại danh sách từ trang đầu. Bài đang hiện giữ tới khi có bản mới, nên mất mạng cũng không trống trang. */
+export async function reloadPosts(qc: QueryClient, queryKey: unknown[]): Promise<void> {
+  qc.setQueriesData<PostPages>(
+    { queryKey },
+    (old) => old && { pages: old.pages.slice(0, 1), pageParams: old.pageParams.slice(0, 1) },
+  );
+  await qc.invalidateQueries({ queryKey });
+}
+
+/** Bỏ một bài vừa xóa khỏi mọi danh sách. */
 export function removePost(qc: QueryClient, id: string): void {
   mapItems(qc, (items) => items.filter((p) => p.id !== id));
 }
