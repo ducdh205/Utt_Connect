@@ -51,3 +51,31 @@ test('tab Trợ lý: hỏi trả lời từ tài liệu kèm thẻ nguồn; câu
 
   await page.request.delete(`/api/documents/${doc.id}`);
 });
+
+test('trợ lý lỗi: câu vừa gõ và các câu trả lời trước còn nguyên; đang tìm thì có khung chờ', async ({ page }) => {
+  await loginDemo(page, 'sv1@demo.test');
+  const { items } = (await (await page.request.get('/api/sections')).json()) as { items: { course: { id: string } }[] };
+  let reply: 'ok' | 'bận' | 'mạng' = 'ok';
+  await page.route('**/ai/ask', async (r) => {
+    await new Promise((ok) => setTimeout(ok, 700));
+    if (reply === 'mạng') return r.abort();
+    if (reply === 'bận') return r.fulfill({ status: 429, json: { code: 'RATE_LIMITED', message: 'Bạn hỏi hơi nhanh, chờ một chút nhé.' } });
+    await r.fulfill({ json: { answer: 'Trả lời thứ nhất', sources: [{ documentId: 'd', title: 'Chương 2', page: 12 }] } });
+  });
+  await page.goto(`/courses/${items[0].course.id}?tab=assistant`);
+  const box = page.getByLabel('Câu hỏi của bạn');
+  await box.fill('Câu một');
+  await page.getByRole('button', { name: 'Hỏi', exact: true }).click();
+  await expect(page.getByTestId('loading')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Đang tìm…' })).toBeVisible();
+  await expect(page.getByTestId('assistant-source')).toHaveText('Chương 2, trang 12');
+  await expect(page.getByTestId('loading')).toHaveCount(0);
+  for (const [kind, message] of [['bận', 'Bạn hỏi hơi nhanh'], ['mạng', '']] as const) {
+    reply = kind;
+    await box.fill(`Câu hỏng ${kind}`);
+    await page.getByRole('button', { name: 'Hỏi', exact: true }).click();
+    await expect(page.getByTestId('assistant').getByRole('alert')).toContainText(message);
+    await expect(box).toHaveValue(`Câu hỏng ${kind}`);
+    await expect(page.getByTestId('assistant-answer')).toHaveCount(1);
+  }
+});

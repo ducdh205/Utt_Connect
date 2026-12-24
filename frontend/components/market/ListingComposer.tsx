@@ -137,7 +137,7 @@ export function ListingComposer({
             aria-label="Đóng"
             disabled={sending}
             onClick={() => ref.current?.close()}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-hover text-muted"
+            className="flex size-[44px] items-center justify-center rounded-full bg-hover text-muted"
           >
             <X size={22} aria-hidden />
           </button>
@@ -149,7 +149,7 @@ export function ListingComposer({
             onChange={(e) => setTitle(e.target.value)}
             maxLength={LISTING_TITLE_MAX}
             required
-            className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
+            className="min-h-11 w-full min-w-0 rounded-lg border border-field bg-surface px-3 text-base"
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -160,7 +160,7 @@ export function ListingComposer({
             inputMode="decimal"
             required
             placeholder="Ví dụ: 50.000 hoặc 50k"
-            className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
+            className="min-h-11 w-full min-w-0 rounded-lg border border-field bg-surface px-3 text-base"
           />
           {price.trim() && (
             <span data-testid="price-preview" className="text-sm text-muted">
@@ -177,7 +177,7 @@ export function ListingComposer({
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
+            className="min-h-11 w-full min-w-0 rounded-lg border border-field bg-surface px-3 text-base"
           >
             {LISTING_CATEGORIES.map((c) => (
               <option key={c} value={c}>
@@ -203,7 +203,7 @@ export function ListingComposer({
             <select
               value={courseId}
               onChange={(e) => setCourseId(e.target.value)}
-              className="min-h-11 rounded-lg border border-field bg-surface px-3 text-base"
+              className="min-h-11 w-full min-w-0 rounded-lg border border-field bg-surface px-3 text-base"
             >
               <option value="">Không thuộc môn nào</option>
               {courses.map((c) => (
@@ -249,7 +249,7 @@ export function ListingComposer({
           onChange={(e) => void pick(e)}
           data-testid="listing-photos"
         />
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           {listing ? (
             <span />
           ) : (

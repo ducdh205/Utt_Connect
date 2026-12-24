@@ -13,8 +13,8 @@ export function DocumentStars({
   busy: boolean;
 }) {
   return (
-    <div className="flex items-center gap-1" data-testid="doc-rating">
-      <div role="group" aria-label="Đánh giá tài liệu" className="flex">
+    <div className="flex flex-wrap items-center gap-x-1" data-testid="doc-rating">
+      <div role="group" aria-label="Đánh giá tài liệu" className="-ml-2.5 flex flex-wrap">
         {[1, 2, 3, 4, 5].map((n) => (
           <button
             key={n}
@@ -23,9 +23,9 @@ export function DocumentStars({
             aria-label={`Đánh giá ${n} sao`}
             aria-pressed={doc.myStars === n}
             onClick={() => onRate(n)}
-            className="flex size-11 items-center justify-center disabled:opacity-60"
+            className="flex size-[44px] items-center justify-center disabled:opacity-60"
           >
-            <Star size={22} aria-hidden className={`text-accent ${(doc.myStars ?? 0) >= n ? 'fill-accent' : ''}`} />
+            <Star size={22} aria-hidden className={`text-brand ${(doc.myStars ?? 0) >= n ? 'fill-brand' : ''}`} />
           </button>
         ))}
       </div>

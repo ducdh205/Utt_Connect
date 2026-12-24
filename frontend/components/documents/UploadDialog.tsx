@@ -73,7 +73,7 @@ export function UploadDialog({
             type="file"
             accept={ACCEPT}
             required
-            className="min-h-11 rounded-lg border border-field p-2"
+            className="min-h-11 w-full min-w-0 rounded-lg border border-field p-2"
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -83,7 +83,7 @@ export function UploadDialog({
             type="text"
             required
             maxLength={200}
-            className="min-h-11 rounded-lg border border-field px-3"
+            className="min-h-11 w-full min-w-0 rounded-lg border border-field px-3"
           />
         </label>
         <fieldset className="flex flex-col gap-1">

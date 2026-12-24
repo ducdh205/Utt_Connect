@@ -53,3 +53,45 @@ test('đăng tin trong dialog, xem chi tiết với giá VND, người mua nhắ
   await expect(buyer.getByTestId('my-review')).toContainText('5 sao');
   await buyerCtx.close();
 });
+
+test('Chợ lọc không ra món nào: nói là không khớp bộ lọc, bấm "Bỏ lọc" thì thấy lại tin', async ({ page }) => {
+  await loginDemo(page, 'sv1@demo.test');
+  await page.request.post('/api/market/listings', { data: { title: `Món thử lọc ${Date.now()}`, price: 1000, category: 'Khác', description: '' } });
+  await page.route(/\/api\/market\/listings\?.*category=/, (r) => r.fulfill({ json: { items: [], nextCursor: null } }));
+  await page.goto('/market');
+  await expect(page.getByTestId('listing').first()).toBeVisible();
+  await page.getByLabel('Loại hàng').first().selectOption({ index: 1 });
+  await expect(page.getByText('Không có món nào khớp bộ lọc')).toBeVisible();
+  await page.getByRole('button', { name: 'Bỏ lọc' }).click();
+  await expect(page.getByLabel('Loại hàng').first()).toHaveValue('');
+  await expect(page.getByTestId('listings').getByTestId('listing').first()).toBeVisible();
+});
+
+test('người bán sửa, đánh dấu đã bán, mở bán lại rồi xóa tin', async ({ page }) => {
+  await loginDemo(page, 'sv1@demo.test');
+  const title = `Tin để sửa ${Date.now()}`;
+  const { id } = (await (
+    await page.request.post('/api/market/listings', { data: { title, price: 1000, category: 'Khác', description: '' } })
+  ).json()) as { id: string };
+  await page.goto('/market');
+  await page.getByTestId('listings').getByText(title).click();
+  await expect(page).toHaveURL(new RegExp(`/market/${id}$`));
+  const menu = () => page.getByRole('button', { name: 'Tùy chọn cho tin bán' });
+  await menu().click();
+  await page.getByRole('menuitem', { name: 'Sửa tin' }).click();
+  const form = page.getByRole('dialog', { name: 'Sửa tin bán' });
+  await form.getByLabel('Tiêu đề').fill(`${title} đã sửa`);
+  await form.getByRole('button', { name: 'Lưu' }).click();
+  await expect(page.getByRole('heading', { name: `${title} đã sửa` })).toBeVisible();
+  await page.getByRole('button', { name: 'Đánh dấu đã bán' }).click();
+  await page.getByRole('dialog', { name: 'Đánh dấu đã bán' }).getByRole('button', { name: 'Xác nhận' }).click();
+  await expect(page.getByTestId('sold-badge')).toBeVisible();
+  await page.getByRole('button', { name: 'Mở bán lại' }).click();
+  await expect(page.getByTestId('sold-badge')).toHaveCount(0);
+  await menu().click();
+  await page.getByRole('menuitem', { name: 'Xóa tin' }).click();
+  await page.getByRole('dialog', { name: 'Xóa tin bán?' }).getByRole('button', { name: 'Xóa tin' }).click();
+  await expect(page).toHaveURL(/\/market$/);
+  await expect(page.getByTestId('listing').first()).toBeVisible();
+  await expect(page.getByText(title)).toHaveCount(0);
+});

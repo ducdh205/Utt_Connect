@@ -275,3 +275,68 @@ test('địa chỉ không có: báo bằng tiếng Việt, có đường về tr
   await page.getByRole('link', { name: 'Về trang chủ' }).click();
   await expect(page.getByRole('heading', { name: 'Bảng tin' })).toBeVisible();
 });
+
+const api500 = { status: 500, json: { code: 'INTERNAL', message: 'lỗi thử' } };
+const review = { id: 'r1', courseId: 'c', body: 'Đọc trước chương 2.', difficulty: 3, author: { id: 'x', name: 'An' }, createdAt: '2026-12-01T00:00:00Z' };
+
+/** Tạo sẵn một tin bán, một câu hỏi có câu trả lời, một hạn nộp; trả về các địa chỉ cần mở. */
+async function studyData(page: Page) {
+  const post = async (path: string, data: object) => (await (await page.request.post(`/api${path}`, { data })).json()) as { id: string };
+  const { items } = (await (await page.request.get('/api/sections')).json()) as { items: { id: string; course: { id: string } }[] };
+  const course = items[0].course.id;
+  const listing = await post('/market/listings', { title: `Giáo trình ${Date.now()}`, price: 50000, category: 'Giáo trình', description: '' });
+  const question = await post(`/courses/${course}/questions`, { title: `Câu hỏi ${Date.now()}`, body: 'Chương 2 học gì?' });
+  await post(`/questions/${question.id}/answers`, { body: 'Xem lại ví dụ 3' });
+  return { course, listing: listing.id, question: question.id };
+}
+
+for (const [name, path, api, message, shown] of [
+  ['lịch', '/calendar', /\/api\/deadlines$/, 'Không tải được lịch.', 'deadline-item'],
+  ['Chợ', '/market', /\/api\/market\/listings\?/, 'Không tải được tin bán.', 'listing'],
+  ['một tin bán', '/market/LISTING', /\/api\/market\/listings\/[^/]+$/, 'Không tải được tin này.', 'price'],
+  ['môn học', '/courses/COURSE', /\/api\/courses\/[^/]+$/, 'Không tải được thông tin môn học.', 'course-code'],
+  ['tài liệu', '/courses/COURSE?tab=documents', /\/documents$/, 'Không tải được danh sách tài liệu.', 'document-item'],
+  ['hỏi đáp', '/courses/COURSE?tab=qa', /\/courses\/[^/]+\/questions/, 'Không tải được danh sách câu hỏi.', 'question-item'],
+  ['một câu hỏi', '/courses/COURSE?tab=qa&q=QUESTION', /\/api\/questions\/[^/]+$/, 'Không tải được câu hỏi.', 'answer-item'],
+  ['kinh nghiệm', '/courses/COURSE?tab=experience', /\/reviews(\?.*)?$/, 'Không tải được kinh nghiệm môn học.', 'review-item'],
+] as const)
+  test(`${name}: tải chậm có khung chờ, hỏng có "Thử lại" và bấm thì hiện nội dung`, async ({ page }) => {
+    await loginDemo(page);
+    const ids = await studyData(page);
+    if (shown === 'deadline-item')
+      await page.route(api, (r) =>
+        r.fulfill({ json: { items: [{ id: 'd', sectionId: 's', title: 'Bài 1', kind: 'EXAM', dueAt: new Date(Date.now() + 9e8).toISOString(), courseName: 'Môn A', sectionCode: '01' }] } }),
+      );
+    if (shown === 'review-item') await page.route(api, (r) => r.fulfill({ json: { items: [review], nextCursor: null } }));
+    let broken = true;
+    await page.route(api, async (r) => {
+      if (!broken) return r.fallback();
+      await new Promise((ok) => setTimeout(ok, 600));
+      await r.fulfill(api500);
+    });
+    await page.goto(path.replace('COURSE', ids.course).replace('LISTING', ids.listing).replace('QUESTION', ids.question));
+    await expect(page.getByTestId('loading').first()).toBeVisible();
+    await expect(page.getByRole('main').getByRole('alert').filter({ hasText: message })).toBeVisible();
+    await expect(page.getByText(/^Chưa có/)).toHaveCount(0);
+    broken = false;
+    await retry(page).first().click();
+    await expect(page.getByTestId(shown).first()).toBeVisible();
+    await expect(retry(page)).toHaveCount(0);
+  });
+
+test('tải thêm tin ở Chợ bị lỗi: tin đang xem còn nguyên, bấm "Thử lại" thì tải tiếp', async ({ page }) => {
+  await loginDemo(page);
+  await studyData(page);
+  const [first] = ((await (await page.request.get('/api/market/listings?limit=1')).json()) as { items: { id: string; title: string }[] }).items;
+  let broken = true;
+  await page.route(/\/api\/market\/listings\?/, (r) => {
+    if (!r.request().url().includes('cursor=')) return r.fulfill({ json: { items: [first], nextCursor: 'x' } });
+    return broken ? r.fulfill(api500) : r.fulfill({ json: { items: [{ ...first, id: 'y', title: 'Tin trang hai' }], nextCursor: null } });
+  });
+  await page.goto('/market');
+  await expect(page.getByText('Không tải thêm được tin bán.')).toBeVisible();
+  await expect(page.getByTestId('listings').getByText(first.title)).toBeVisible();
+  broken = false;
+  await retry(page).click();
+  await expect(page.getByText('Tin trang hai')).toBeVisible();
+});

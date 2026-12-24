@@ -1,13 +1,18 @@
 'use client';
 
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ConversationDto, ListingDto } from '@utt/shared';
-import { MessageCircle, Pencil, RotateCcw, ShieldCheck, Star, Trash2 } from 'lucide-react';
+import { ArrowLeft, MessageCircle, Pencil, RotateCcw, ShieldCheck, Star, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
+import { LoadState } from '@/components/ui/LoadState';
+import { CardSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { saveDraft, useMe } from '@/lib/chat';
 import { ListingComposer } from './ListingComposer';
@@ -18,24 +23,19 @@ import { SellDialog } from './SellDialog';
 export function ListingDetail({ id }: { id: string }) {
   const router = useRouter();
   const { data: me } = useMe();
-  const [l, setL] = useState<ListingDto | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: ['market', 'one', id],
+    queryFn: () => apiFetch<ListingDto>(`/market/listings/${encodeURIComponent(id)}`),
+  });
+  const l = q.data;
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [selling, setSelling] = useState(false);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      setL(await apiFetch<ListingDto>(`/market/listings/${encodeURIComponent(id)}`));
-    } catch (e) {
-      setError(errorMessage(e, 'Không tải được tin này.'));
-    }
-  }, [id]);
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const refresh = () => qc.invalidateQueries({ queryKey: ['market'] });
 
   async function contact() {
     if (busy) return;
@@ -57,7 +57,8 @@ export function ListingDetail({ id }: { id: string }) {
     setBusy(true);
     setNote(null);
     try {
-      setL(await apiFetch<ListingDto>(`/market/listings/${id}/reopen`, { method: 'POST' }));
+      await apiFetch(`/market/listings/${id}/reopen`, { method: 'POST' });
+      await refresh();
     } catch (e) {
       setNote(errorMessage(e, 'Không mở bán lại được.'));
     } finally {
@@ -71,7 +72,7 @@ export function ListingDetail({ id }: { id: string }) {
     setNote(null);
     try {
       await apiFetch(`/market/listings/${id}/review`, { method: 'POST', body: JSON.stringify({ stars }) });
-      await load();
+      await refresh();
     } catch (e) {
       setNote(errorMessage(e, 'Không gửi được đánh giá.'));
     } finally {
@@ -79,20 +80,25 @@ export function ListingDetail({ id }: { id: string }) {
     }
   }
 
-  if (error)
+  const back = (
+    <Link href="/market" className="flex min-h-11 items-center gap-1.5 self-start font-semibold text-brand">
+      <ArrowLeft size={20} aria-hidden />
+      Về Chợ
+    </Link>
+  );
+  if (!l)
     return (
-      <div className="flex flex-col items-start gap-2">
-        <ErrorNote>{error}</ErrorNote>
-        <Link href="/market" className="flex min-h-11 items-center font-semibold text-info hover:underline">
-          Về Chợ
-        </Link>
-      </div>
+      <LoadState q={q} label="Đang tải tin bán…" message="Không tải được tin này." back={back}>
+        <CardSkeleton />
+      </LoadState>
     );
-  if (!l) return <p className="text-muted">Đang tải...</p>;
   const isSeller = me?.id === l.seller.id;
 
   return (
-    <article className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
+    <div className="flex flex-col gap-2">
+      {back}
+      <LoadState q={q} label="Đang tải tin bán…" message="Không tải được tin này." />
+      <Card as="article" className="flex flex-col gap-3 p-4">
       {l.photos.length > 0 && (
         <div
           className={`grid gap-1 overflow-hidden rounded-lg ${l.photos.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}
@@ -154,7 +160,7 @@ export function ListingDetail({ id }: { id: string }) {
       </p>
       {l.description && <p className="break-words whitespace-pre-wrap text-ink">{l.description}</p>}
       {l.status === 'SOLD' && (
-        <p data-testid="sold-badge" className="w-fit rounded-full border border-accent px-3 py-1 font-bold text-brand">
+        <p data-testid="sold-badge" className="w-fit rounded-full bg-brand-soft px-3 py-1 font-bold text-brand">
           Đã bán
         </p>
       )}
@@ -168,35 +174,17 @@ export function ListingDetail({ id }: { id: string }) {
         </p>
       )}
       {!isSeller && (
-        <button
-          type="button"
-          onClick={() => void contact()}
-          disabled={busy}
-          className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-6 font-bold text-on-accent disabled:opacity-50"
-        >
+        <Button disabled={busy} onClick={() => void contact()}>
           <MessageCircle size={20} aria-hidden />
           Nhắn người bán
-        </button>
+        </Button>
       )}
-      {isSeller && l.status === 'OPEN' && (
-        <button
-          type="button"
-          onClick={() => setSelling(true)}
-          className="min-h-11 rounded-lg bg-accent px-6 font-bold text-on-accent"
-        >
-          Đánh dấu đã bán
-        </button>
-      )}
+      {isSeller && l.status === 'OPEN' && <Button onClick={() => setSelling(true)}>Đánh dấu đã bán</Button>}
       {isSeller && l.status === 'SOLD' && l.reviewStars === null && (
-        <button
-          type="button"
-          onClick={() => void reopen()}
-          disabled={busy}
-          className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line px-6 font-bold text-ink disabled:opacity-50"
-        >
+        <Button variant="outline" busy={busy} onClick={() => void reopen()}>
           <RotateCcw size={18} aria-hidden />
           Mở bán lại
-        </button>
+        </Button>
       )}
       {isSeller && l.status === 'SOLD' && l.reviewStars !== null && (
         <p>Người mua đã đánh giá bạn {l.reviewStars} sao.</p>
@@ -205,7 +193,7 @@ export function ListingDetail({ id }: { id: string }) {
       {l.canReview && (
         <div className="flex flex-col gap-1">
           <p className="font-bold">Đánh giá người bán</p>
-          <div role="group" aria-label="Đánh giá người bán" className="flex">
+          <div role="group" aria-label="Đánh giá người bán" className="flex flex-wrap">
             {[1, 2, 3, 4, 5].map((n) => (
               <button
                 key={n}
@@ -213,7 +201,7 @@ export function ListingDetail({ id }: { id: string }) {
                 aria-label={`${n} sao`}
                 disabled={busy}
                 onClick={() => void review(n)}
-                className="flex h-11 w-11 items-center justify-center"
+                className="flex size-[44px] items-center justify-center"
               >
                 <Star size={28} aria-hidden className="text-brand" />
               </button>
@@ -225,7 +213,7 @@ export function ListingDetail({ id }: { id: string }) {
 
       {isSeller && (
         <>
-          <ListingComposer open={editing} listing={l} onClose={() => setEditing(false)} onCreated={setL} />
+          <ListingComposer open={editing} listing={l} onClose={() => setEditing(false)} onCreated={() => void refresh()} />
           <ConfirmDialog
             open={deleting}
             title="Xóa tin bán?"
@@ -234,6 +222,8 @@ export function ListingDetail({ id }: { id: string }) {
             onClose={() => setDeleting(false)}
             onConfirm={async () => {
               await apiFetch(`/market/listings/${l.id}`, { method: 'DELETE' });
+              // Danh sách đã nhớ còn tin này: bỏ đi để Chợ tải lại từ đầu.
+              qc.removeQueries({ queryKey: ['market'], type: 'inactive' });
               router.push('/market');
             }}
           >
@@ -241,7 +231,8 @@ export function ListingDetail({ id }: { id: string }) {
           </ConfirmDialog>
         </>
       )}
-      <SellDialog open={selling} listingId={l.id} onClose={() => setSelling(false)} onDone={() => void load()} />
-    </article>
+      <SellDialog open={selling} listingId={l.id} onClose={() => setSelling(false)} onDone={() => void refresh()} />
+      </Card>
+    </div>
   );
 }

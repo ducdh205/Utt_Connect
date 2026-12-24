@@ -1,10 +1,15 @@
 'use client';
 
 import { Upload } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DocumentDto } from '@utt/shared';
+import { useRef, useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorNote } from '@/components/ui/ErrorNote';
+import { LoadState } from '@/components/ui/LoadState';
+import { RowSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/chat';
 import { DocumentItem } from './DocumentItem';
@@ -23,23 +28,22 @@ export function DocumentsPanel({
   sectionId?: string;
   canUpload?: boolean;
 }) {
-  const [docs, setDocs] = useState<DocumentDto[] | null>(null);
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: ['documents', courseId, sectionId],
+    queryFn: () =>
+      apiFetch<{ items: DocumentDto[] }>(
+        `/courses/${courseId}/documents${sectionId ? `?sectionId=${sectionId}` : ''}`,
+      ).then((r) => r.items),
+  });
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<DocumentDto | null>(null);
   const me = useMe().data;
   const dialogRef = useRef<HTMLDialogElement>(null);
 
-  const load = useCallback(
-    () =>
-      apiFetch<{ items: DocumentDto[] }>(`/courses/${courseId}/documents${sectionId ? `?sectionId=${sectionId}` : ''}`)
-        .then((r) => setDocs(r.items))
-        .catch((e: unknown) => setError(errorMessage(e, 'Không tải được danh sách tài liệu.'))),
-    [courseId, sectionId],
-  );
-  useEffect(() => {
-    void load();
-  }, [load]);
+  /** Cùng một tài liệu có ở trang lớp và trang môn. */
+  const load = () => qc.invalidateQueries({ queryKey: ['documents', courseId] });
 
   async function rate(doc: DocumentDto, stars: number) {
     setBusyId(doc.id);
@@ -82,25 +86,27 @@ export function DocumentsPanel({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-brand">Tài liệu</h2>
         {canUpload && (
-          <button
-            type="button"
-            data-testid="open-upload"
-            onClick={() => dialogRef.current?.showModal()}
-            className="flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-on-accent"
-          >
+          <Button data-testid="open-upload" onClick={() => dialogRef.current?.showModal()}>
             <Upload size={20} aria-hidden />
             Tải lên
-          </button>
+          </Button>
         )}
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
-      {docs && docs.length === 0 && <p className="text-muted">Chưa có tài liệu nào.</p>}
-      {!docs && !error && <p className="text-muted">Đang tải...</p>}
+      <LoadState q={q} label="Đang tải tài liệu…" message="Không tải được danh sách tài liệu.">
+        <RowSkeleton rows={3} />
+      </LoadState>
+      {q.data?.length === 0 && (
+        <EmptyState
+          title="Chưa có tài liệu nào."
+          hint={canUpload ? 'Bấm Tải lên để chia sẻ tài liệu đầu tiên.' : 'Thành viên lớp tải tài liệu lên ở trang lớp.'}
+        />
+      )}
       <ul className="flex flex-col gap-3">
-        {docs?.map((d) => (
+        {q.data?.map((d) => (
           <DocumentItem
             key={d.id}
             doc={d}

@@ -2,6 +2,7 @@
 
 import type { DocumentDto } from '@utt/shared';
 import { Download, FileText, Trash2 } from 'lucide-react';
+import { Card } from '@/components/ui/Card';
 import { formatDate } from '@/lib/time';
 import { DocumentStars } from './DocumentStars';
 
@@ -29,15 +30,17 @@ export function DocumentItem({
   onRemove: () => void;
 }) {
   return (
-    <li
-      data-testid="document-item"
-      className="flex flex-col gap-2 rounded-2xl bg-surface p-3"
-    >
+    <Card as="li" data-testid="document-item" className="flex flex-col gap-2 p-4">
       <div className="flex items-start gap-3">
-        <FileText size={24} aria-hidden className="mt-1 shrink-0 text-brand" />
+        <span
+          aria-hidden
+          className="flex size-[44px] shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand"
+        >
+          <FileText size={22} />
+        </span>
         <div className="min-w-0 flex-1">
           <p className="break-words font-semibold text-ink">{d.title}</p>
-          <p className="text-sm text-muted">
+          <p className="text-sm break-words text-muted">
             {TYPE_LABEL[d.mime] ?? 'Tệp'} · {d.uploader.name} · {formatDate(d.createdAt)} ·{' '}
             {d.visibility === 'COURSE' ? 'Cả môn' : 'Chỉ lớp'}
           </p>
@@ -65,7 +68,7 @@ export function DocumentItem({
         </div>
       )}
       <DocumentStars doc={d} busy={busy} onRate={onRate} />
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <a
           href={`/api/documents/${d.id}/content`}
           target="_blank"
@@ -88,6 +91,6 @@ export function DocumentItem({
           </button>
         )}
       </div>
-    </li>
+    </Card>
   );
 }

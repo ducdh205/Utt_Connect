@@ -4,14 +4,30 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { LISTING_CATEGORIES, type ListingDto, type Page } from '@utt/shared';
 import { Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { ErrorNote } from '@/components/ui/ErrorNote';
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { LoadError } from '@/components/ui/LoadError';
+import { Loading } from '@/components/ui/Loading';
+import { LoadState } from '@/components/ui/LoadState';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { apiFetch } from '@/lib/api';
+import { useSections } from '@/lib/sections';
 import { ListingCard } from './ListingCard';
-import { ListingComposer, type CourseOption } from './ListingComposer';
+import { ListingComposer } from './ListingComposer';
 
-interface SectionItem {
-  course: CourseOption;
-}
+const GRID = 'grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4';
+
+const ListingSkeletons = () => (
+  <div aria-hidden className={`sheen ${GRID}`}>
+    {Array.from({ length: 4 }, (_, i) => (
+      <div key={i} className="flex flex-col gap-2">
+        <Skeleton className="aspect-square rounded-2xl" />
+        <Skeleton className="h-4 w-1/2" />
+        <Skeleton className="h-3.5 w-4/5" />
+      </div>
+    ))}
+  </div>
+);
 
 export function MarketView() {
   const qc = useQueryClient();
@@ -21,8 +37,8 @@ export function MarketView() {
   const [composing, setComposing] = useState(false);
   const sentinel = useRef<HTMLDivElement>(null);
 
-  const sections = useQuery({ queryKey: ['sections'], queryFn: () => apiFetch<{ items: SectionItem[] }>('/sections') });
-  const courses = Array.from(new Map((sections.data?.items ?? []).map((s) => [s.course.id, s.course])).values());
+  const sections = useSections();
+  const courses = Array.from(new Map((sections.data ?? []).map((s) => [s.course.id, s.course])).values());
 
   const suggest = useQuery({
     queryKey: ['market', 'suggest'],
@@ -42,35 +58,37 @@ export function MarketView() {
     },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = q;
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = q;
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
 
   useEffect(() => {
     const el = sentinel.current;
-    if (!el || !hasNextPage) return;
+    // Vừa lỗi thì chờ người dùng bấm "Thử lại", không tự gọi lại liên tục.
+    if (!el || !hasNextPage || isFetchNextPageError) return;
     const io = new IntersectionObserver(
       (e) => e.some((x) => x.isIntersecting) && !isFetchingNextPage && void fetchNextPage(),
       { rootMargin: '300px' },
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage, items.length]);
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, items.length]);
 
   const filtering = !!category || !!courseId || mine;
+  function clearFilters() {
+    setCategory('');
+    setCourseId('');
+    setMine(false);
+  }
   const suggested = suggest.data?.items ?? [];
 
   return (
     <section className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-bold text-brand">Chợ sinh viên</h1>
-        <button
-          type="button"
-          onClick={() => setComposing(true)}
-          className="hidden min-h-11 items-center gap-2 rounded-lg bg-accent px-4 font-bold text-on-accent lg:flex"
-        >
+        <Button onClick={() => setComposing(true)} className="hidden lg:grid">
           <Plus size={20} aria-hidden />
           Tạo tin bán
-        </button>
+        </Button>
       </div>
       <div className="flex flex-wrap items-end gap-2 rounded-2xl bg-surface p-3">
         <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
@@ -126,22 +144,51 @@ export function MarketView() {
       )}
 
       <h2 className="text-lg font-bold text-brand">{mine ? 'Tin của tôi' : 'Tin mới nhất'}</h2>
-      {q.isPending && <p className="text-muted">Đang tải...</p>}
-      {q.isError && <ErrorNote>Không tải được danh sách tin. Hãy thử lại sau.</ErrorNote>}
-      {q.isSuccess && items.length === 0 && <p className="text-muted">Chưa có tin bán nào.</p>}
-      <ul data-testid="listings" className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4">
+      {!isFetchNextPageError && (
+        <LoadState q={q} label="Đang tải tin bán…" message="Không tải được tin bán.">
+          <ListingSkeletons />
+        </LoadState>
+      )}
+      {q.data &&
+        items.length === 0 &&
+        (filtering ? (
+          <EmptyState
+            title="Không có món nào khớp bộ lọc"
+            hint="Thử chọn loại hàng hoặc môn khác, hoặc bỏ lọc để xem mọi tin."
+            action={
+              <Button variant="outline" onClick={clearFilters}>
+                Bỏ lọc
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState title="Chưa có tin bán nào." hint="Giáo trình cũ, đồ dùng không còn cần: đăng lên cho bạn khác." />
+        ))}
+      <ul data-testid="listings" className={GRID}>
         {items.map((l) => (
           <ListingCard key={l.id} listing={l} />
         ))}
       </ul>
       <div ref={sentinel} aria-hidden className="h-1" />
-      {isFetchingNextPage && <p className="text-center text-muted">Đang tải thêm...</p>}
+      {isFetchingNextPage && !isFetchNextPageError && (
+        <Loading label="Đang tải thêm tin bán…">
+          <ListingSkeletons />
+        </Loading>
+      )}
+      {isFetchNextPageError && (
+        <LoadError
+          compact
+          message="Không tải thêm được tin bán."
+          onRetry={() => void fetchNextPage()}
+          retrying={isFetchingNextPage}
+        />
+      )}
 
       <button
         type="button"
         aria-label="Đăng tin bán"
         onClick={() => setComposing(true)}
-        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-on-accent shadow-float lg:hidden"
+        className="fixed right-4 bottom-[calc(80px+env(safe-area-inset-bottom))] z-10 flex size-[56px] items-center justify-center rounded-full bg-accent text-on-accent shadow-float lg:hidden"
       >
         <Plus size={28} aria-hidden />
       </button>
