@@ -20,8 +20,8 @@ import {
   type CommunityPostInput,
   type CommunityRow,
 } from '../../models/community.model';
-import { invalid } from '../../utils/errors';
-import { clampLimit, cursorPage, NEWEST_FIRST, olderThanCursor } from '../../utils/pagination';
+import { conflict, invalid } from '../../utils/errors';
+import { clampLimit, cursorPage, NEWEST_FIRST, olderThanCursor, type PageOptions } from '../../utils/pagination';
 import { VN_OFFSET_MS } from '../../utils/time';
 import { AttachmentsService } from '../chat/attachments.service';
 import { ConversationsService } from '../chat/conversations.service';
@@ -29,6 +29,7 @@ import { ClassesService } from '../classes/classes.service';
 import { SafetyService } from '../moderation/safety.service';
 import { UsersService } from '../users/users.service';
 import { CommunityAccessService } from './community-access.service';
+import { CommunitySavesService } from './community-saves.service';
 
 /** Bài Cộng đồng của cả sáu mục. Ô nào của mục nào nằm ở COMMUNITY_RULES. "Xóa" là ẩn mềm: ghi hiddenAt. */
 @Injectable()
@@ -36,6 +37,7 @@ export class CommunityPostsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: CommunityAccessService,
+    private readonly saves: CommunitySavesService,
     private readonly attachments: AttachmentsService,
     private readonly conversations: ConversationsService,
     private readonly classes: ClassesService,
@@ -65,18 +67,17 @@ export class CommunityPostsService {
   }
 
   async list(userId: string, q: CommunityListInput): Promise<Page<CommunityPostDto>> {
-    const limit = clampLimit(q.limit);
-    const rows = await this.prisma.communityPost.findMany({
-      where: {
-        ...parseCommunityFilter(q),
-        ...(await this.access.listedFor(userId)),
-        ...olderThanCursor(q.cursor),
-      },
-      orderBy: NEWEST_FIRST,
-      take: limit + 1,
-      include: communityInclude,
-    });
-    const { items, nextCursor } = cursorPage(rows, limit);
+    return this.page(userId, { ...parseCommunityFilter(q), ...(await this.access.listedFor(userId)) }, q);
+  }
+
+  /** Bài của chính mình ở cả sáu mục, kể cả bài đã xong. */
+  async mine(userId: string, q: PageOptions): Promise<Page<CommunityPostDto>> {
+    return this.page(userId, { ...(await this.access.visibleTo(userId)), authorId: userId }, q);
+  }
+
+  /** Bài đã lưu ở cả sáu mục, kể cả bài đã xong; lưu sau đứng trước. */
+  async saved(userId: string, q: PageOptions): Promise<Page<CommunityPostDto>> {
+    const { items, nextCursor } = await this.saves.list(userId, q);
     return { items: await this.toDtos(userId, items), nextCursor };
   }
 
@@ -122,6 +123,27 @@ export class CommunityPostsService {
     return this.toDto(userId, post);
   }
 
+  /** Bài rời danh sách chung và hết nhận liên hệ. Đã xong rồi thì giữ nguyên lúc xong. */
+  async markDone(userId: string, id: string): Promise<CommunityPostDto> {
+    await this.access.requireOwn(userId, id);
+    await this.prisma.communityPost.updateMany({
+      where: { id, ...(await this.access.listedFor(userId)) },
+      data: { doneAt: this.clock.now() },
+    });
+    return this.get(userId, id);
+  }
+
+  /** Bài về đúng chỗ cũ theo giờ đăng. Coi như đăng lại, nên người bị hạn chế đăng bài không làm được. */
+  async reopen(userId: string, id: string): Promise<CommunityPostDto> {
+    await this.access.requireOwn(userId, id);
+    await this.safety.assertNotRestricted(userId, 'POST');
+    await this.prisma.communityPost.updateMany({
+      where: { id, ...(await this.access.visibleTo(userId)) },
+      data: { doneAt: null },
+    });
+    return this.get(userId, id);
+  }
+
   async remove(actorId: string, id: string): Promise<void> {
     const post = await this.access.requireVisible(actorId, id);
     const byStaff = await this.users.actsAsStaff(actorId, post.authorId, 'Bạn chỉ xóa được bài đăng của mình.');
@@ -134,7 +156,25 @@ export class CommunityPostsService {
   }
 
   async contact(userId: string, id: string): Promise<ConversationDto> {
-    return this.conversations.contactAuthor(userId, (await this.access.requireVisible(userId, id)).authorId);
+    const { authorId, doneAt } = await this.access.requireVisible(userId, id);
+    if (doneAt && authorId !== userId) throw conflict('Bài này đã xong.');
+    return this.conversations.contactAuthor(userId, authorId);
+  }
+
+  private async page(
+    userId: string,
+    where: Prisma.CommunityPostWhereInput,
+    q: PageOptions,
+  ): Promise<Page<CommunityPostDto>> {
+    const limit = clampLimit(q.limit);
+    const rows = await this.prisma.communityPost.findMany({
+      where: { ...where, ...olderThanCursor(q.cursor) },
+      orderBy: NEWEST_FIRST,
+      take: limit + 1,
+      include: communityInclude,
+    });
+    const { items, nextCursor } = cursorPage(rows, limit);
+    return { items: await this.toDtos(userId, items), nextCursor };
   }
 
   private async attachPhotos(tx: Prisma.TransactionClient, userId: string, communityPostId: string, ids: string[]) {
@@ -153,6 +193,10 @@ export class CommunityPostsService {
 
   private async toDtos(viewerId: string, posts: CommunityRow[]): Promise<CommunityPostDto[]> {
     const viewer = { id: viewerId, isStaff: isStaff((await this.users.findById(viewerId))?.role) };
-    return posts.map((post) => toCommunityPostDto(post, viewer));
+    const saved = await this.saves.savedAmong(
+      viewerId,
+      posts.map((p) => p.id),
+    );
+    return posts.map((post) => toCommunityPostDto(post, viewer, saved.has(post.id)));
   }
 }

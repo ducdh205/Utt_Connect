@@ -27,6 +27,7 @@ import { RosterApplyService } from './classes/roster-apply.service';
 import { RosterPreviewService } from './classes/roster-preview.service';
 import { CommunityAccessService } from './community/community-access.service';
 import { CommunityPostsService } from './community/community-posts.service';
+import { CommunitySavesService } from './community/community-saves.service';
 import { PointsService } from './community/points.service';
 import { DemoClockSync } from './demo/demo-clock-sync';
 import { DocumentsService } from './documents/documents.service';
@@ -117,6 +118,7 @@ export const SERVICES: Provider[] = [
   SalesService,
   CommunityAccessService,
   CommunityPostsService,
+  CommunitySavesService,
   PointsService,
   // An toàn và kiểm duyệt
   SafetyService,

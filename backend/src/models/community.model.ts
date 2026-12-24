@@ -200,7 +200,11 @@ export const toColumns = (fields: CommunityFields) => ({
 export const toPhotoDtos = (p: Pick<CommunityRow, 'photos'>): PostImageDto[] =>
   p.photos.map(({ id, width, height }) => ({ id, url: attachmentUrl(id), width, height }));
 
-export const toCommunityPostDto = (p: CommunityRow, viewer: { id: string; isStaff: boolean }): CommunityPostDto => {
+export const toCommunityPostDto = (
+  p: CommunityRow,
+  viewer: { id: string; isStaff: boolean },
+  saved: boolean,
+): CommunityPostDto => {
   const { courseId: _, ...fields } = fieldsOf(p);
   const mine = p.authorId === viewer.id;
   return {
@@ -214,7 +218,7 @@ export const toCommunityPostDto = (p: CommunityRow, viewer: { id: string; isStaf
     editedAt: p.editedAt?.toISOString() ?? null,
     doneAt: p.doneAt?.toISOString() ?? null,
     mine,
-    saved: false,
+    saved,
     canRemove: mine || viewer.isStaff,
   };
 };
