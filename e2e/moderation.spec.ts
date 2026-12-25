@@ -56,7 +56,7 @@ test('chặn từ hồ sơ, xem trong Cá nhân và bỏ chặn', async ({ page 
   await page.goto(`/u/${sv2.id}`);
   await expect(page.getByText('Không tìm thấy người dùng này.')).toBeVisible();
 
-  await page.goto('/settings');
+  await page.goto('/settings/blocked');
   const row = page.getByTestId('blocked-user').filter({ hasText: sv2.name });
   await expect(row).toBeVisible();
   await row.getByRole('button', { name: 'Bỏ chặn' }).click();

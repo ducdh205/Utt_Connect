@@ -86,7 +86,7 @@ test('máy đặt giảm chuyển động: mọi hiệu ứng về 0 giây', asy
 test('máy để sáng, chọn "Tối": trang và thanh trình duyệt đổi ngay, tải lại vẫn tối', async ({ page }) => {
   const bar = page.locator('meta[name=theme-color]');
   await loginDemo(page);
-  await page.goto('/settings');
+  await page.goto('/settings/appearance');
   await expect(bar).toHaveAttribute('content', '#fff');
   await page.getByRole('radio', { name: 'Tối' }).click();
   await expect(bar).toHaveAttribute('content', '#1b1a28');
@@ -138,10 +138,10 @@ for (const [width, size] of [
   [320, '100%'],
   [375, '200%'],
 ] as const) {
-  test(`cài đặt ${width}px, chữ ${size}: không tràn ngang`, async ({ page }) => {
+  test(`cài đặt thông báo ${width}px, chữ ${size}: không tràn ngang`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await loginDemo(page);
-    await page.goto('/settings');
+    await page.goto('/settings/notifications');
     await page.addStyleTag({ content: `html { font-size: ${size} }` });
     await expect(page.getByLabel('Đến')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { ChatDockProvider } from '@/components/chat/ChatDock';
 import { QuickChat } from '@/components/chat/QuickChat';
+import { Notice } from '@/components/ui/Notice';
 import { SlideIn } from '@/components/ui/SlideIn';
 import { useDialogRules } from '@/lib/dialog';
 import { useKeepFocus } from '@/lib/focus';
@@ -21,7 +22,7 @@ function mainClass(pathname: string) {
 }
 
 /** Trang xếp thẻ thành nhiều cột hoặc có cột bên. */
-const WIDE = /^\/(market$|classes(\/|$))/;
+const WIDE = /^\/(market$|(classes|settings)(\/|$))/;
 
 /**
  * Trang chỉ mờ vào, không trượt: có phần tử position: fixed (khung tin, nút "+") thì trượt sẽ kéo cả phần tử đó đi theo;
@@ -41,7 +42,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <TopBar />
           <div className="flex justify-center gap-6">
             <main className={`w-full min-w-0 ${pathname === '/' ? 'xl:mx-0' : ''} ${mainClass(pathname)}`}>
-              <SlideIn id={pathname} index={navIndex(pathname)} fade={FADE_ONLY.test(pathname)}>
+              {/* Các mục Cài đặt chung một khung: danh sách mục đứng yên, app/(main)/settings/layout.tsx tự trượt phần nội dung. */}
+              <SlideIn
+                id={isActive(pathname, '/settings') ? '/settings' : pathname}
+                index={navIndex(pathname)}
+                fade={FADE_ONLY.test(pathname)}
+              >
                 {children}
               </SlideIn>
             </main>
@@ -49,6 +55,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <QuickChat />
+        <Notice />
         <BottomNav />
       </div>
     </ChatDockProvider>

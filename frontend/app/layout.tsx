@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
 import { Announcer } from '@/components/ui/Announcer';
-import { THEME_BOOT_SCRIPT } from '@/lib/theme-boot';
+import { BOOT_SCRIPT } from '@/lib/theme-boot';
 
 // Hanken Grotesk tách hai tệp theo bộ chữ, trình duyệt chọn theo unicode-range.
 // Phông Việt đứng trước nên không được có phông thế chỗ, nếu không phông thế chỗ giành hết chữ Latin.
@@ -48,10 +48,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    // data-theme do THEME_BOOT_SCRIPT đặt trước khi hydrate nên khác bản dựng trên máy chủ.
+    // data-theme, data-font-size do BOOT_SCRIPT đặt trước khi hydrate nên khác bản dựng trên máy chủ.
     <html lang="vi" className={`${hankenVi.variable} ${hankenLatin.variable}`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
       </head>
       <body>
         {children}

@@ -1,7 +1,7 @@
 'use client';
 
 /* eslint-disable @next/next/no-img-element */
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { isStaff, type ConversationDto, type ProfileDto } from '@utt/shared';
 import { GraduationCap, MessageCircle, Pencil, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
@@ -21,14 +21,13 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { Tabs } from '@/components/ui/Tabs';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { meKey, useMe } from '@/lib/chat';
+import { profileKey, useProfile } from '@/lib/people';
 import { reloadPosts } from '@/lib/post-cache';
 import { ROLE_LABELS } from '@/lib/labels';
 import { ImageButton } from './ImageButton';
 import { EditProfileDialog } from './EditProfileDialog';
 
 type Tab = 'posts' | 'about';
-
-const profileKey = (id: string) => ['profile', id] as const;
 
 export function ProfileView({ id }: { id: string }) {
   const { data: me } = useMe();
@@ -41,10 +40,7 @@ export function ProfileView({ id }: { id: string }) {
   const [composing, setComposing] = useState<false | 'text' | 'image'>(false);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const q = useQuery({
-    queryKey: profileKey(id),
-    queryFn: () => apiFetch<ProfileDto>(`/users/${encodeURIComponent(id)}`),
-  });
+  const q = useProfile(id);
   const profile = q.data;
   const isMe = !!me && me.id === id;
 

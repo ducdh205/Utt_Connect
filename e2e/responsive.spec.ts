@@ -29,6 +29,7 @@ const PAGES: { path: string; as?: string }[] = [
   { path: '/u/ME' },
   { path: '/notifications' },
   { path: '/settings' },
+  ...['account', 'privacy', 'notifications', 'appearance', 'blocked'].map((s) => ({ path: `/settings/${s}` })),
   { path: '/menu' },
   { path: '/moderation', as: 'mod@demo.test' },
   { path: '/admin', as: 'admin@demo.test' },

@@ -67,7 +67,7 @@ export function WelcomeCard() {
       href: '/classes',
       onClick: () => update({ classes: true }),
     },
-    { done: push, label: 'Bật thông báo', hint: 'không bỏ lỡ tin nhắn và hạn nộp', href: '/settings' },
+    { done: push, label: 'Bật thông báo', hint: 'không bỏ lỡ tin nhắn và hạn nộp', href: '/settings/notifications' },
   ];
   const doneCount = steps.filter((s) => s.done).length;
   if (doneCount === steps.length) return null;

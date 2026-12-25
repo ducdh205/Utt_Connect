@@ -109,6 +109,14 @@ html {
   color-scheme: light;
 }
 
+/* Cỡ chữ chọn ở Cài đặt: tính bằng phần trăm để cộng thêm vào cỡ chữ người dùng đã đặt ở trình duyệt. */
+html[data-font-size='large'] {
+  font-size: 112.5%;
+}
+html[data-font-size='xlarge'] {
+  font-size: 125%;
+}
+
 /*
  * Giao diện tối: đặt data-theme="dark" trên <html>, hoặc theo hệ điều hành khi chọn "Theo thiết bị".
  * Brand sáng lên thành tím nhạt để đọc được trên nền tối; chữ trên nền brand/accent chuyển sang tối.

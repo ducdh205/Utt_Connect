@@ -327,7 +327,7 @@ test('chọn "Theo thiết bị": máy đổi sáng tối thì trang nào cũng 
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(root).toHaveAttribute('data-theme', 'light');
   }
-  await page.goto('/settings');
+  await page.goto('/settings/appearance');
   await page.getByRole('radio', { name: 'Sáng' }).click();
   await page.getByTestId('bottom-nav').getByRole('link', { name: 'Lịch' }).click();
   await page.emulateMedia({ colorScheme: 'dark' });

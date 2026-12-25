@@ -49,15 +49,13 @@ test.describe('đăng nhập', () => {
   test('trang cá nhân: đổi cài đặt, xem hồ sơ, đăng xuất', async ({ page }) => {
     await submitLogin(page, 'sv1@demo.test', PASSCODE);
     await expect(page).toHaveURL(/\/$/);
-    await page.goto('/settings');
+    await page.goto('/settings/privacy');
     await page.getByLabel('Ai được nhắn tin cho bạn').selectOption('CLASSMATES');
-    await page.getByRole('button', { name: 'Lưu cài đặt' }).click();
-    await expect(page.getByRole('status')).toHaveText('Đã lưu cài đặt.');
+    await expect(page.getByText('Đã lưu', { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByLabel('Ai được nhắn tin cho bạn')).toHaveValue('CLASSMATES');
     await page.getByLabel('Ai được nhắn tin cho bạn').selectOption('EVERYONE');
-    await page.getByRole('button', { name: 'Lưu cài đặt' }).click();
-    await expect(page.getByRole('status')).toHaveText('Đã lưu cài đặt.');
+    await expect(page.getByText('Đã lưu', { exact: true })).toBeVisible();
 
     const me = (await (await page.request.get('/api/me')).json()) as { id: string };
     await page.goto(`/u/${me.id}`);

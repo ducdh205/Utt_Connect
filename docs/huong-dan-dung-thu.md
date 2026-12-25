@@ -39,7 +39,7 @@ Máy iPhone dưới iOS 16.4 vẫn dùng được app trên trình duyệt nhưn
 
 ## 3. Bật thông báo
 
-1. Đăng nhập, mở **Menu** ở thanh dưới, vào **Cài đặt** (trên máy tính: **Cài đặt** ở menu trái).
+1. Đăng nhập, mở **Menu** ở thanh dưới, vào **Cài đặt** (trên máy tính: **Cài đặt** ở menu trái), chọn **Thông báo**.
 2. Bấm **Bật thông báo** và chọn **Cho phép** khi điện thoại hỏi.
 3. Trên **iPhone**, nút này chỉ hoạt động khi bạn đang mở app **từ biểu tượng trên màn hình chính** (xem mục 2). Mở bằng Safari thường sẽ thấy dòng nhắc thêm vào màn hình chính.
 

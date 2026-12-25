@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { type BlockedUserDto } from '@utt/shared';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
@@ -9,13 +9,11 @@ import { ErrorNote } from '@/components/ui/ErrorNote';
 import { LoadState } from '@/components/ui/LoadState';
 import { RowSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch, errorMessage } from '@/lib/api';
+import { useBlocks } from '@/lib/settings';
 
 export function BlockedList() {
   const qc = useQueryClient();
-  const q = useQuery({
-    queryKey: ['blocks'],
-    queryFn: () => apiFetch<{ items: BlockedUserDto[] }>('/blocks'),
-  });
+  const q = useBlocks();
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -33,10 +31,7 @@ export function BlockedList() {
   }
 
   return (
-    <Card as="section" aria-labelledby="blocked-h" className="flex flex-col gap-2 p-4">
-      <h2 id="blocked-h" className="text-lg font-bold text-brand">
-        Người đã chặn
-      </h2>
+    <Card className="flex flex-col gap-2 p-4">
       {error && <ErrorNote>{error}</ErrorNote>}
       <LoadState compact q={q} label="Đang tải danh sách chặn…" message="Không tải được danh sách chặn.">
         <RowSkeleton rows={1} />

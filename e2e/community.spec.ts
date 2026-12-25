@@ -1382,14 +1382,6 @@ test('đăng xuất rồi vào bằng tài khoản khác: không thấy bài so�
   await expect(composer(page).getByLabel('Nội dung')).toHaveValue('');
 });
 
-test('Cài đặt nói rõ người xem bài vẫn nhắn được', async ({ page }) => {
-  await loginDemo(page);
-  await page.goto('/settings');
-  await expect(
-    page.getByText('Người xem tin bán ở Chợ và bài ở Cộng đồng của bạn vẫn nhắn được cho bạn.'),
-  ).toBeVisible();
-});
-
 test('Chợ hiểu giá gõ "2tr5"', async ({ page }) => {
   await loginDemo(page);
   await page.goto('/market');

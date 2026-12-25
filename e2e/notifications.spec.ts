@@ -144,11 +144,11 @@ test('lớp ARCHIVED: dải chỉ đọc, ẩn ô đăng và ô nhập tin', asy
 });
 
 test.describe('settings', () => {
-  test('/settings có nút Bật thông báo và service worker đăng ký được', async ({ page }) => {
+  test('mục Thông báo trong Cài đặt có nút Bật thông báo và service worker đăng ký được', async ({ page }) => {
     // Chromium headless luôn trả 'denied'; giả lập trạng thái chưa hỏi quyền.
     await page.addInitScript(() => Object.defineProperty(Notification, 'permission', { get: () => 'default' }));
     await loginDemo(page, 'sv1@demo.test');
-    await page.goto('/settings');
+    await page.goto('/settings/notifications');
     await expect(page.getByRole('button', { name: 'Bật thông báo' })).toBeVisible();
     const res = await page.request.get('/sw.js');
     expect(res.status()).toBe(200);
