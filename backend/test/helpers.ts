@@ -128,7 +128,7 @@ export async function loginAs(
 export async function socketAs(
   ctx: Ctx,
   agent?: ReturnType<typeof request.agent>,
-  headers: { origin?: string } = {},
+  { origin, userId }: { origin?: string; userId?: string } = {},
 ): Promise<ClientSocket> {
   const server = ctx.app.getHttpServer();
   if (!server.listening) await ctx.app.listen(0, '127.0.0.1');
@@ -139,8 +139,9 @@ export async function socketAs(
   const socket = ioClient(`http://127.0.0.1:${port}`, {
     extraHeaders: {
       ...(cookies.length ? { cookie: cookies.map((c) => `${c.name}=${c.value}`).join('; ') } : {}),
-      ...(headers.origin ? { origin: headers.origin } : {}),
+      ...(origin ? { origin } : {}),
     },
+    auth: { userId },
     transports: ['websocket'],
     reconnection: false,
     forceNew: true,

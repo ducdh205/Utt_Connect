@@ -1,3 +1,4 @@
+import type { Socket } from 'socket.io';
 import { SessionService, type SessionUser } from '../auth/session.service';
 
 const SESSION_COOKIE_NAME = 'sid';
@@ -19,15 +20,19 @@ function sidFromCookieHeader(header: string | undefined): string | null {
   return null;
 }
 
-/** Xác thực handshake: phải có phiên hợp lệ và tài khoản không ở trạng thái PENDING. */
+/**
+ * Xác thực handshake: phải có phiên hợp lệ và tài khoản không ở trạng thái PENDING. Trang cho biết đang hiện ai (`userId`)
+ * thì phiên phải của đúng người đó: thẻ cũ không được lặng lẽ nối thành người vừa đăng nhập ở thẻ khác.
+ */
 export async function authenticateHandshake(
   sessions: SessionService,
-  cookieHeader: string | undefined,
+  { headers, auth }: Pick<Socket['handshake'], 'headers' | 'auth'>,
 ): Promise<SessionUser | null> {
-  const sid = sidFromCookieHeader(cookieHeader);
+  const sid = sidFromCookieHeader(headers.cookie);
   if (!sid) return null;
   const user = await sessions.get(sid);
   if (!user || user.status === 'PENDING') return null;
+  if (auth.userId && auth.userId !== user.id) return null;
   return user;
 }
 

@@ -64,7 +64,7 @@ export class ChatGateway implements OnGatewayInit, OnModuleDestroy {
   afterInit(server: Server) {
     server.use((socket, next) => {
       if (!isAllowedOrigin(socket.handshake.headers.origin, this.env)) return next(new Error('FORBIDDEN_ORIGIN'));
-      authenticateHandshake(this.sessions, socket.handshake.headers.cookie)
+      authenticateHandshake(this.sessions, socket.handshake)
         .then(async (user) => {
           if (!user) return next(new Error('UNAUTHENTICATED'));
           socket.data.user = user;

@@ -92,6 +92,21 @@ describe('chat socket', () => {
     expect(await disconnected(s)).toBe(true);
   });
 
+  it('trang đang hiện người khác với phiên trong cookie → từ chối; đúng người thì nối được', async () => {
+    const { sv1, sv2 } = await setup();
+    const agent = await loginAs(ctx, 'sv2@demo.test');
+    const stale = await socketAs(ctx, agent, { userId: sv1.id });
+    sockets.push(stale);
+    const err = await new Promise<Error>((resolve, reject) => {
+      stale.once('connect_error', resolve);
+      stale.once('connect', () => reject(new Error('không được nối')));
+    });
+    expect(err.message).toBe('UNAUTHENTICATED');
+    const right = await socketAs(ctx, agent, { userId: sv2.id });
+    sockets.push(right);
+    await connected(right);
+  });
+
   it('A gửi → B nhận message:new, người ngoài hội thoại không nhận', async () => {
     const { conv } = await setup();
     await f.user({ email: 'la@demo.test' });

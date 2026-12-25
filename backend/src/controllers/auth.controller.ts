@@ -58,15 +58,33 @@ export class AuthController {
     return { user: toMe(user) };
   }
 
-  /** Công khai: phiên đã mất (demo:reset, hết hạn) thì vẫn xóa được cookie `sid` cũ để trình duyệt không kẹt ở trạng thái "có cookie nhưng 401". */
+  /** Người dùng bấm Đăng xuất. Công khai: phiên đã mất từ trước thì vẫn thoát được. */
   @Public()
   @Post('logout')
   @HttpCode(200)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const sid = (req.cookies as Record<string, string> | undefined)?.[SESSION_COOKIE];
     if (sid) await this.sessions.destroy(sid);
-    res.clearCookie(SESSION_COOKIE, { ...cookieOptions(this.env, 0), maxAge: undefined });
+    this.clearSessionCookie(res);
     return { ok: true };
+  }
+
+  /**
+   * Trang tự thấy hết phiên thì hỏi ở đây. Phiên trong cookie đã mất (demo:reset, hết hạn): xóa cookie để trình duyệt không
+   * kẹt ở trạng thái "có cookie nhưng 401". Còn sống, tức thẻ khác vừa đăng nhập: cho biết là ai, không đụng tới gì.
+   */
+  @Public()
+  @Post('expired')
+  @HttpCode(200)
+  async expired(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const sid = (req.cookies as Record<string, string> | undefined)?.[SESSION_COOKIE];
+    const user = sid ? await this.sessions.get(sid) : null;
+    if (!user) this.clearSessionCookie(res);
+    return { user: user && { id: user.id, status: user.status } };
+  }
+
+  private clearSessionCookie(res: Response) {
+    res.clearCookie(SESSION_COOKIE, { ...cookieOptions(this.env, 0), maxAge: undefined });
   }
 
   @Public()

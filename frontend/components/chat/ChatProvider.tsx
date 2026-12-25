@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SOCKET_EVENTS, type MessageDto, type MessageUpdatedPayload } from '@utt/shared';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, setPageOwner } from '@/lib/api';
 import {
   addToThread,
   conversationsKey,
@@ -82,7 +82,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         staleTime: Infinity,
       })
       .then((me) => {
-        if (alive) void startOutbox(me.id);
+        if (!alive) return;
+        setPageOwner(me.id);
+        void startOutbox(me.id);
       })
       .catch(() => undefined);
     return () => {

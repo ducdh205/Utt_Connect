@@ -543,4 +543,18 @@ describe('đăng xuất khi phiên đã mất', () => {
     expect(res.status).toBe(200);
     expect(cookiesOf(res).find((x) => x.startsWith('sid='))).toMatch(/Expires=Thu, 01 Jan 1970/);
   });
+
+  it('trang tự thấy hết phiên: phiên đã mất thì xóa cookie; còn sống thì cho biết là ai và không đụng tới gì', async () => {
+    await resetDb(ctx.prisma);
+    const u = await makeFactories(ctx.prisma).user({ email: 'sv1@demo.test' });
+    const dead = await ctx.http().post('/api/auth/expired').set('Cookie', 'sid=khong-con-phien');
+    expect([dead.status, dead.body]).toEqual([200, { user: null }]);
+    expect(cookiesOf(dead).find((x) => x.startsWith('sid='))).toMatch(/Expires=Thu, 01 Jan 1970/);
+
+    const agent = await loginAs(ctx, 'sv1@demo.test');
+    const live = await agent.post('/api/auth/expired');
+    expect([live.status, live.body]).toEqual([200, { user: { id: u.id, status: 'ACTIVE' } }]);
+    expect(cookiesOf(live)).toEqual([]);
+    expect((await agent.get('/api/me')).status).toBe(200);
+  });
 });

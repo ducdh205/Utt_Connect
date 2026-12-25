@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { config as loadDotenv } from 'dotenv';
 import { resolve } from 'node:path';
+import { loginDemo } from './helpers';
 
 loadDotenv({ path: resolve(__dirname, '../.env'), quiet: true });
 const PASSCODE = process.env.DEMO_PASSCODE ?? 'demo-passcode';
@@ -410,5 +411,78 @@ test.describe('trang đăng nhập mới', () => {
       await expect(page.locator('noscript p')).toBeVisible();
       await expect(page.getByTestId('loading')).toBeHidden();
     });
+  });
+});
+
+test.describe('đăng nhập đè ở thẻ khác', () => {
+  const info = (page: Page) => page.getByTestId('account-info');
+  const status = async (page: Page) => (await page.request.get('/api/me')).status();
+  /** Thẻ cũ đang hiện sv1, đã nối socket. `loads`: số lần trang tải lại kể từ lúc này. */
+  async function oldTab(page: Page, path: string) {
+    await loginDemo(page, 'sv1@demo.test');
+    const tab = await page.context().newPage();
+    const connected = tab.waitForEvent('websocket');
+    await tab.goto(path);
+    await connected;
+    await tab.waitForLoadState('networkidle');
+    const seen = { loads: 0 };
+    tab.on('domcontentloaded', () => void seen.loads++);
+    return { tab, seen };
+  }
+
+  test('người khác: phiên mới còn nguyên, thẻ cũ tải lại đúng một lần tại chỗ và hiện người mới', async ({ page }) => {
+    test.setTimeout(90_000);
+    for (let i = 0; i < 6; i++) {
+      const { tab, seen } = await oldTab(page, '/settings/account');
+      await expect(info(tab)).toContainText('sv1@demo.test');
+      await loginDemo(page, 'sv2@demo.test');
+      await expect(info(tab), `vòng ${i}`).toContainText('sv2@demo.test');
+      await tab.waitForTimeout(1000);
+      expect([await status(page), seen.loads, new URL(tab.url()).pathname], `vòng ${i}`).toEqual([200, 1, '/settings/account']);
+      await tab.close();
+    }
+  });
+
+  test('vẫn người đó: phiên mới còn nguyên, thẻ cũ nối lại, không mất chữ đang gõ', async ({ page }) => {
+    test.setTimeout(90_000);
+    for (let i = 0; i < 6; i++) {
+      const { tab, seen } = await oldTab(page, '/people');
+      const box = tab.getByRole('searchbox').first();
+      await box.fill('chữ đang gõ');
+      const again = tab.waitForEvent('websocket');
+      await loginDemo(page, 'sv1@demo.test');
+      await again;
+      await tab.waitForTimeout(1000);
+      expect([await status(page), seen.loads, await box.inputValue()], `vòng ${i}`).toEqual([200, 0, 'chữ đang gõ']);
+      await tab.close();
+    }
+  });
+
+  test('thẻ cũ mất mạng lúc đổi người: có mạng lại thì tải lại, không lặng lẽ nối thành người mới', async ({ page, context }) => {
+    const { tab, seen } = await oldTab(page, '/settings/account');
+    await context.setOffline(true);
+    await loginDemo(page, 'sv2@demo.test');
+    await context.setOffline(false);
+    await expect(info(tab)).toContainText('sv2@demo.test');
+    await tab.waitForTimeout(1000);
+    expect([await status(page), seen.loads]).toEqual([200, 1]);
+  });
+
+  test('tài khoản chờ duyệt bị socket từ chối: về trang chờ duyệt, không bị đăng xuất, không tải lại vòng tròn', async ({ page, baseURL }) => {
+    // Cookie lạ để máy chủ thật từ chối bắt tay như với tài khoản chờ duyệt, còn /me vẫn 200.
+    await page.context().addCookies([{ name: 'sid', value: 'phien-la', url: baseURL! }]);
+    const pending = { id: 'x', status: 'PENDING' };
+    await page.route('**/api/me', (r) => r.fulfill({ json: pending }));
+    await page.route('**/api/auth/expired', (r) => r.fulfill({ json: { user: pending } }));
+    let loads = 0;
+    let loggedOut = 0;
+    page.on('request', (r) => void (loggedOut += +r.url().endsWith('/api/auth/logout')));
+    page.on('domcontentloaded', () => void loads++);
+    await page.goto('/people');
+    await expect(page.getByRole('heading', { name: 'Tài khoản đang chờ duyệt' })).toBeVisible();
+    await page.waitForTimeout(2000);
+    await expect(page).toHaveURL(/\/pending$/);
+    expect(loads).toBeLessThanOrEqual(2);
+    expect(loggedOut).toBe(0);
   });
 });
