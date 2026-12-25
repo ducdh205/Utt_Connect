@@ -6,6 +6,7 @@ const SECTIONS = [
   ['privacy', 'Riêng tư'],
   ['notifications', 'Thông báo'],
   ['appearance', 'Giao diện'],
+  ['devices', 'Thiết bị đăng nhập'],
   ['blocked', 'Người đã chặn'],
 ] as const;
 const WHO = 'Ai được nhắn tin cho bạn';

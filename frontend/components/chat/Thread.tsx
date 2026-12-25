@@ -4,10 +4,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { ConversationDto, MessageDto } from '@utt/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { BlockedLink } from '@/components/safety/BlockedLink';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { isDenied, LoadState } from '@/components/ui/LoadState';
 import { BubbleSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch, errorMessage } from '@/lib/api';
+import { useIsBlocked } from '@/lib/blocks';
 import { getDraft, markReadOnServer, useConversation, useConversations, useMe, usePinned } from '@/lib/chat';
 import { getServerSnapshot, getSnapshot, subscribe } from '@/lib/outbox';
 import { Composer } from './Composer';
@@ -60,6 +62,7 @@ export function Thread({
   const dock = variant === 'dock';
 
   const conv: ConversationDto | undefined = conversations?.find((c) => c.id === id);
+  const blocked = useIsBlocked(conv?.peer?.id);
   const messages = useMemo(() => data?.messages ?? [], [data]);
   const byId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
   const delivered = useMemo(() => new Set(messages.map((m) => m.clientId)), [messages]);
@@ -226,7 +229,7 @@ export function Thread({
                         mine={r.sender.id === me?.id}
                         showSender={isGroup}
                         replyTo={r.message.replyToId ? byId.get(r.message.replyToId) : undefined}
-                        onReply={conv?.readOnly ? undefined : setReplyTo}
+                        onReply={conv?.readOnly || blocked ? undefined : setReplyTo}
                         canPin={conv?.canPin}
                         onTogglePin={togglePin}
                         inClass={!!conv?.sectionId}
@@ -249,6 +252,11 @@ export function Thread({
                   ? 'Lớp đã lưu trữ, chỉ đọc.'
                   : 'Chỉ giảng viên của lớp đăng được ở kênh này.'}
               </p>
+            ) : blocked ? (
+              <div data-testid="blocked-note" className="border-t border-line bg-surface p-3 text-center text-ink">
+                <p>Bạn đã chặn người này. Muốn nhắn tiếp thì bỏ chặn.</p>
+                <BlockedLink />
+              </div>
             ) : (
               (data || !isDenied(error)) && (
                 <div ref={composer}>

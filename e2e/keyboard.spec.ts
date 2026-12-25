@@ -103,3 +103,45 @@ for (const width of [375, 1280]) {
     await expectRing(page);
   });
 }
+
+for (const size of ['normal', 'xlarge'])
+  test(`375px, cỡ chữ ${size}: Tab và Shift+Tab tới đâu cũng không nằm khuất sau thanh trên, thanh dưới`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await loginDemo(page);
+    await page.addInitScript((s) => localStorage.setItem('utt-font-size', s), size);
+    const items = [0, 1, 2, 3, 4].map((n) => ({
+      id: String(n),
+      name: 'Chrome trên Windows',
+      createdAt: '2026-12-01T01:00:00.000Z',
+      lastSeenAt: '2026-12-01T01:00:00.000Z',
+      current: n === 0,
+    }));
+    await page.route('**/api/me/devices', (r) => r.fulfill({ json: { items } }));
+    /** '' là thấy trọn, null là tiêu điểm không ở trong nội dung trang. */
+    const hidden = () =>
+      page.evaluate(() => {
+        const el = document.activeElement!;
+        if (!el.closest('main')) return null;
+        const edge = (id: string) => document.querySelector(`[data-testid=${id}]`)!.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        const covered = Math.max(edge('topbar').bottom - box.top, box.bottom - edge('bottom-nav').top);
+        return covered <= 0 ? '' : `${el.getAttribute('aria-label') ?? el.textContent?.slice(0, 40)} khuất ${covered}px`;
+      });
+    for (const path of ['/settings/notifications', '/settings/devices']) {
+      await page.goto(path);
+      await page.waitForLoadState('networkidle');
+      for (const key of ['Tab', 'Shift+Tab']) {
+        let seen = 0;
+        for (let i = 0; i < 150; i++) {
+          await page.keyboard.press(key);
+          if ((await hidden()) === null) {
+            if (seen) break;
+            continue;
+          }
+          seen++;
+          await expect.poll(hidden, `${path}, ${key}`).toBe('');
+        }
+        expect(seen).toBeGreaterThan(4);
+      }
+    }
+  });

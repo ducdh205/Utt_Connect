@@ -186,9 +186,16 @@ body {
 }
 
 @layer base {
-  /* Bằng chỗ thanh trên và lề đầu trang: mở trang mới khi đang cuộn dở thì Next biết đầu trang bị che mà cuộn về đầu. */
+  /*
+    Chỗ thanh trên và thanh dưới của điện thoại, thêm lề: thứ được cuộn tới (đi bằng phím Tab, lời báo lỗi) không nằm
+    khuất sau hai thanh. Mở trang mới khi đang cuộn dở thì Next cũng nhờ lề trên mà biết đầu trang bị che, cuộn về đầu.
+  */
   html {
     scroll-padding-top: calc(56px + 1rem);
+    /* Máy tính không có thanh dưới: chừa thì menu trái tự cuộn tới mục đang mở sẽ kéo theo cả trang. */
+    @media (width < 64rem) {
+      scroll-padding-bottom: calc(61px + env(safe-area-inset-bottom) + 1rem);
+    }
   }
   /* Vùng được đưa tiêu điểm về khi nút vừa dùng biến mất (lib/focus.ts): không viền cả một vùng lớn. */
   [tabindex='-1']:focus-visible {

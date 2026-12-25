@@ -41,15 +41,13 @@ export function CommunityDetail({ id }: { id: string }) {
   const q = useQuery({
     queryKey: communityKeys.one(id),
     queryFn: () => apiFetch<CommunityPostDto>(path),
-    // Máy chủ đã từ chối (4xx) thì hỏi lại cũng vậy, chỉ bắt người dùng chờ.
-    retry: (failures, e) => failures < 1 && !(e instanceof ApiError && e.status >= 400 && e.status < 500),
   });
   const p = q.data;
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   /** Vừa chặn tác giả: lời báo đứng vào chỗ bài. */
-  const [replacedBy, setReplacedBy] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState(false);
 
   const refresh = () => qc.invalidateQueries({ queryKey: communityKeys.all });
   /** Danh sách đã nhớ còn bài không được thấy nữa: bỏ đi để tải lại từ đầu. */
@@ -75,7 +73,7 @@ export function CommunityDetail({ id }: { id: string }) {
 
   const spot = listOf(id);
   // Vừa chặn thì danh sách tải lại từ đầu, chỗ cuộn cũ không còn đúng.
-  const place = replacedBy ? undefined : spot;
+  const place = blocked ? undefined : spot;
   const listUrl = spot?.url ?? (p ? filterUrl(noFilter(p.kind)) : '/community');
   const back = (
     <Link
@@ -89,12 +87,12 @@ export function CommunityDetail({ id }: { id: string }) {
       Về Cộng đồng
     </Link>
   );
-  if (replacedBy)
+  if (blocked)
     return (
       <div className="flex flex-col gap-2">
         {back}
         <Card className="p-4 break-words text-ink">
-          <p role="status">{replacedBy}</p>
+          <p role="status">Bạn đã chặn người đăng nên không xem bài này được nữa.</p>
         </Card>
       </div>
     );
@@ -129,10 +127,7 @@ export function CommunityDetail({ id }: { id: string }) {
             noun="bài đăng"
             report={!p.mine}
             block={p.mine ? undefined : { userId: p.author.id, name: p.author.name }}
-            onBlocked={() => {
-              dropLists();
-              setReplacedBy(`Đã chặn ${p.author.name}. Bỏ chặn tại mục Cài đặt.`);
-            }}
+            onBlocked={() => setBlocked(true)}
             actions={
               p.mine
                 ? [{ label: 'Sửa bài', icon: <Pencil size={18} aria-hidden />, onSelect: () => setEditing(true) }]

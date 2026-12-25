@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { loginDemo } from './helpers';
+import { loginDemo, readAll } from './helpers';
 
 const CATEGORIES = {
   CLASS: 'Thông báo của lớp',
@@ -220,7 +220,7 @@ test.describe('trên máy này', () => {
     const answers = watchResume(page);
     await page.evaluate(() => ['offline', 'online'].forEach((e) => dispatchEvent(new Event(e))));
     await expect(row(page)).toContainText('Máy này: đang bật');
-    expect(answers[0]).toBe(true);
+    await expect.poll(() => answers[0]).toBe(true);
   });
 
   test('máy chủ lỗi 5xx: quay lại ứng dụng thì hỏi lại; cứ để yên cũng tự hỏi lại tới khi được', async ({ page }) => {
@@ -277,11 +277,14 @@ test.describe('trên máy này', () => {
       'Trình duyệt đang chặn thông báo của UTT Connect. Hãy cho phép lại trong cài đặt trình duyệt.',
     );
     await expect(machine(page).getByRole('button')).toHaveCount(0);
+    await expect(machine(page)).toContainText('Các lựa chọn bên dưới áp dụng cho mọi máy của bạn.');
+    await expect(machine(page)).not.toContainText('Nút này');
     await page.evaluate(() => {
       localStorage.setItem('thu-quyen', 'default');
       document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
     });
     await expect(machine(page).getByRole('button', { name: 'Bật thông báo' })).toBeVisible();
+    await expect(machine(page)).toContainText('Nút này chỉ cho máy đang dùng, các lựa chọn bên dưới');
 
     const others = [
       [{}, 'Trình duyệt này chưa hỗ trợ thông báo', 'chưa hỗ trợ'],
@@ -375,6 +378,7 @@ test.describe('theo loại', () => {
     browser,
   }) => {
     await login(page);
+    await readAll(page);
     const friend = await openAs(browser, FRIEND);
     const { id } = await send(page, 'post', '/posts', { topic: 'LIFE', body: `Bài chờ bình luận ${Date.now()}` });
     const comment = () => send(friend, 'post', `/posts/${id}/comments`, { body: 'Chào bạn' });

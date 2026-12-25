@@ -700,7 +700,7 @@ for (const width of [375, 1280]) {
       await expect(post(member, body)).toHaveCount(0);
     });
 
-    test('chặn tác giả: thẻ bài thành lời báo đã chặn, bài không hiện lại', async ({ browser, baseURL }) => {
+    test('trưởng nhóm chặn thành viên: bảng tin, tìm kiếm không còn bài; trong nhóm mình quản lý thì vẫn thấy và hộp có nói', async ({ browser, baseURL }) => {
       const [leader, member] = await Promise.all([
         openAs(browser, baseURL, 'sv26@demo.test'),
         openAs(browser, baseURL, 'sv27@demo.test'),
@@ -709,18 +709,37 @@ for (const width of [375, 1280]) {
       await leader.request.delete(`/api/blocks/${target.id}`); // dọn dư lần chạy trước
       const { id } = await makeGroup(leader, {}, [member]);
       const body = unique('Bài của người sắp bị chặn');
-      await call(member, 'post', `/groups/${id}/posts`, { topic: 'STUDY', body });
-      leader.on('dialog', (d) => void d.accept());
-      for (const url of [`/groups/${id}`, '/', `/search?q=${encodeURIComponent(body)}&tab=posts`]) {
+      const written = await call(member, 'post', `/groups/${id}/posts`, { topic: 'STUDY', body });
+      await call(member, 'post', `/posts/${written.id}/comments`, { body: 'lời của người bị chặn' });
+      for (const [url, left] of [
+        [`/groups/${id}`, 1],
+        ['/', 0],
+        [`/search?q=${encodeURIComponent(body)}&tab=posts`, 0],
+      ] as const) {
         await leader.request.delete(`/api/blocks/${target.id}`);
         await leader.goto(url);
         await post(leader, body).getByRole('button', { name: 'Tùy chọn cho bài viết' }).click();
         await leader.getByRole('menuitem', { name: `Chặn ${target.name}` }).click();
-        const notice = leader.getByText(`Đã chặn ${target.name}. Bỏ chặn tại mục Cài đặt.`);
-        await expect(notice).toBeVisible();
+        const dialog = leader.getByRole('dialog', { name: `Chặn ${target.name}?` });
+        await expect(dialog).toContainText('Bạn quản lý nhóm này nên vẫn thấy bài và bình luận của họ trong nhóm.');
+        await dialog.getByRole('button', { name: 'Chặn', exact: true }).click();
+        await expect(leader.getByText(`Đã chặn ${target.name}. Muốn bỏ chặn, vào Cài đặt, mục Người đã chặn.`)).toBeVisible();
         await leader.waitForLoadState('networkidle');
-        await expect(post(leader, body)).toHaveCount(0);
-        await expect(notice).toHaveCount(1);
+        await expect(post(leader, body)).toHaveCount(left);
+        if (!left) continue;
+        // Còn thấy vì mình quản lý nhóm, nhưng đã chặn rồi thì menu không mời chặn nữa.
+        await post(leader, body)
+          .getByRole('button', { name: /bình luận$/ })
+          .first()
+          .click();
+        for (const noun of ['bài viết', 'bình luận']) {
+          await post(leader, body)
+            .getByRole('button', { name: `Tùy chọn cho ${noun}` })
+            .click();
+          await expect(leader.getByRole('menuitem', { name: 'Báo cáo' })).toBeVisible();
+          await expect(leader.getByRole('menuitem', { name: /^Chặn/ })).toHaveCount(0);
+          await leader.keyboard.press('Escape');
+        }
       }
       await leader.request.delete(`/api/blocks/${target.id}`);
     });

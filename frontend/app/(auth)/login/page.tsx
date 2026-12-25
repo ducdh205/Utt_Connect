@@ -18,7 +18,9 @@ interface AuthConfig {
   microsoft: boolean;
 }
 
-const OAUTH_ERRORS: Record<string, string> = {
+/** Lý do ghi ở ?error=: máy chủ trả về từ Google, Microsoft; `ended` do lib/api.ts khi phiên không còn. */
+const ERRORS: Record<string, string> = {
+  ended: 'Máy này đã được đăng xuất. Hãy đăng nhập lại.',
   forbidden: 'Tài khoản này không thuộc nhóm được phép đăng nhập bằng cách này.',
   disabled: 'Hình thức đăng nhập này chưa được bật.',
   state: 'Phiên đăng nhập đã hết hạn, hãy thử lại.',
@@ -95,7 +97,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get('error');
-    if (code) setDenied(OAUTH_ERRORS[code] ?? OAUTH_ERRORS.failed);
+    if (code) setDenied(ERRORS[code] ?? ERRORS.failed);
     // Đã đăng nhập sẵn (mở lại /login từ lịch sử hay dấu trang): đưa thẳng vào trong, khỏi nhập lại.
     apiFetch<{ status: string }>('/me')
       .then((me) => router.replace(destination(me.status)))

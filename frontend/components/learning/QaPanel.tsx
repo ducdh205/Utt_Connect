@@ -86,7 +86,7 @@ export function QaPanel({ courseId, openQuestionId }: { courseId: string; openQu
                 <span className="max-w-full font-semibold break-words text-ink">{item.title}</span>
                 <span className="max-w-full text-sm text-muted">
                   {item.author.name} · {formatDate(item.createdAt)} · {item.answerCount} trả lời
-                  {item.acceptedAnswerId ? ' · Đã có đáp án' : ''}
+                  {item.acceptedAnswerId || item.acceptedHidden ? ' · Đã có đáp án' : ''}
                 </span>
               </button>
               <SafetyMenu

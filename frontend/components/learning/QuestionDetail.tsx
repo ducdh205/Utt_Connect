@@ -72,6 +72,7 @@ export function QuestionDetail({ id }: { id: string }) {
       {q && (
         <>
           <p className="break-words whitespace-pre-wrap text-ink">{q.body}</p>
+          {q.acceptedHidden && <p className="text-muted">Câu trả lời được chọn hiện không xem được.</p>}
           <ul className="flex flex-col gap-2">
             {q.answers.map((a) => (
               <li
@@ -124,7 +125,7 @@ export function QuestionDetail({ id }: { id: string }) {
               </li>
             ))}
           </ul>
-          {q.answers.length === 0 && <p className="text-muted">Chưa có câu trả lời.</p>}
+          {q.answers.length === 0 && !q.acceptedHidden && <p className="text-muted">Chưa có câu trả lời.</p>}
           <form onSubmit={(e) => void send(e)} className="flex flex-col gap-2">
             <label className="flex flex-col gap-1">
               <span className="font-semibold">Câu trả lời của bạn</span>

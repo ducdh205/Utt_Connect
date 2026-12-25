@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { BlockedUserDto, MyRestrictionDto, ROLES } from '@utt/shared';
+import type { DeviceDto, MyRestrictionDto, ROLES } from '@utt/shared';
 import { useEffect, useRef } from 'react';
 import { apiFetch, errorMessage } from './api';
 import { notify } from './notice';
@@ -42,8 +42,8 @@ export const useRestrictions = () =>
     queryFn: () => apiFetch<{ items: MyRestrictionDto[] }>('/me/restrictions'),
   });
 
-export const useBlocks = () =>
-  useQuery({ queryKey: ['blocks'], queryFn: () => apiFetch<{ items: BlockedUserDto[] }>('/blocks') });
+export const useDevices = () =>
+  useQuery({ queryKey: ['devices'], queryFn: () => apiFetch<{ items: DeviceDto[] }>('/me/devices') });
 
 export const unsavedText = (label: string, reason: string) => `Chưa lưu được “${label}”. ${reason}`;
 

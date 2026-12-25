@@ -60,7 +60,7 @@ export function PostCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState(false);
-  /** Bài không còn để xem (người khác vừa từ chối, vừa chặn tác giả): lời báo đứng vào chỗ thẻ bài. */
+  /** Bài không còn để xem (người khác vừa từ chối): lời báo đứng vào chỗ thẻ bài. */
   const [replacedBy, setReplacedBy] = useState<string | null>(null);
   /** Bản sửa đang được duyệt ở thẻ này. Không ghi vào bài: bài đang đăng ở nơi khác vẫn phải là bản cũ. */
   const edit = review ? post.pendingEdit : null;
@@ -205,7 +205,9 @@ export function PostCard({
             >
               {authorName}
             </Link>
-            {post.page && <span className="text-sm text-muted"> · đăng bởi {post.author.name}</span>}
+            {post.page && !post.authorHidden && (
+              <span className="text-sm text-muted"> · đăng bởi {post.author.name}</span>
+            )}
             {post.group && !inGroup && (
               <>
                 <ChevronRight size={16} aria-label="trong nhóm" className="mx-0.5 inline text-muted" />
@@ -252,8 +254,11 @@ export function PostCard({
             ...(inGroup && post.canModerate && !waiting ? [pinAction] : []),
           ]}
           report={!mine}
-          block={mine ? undefined : { userId: post.author.id, name: post.author.name }}
-          onBlocked={() => setReplacedBy(`Đã chặn ${post.author.name}. Bỏ chặn tại mục Cài đặt.`)}
+          block={
+            mine || post.authorHidden
+              ? undefined
+              : { userId: post.author.id, name: post.author.name, managed: post.canModerate }
+          }
           remove={
             canDelete || post.canModerate
               ? {
@@ -289,7 +294,7 @@ export function PostCard({
         </details>
       )}
       {error && (
-        <div ref={intoView} className="scroll-my-24 px-4 py-2">
+        <div ref={intoView} className="px-4 py-2">
           <ErrorNote>{error}</ErrorNote>
         </div>
       )}
@@ -390,6 +395,7 @@ export function PostCard({
         <CommentSection
           postId={post.id}
           readOnly={!post.canInteract}
+          managed={post.canModerate}
           autoFocus={focusComment}
           onCommented={() => update((p) => ({ ...p, commentCount: p.commentCount + 1 }))}
           onError={explain}

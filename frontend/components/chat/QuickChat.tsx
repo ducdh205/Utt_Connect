@@ -3,7 +3,7 @@
 import { MessageCircle } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { CountBadge, unreadLabel } from '@/components/shell/CountBadge';
+import { CountBadge, ON_ICON, unreadLabel } from '@/components/shell/CountBadge';
 import { Popover } from '@/components/ui/Popover';
 import { RECENT_CHATS, useConversations, useUnreadChats } from '@/lib/chat';
 import { useChatDock } from './ChatDock';
@@ -25,7 +25,7 @@ export function QuickChat() {
         button={
           <>
             <MessageCircle size={26} aria-hidden />
-            <CountBadge n={unread} className="absolute -top-0.5 -right-0.5" />
+            <CountBadge n={unread} className={`${ON_ICON} -top-0.5 -right-0.5`} />
           </>
         }
         panelClassName="w-[360px] p-2"

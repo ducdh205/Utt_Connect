@@ -25,6 +25,7 @@ export function PushToggle() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const on = q.data === 'on';
+  const canToggle = on || q.data === 'off';
 
   async function toggle() {
     setBusy(true);
@@ -56,7 +57,7 @@ export function PushToggle() {
         <>
           <p role="status">{EXPLAIN[q.data]}</p>
           {error && <ErrorNote>{error}</ErrorNote>}
-          {(on || q.data === 'off') && (
+          {canToggle && (
             <Button variant={on ? 'outline' : 'primary'} busy={busy} onClick={() => void toggle()}>
               {on ? 'Tắt thông báo' : 'Bật thông báo'}
             </Button>
@@ -64,7 +65,9 @@ export function PushToggle() {
         </>
       )}
       <p className="text-sm text-muted">
-        Nút này chỉ cho máy đang dùng, các lựa chọn bên dưới áp dụng cho mọi máy của bạn. Đừng bật trên máy dùng chung.
+        {canToggle
+          ? 'Nút này chỉ cho máy đang dùng, các lựa chọn bên dưới áp dụng cho mọi máy của bạn. Đừng bật trên máy dùng chung.'
+          : 'Các lựa chọn bên dưới áp dụng cho mọi máy của bạn.'}
       </p>
     </Card>
   );

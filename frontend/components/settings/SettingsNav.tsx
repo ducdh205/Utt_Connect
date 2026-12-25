@@ -6,9 +6,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Card } from '@/components/ui/Card';
 import { loadFailed, LoadState } from '@/components/ui/LoadState';
+import { useBlocks } from '@/lib/blocks';
 import { FONT_SIZE_LABELS, useFontSize } from '@/lib/font-size';
 import { pushQuery, type PushState } from '@/lib/push';
-import { POLICY_LABELS, useBlocks, useMySetting, useSettings, type MySettings } from '@/lib/settings';
+import { POLICY_LABELS, useDevices, useMySetting, useSettings, type MySettings } from '@/lib/settings';
 import { THEME_LABELS, useTheme } from '@/lib/theme';
 import { MESSAGE_POLICY } from './PolicySelect';
 import { SECTIONS, type SectionSlug } from './sections';
@@ -26,6 +27,7 @@ export function SettingsNav({ open }: { open?: SectionSlug }) {
   const pathname = usePathname();
   const q = useSettings();
   const blocks = useBlocks().data?.items.length;
+  const devices = useDevices().data?.items.length;
   const [theme] = useTheme();
   const [fontSize] = useFontSize();
   const push = useQuery(pushQuery);
@@ -36,6 +38,7 @@ export function SettingsNav({ open }: { open?: SectionSlug }) {
     privacy: me && <MessagePolicyNow me={me} />,
     notifications: pushNow && `Máy này: ${pushNow}`,
     appearance: `${THEME_LABELS[theme]}, cỡ chữ ${FONT_SIZE_LABELS[fontSize]}`,
+    devices: devices && `${devices} máy đang đăng nhập`,
     blocked: blocks === undefined ? null : blocks ? `${blocks} người` : 'Chưa chặn ai',
   };
   return (

@@ -209,7 +209,7 @@ test('bước 6: sv2 báo cáo một bài xấu, mod ẩn đi', async ({ browser
   const dlg = sv2.page.getByRole('dialog', { name: 'Báo cáo bài viết' });
   await dlg.getByLabel('Lý do báo cáo').fill('Quảng cáo kiếm tiền, nghi lừa đảo');
   await dlg.getByRole('button', { name: 'Gửi báo cáo' }).click();
-  await expect(sv2.page.getByTestId('safety-notice')).toContainText('Đã gửi báo cáo');
+  await expect(sv2.page.getByTestId('notice')).toContainText('Đã gửi báo cáo');
 
   await mod.page.goto('/moderation');
   const item = mod.page.getByTestId('report').filter({ hasText: BAD_POST }).first();

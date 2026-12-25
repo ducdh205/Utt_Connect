@@ -22,6 +22,7 @@ export function CommentSection({
   onError = errorMessage,
   autoFocus,
   readOnly,
+  managed,
 }: {
   postId: string;
   onCommented: () => void;
@@ -30,6 +31,8 @@ export function CommentSection({
   autoFocus?: boolean;
   /** Chỉ đọc: người ngoài xem bài của nhóm công khai. */
   readOnly?: boolean;
+  /** Bài nằm trong nhóm người xem quản lý. */
+  managed?: boolean;
 }) {
   const qc = useQueryClient();
   const { data: me } = useMe();
@@ -97,8 +100,7 @@ export function CommentSection({
                     targetType="COMMENT"
                     targetId={c.id}
                     noun="bình luận"
-                    block={{ userId: c.author.id, name: c.author.name }}
-                    onBlocked={() => void qc.resetQueries({ queryKey: ['comments', postId] })}
+                    block={{ userId: c.author.id, name: c.author.name, managed }}
                   />
                 )}
               </div>

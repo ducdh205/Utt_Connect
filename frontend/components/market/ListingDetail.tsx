@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { LoadState } from '@/components/ui/LoadState';
+import { isDenied, LoadState } from '@/components/ui/LoadState';
 import { CardSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { suggestDraft, useMe } from '@/lib/chat';
@@ -50,6 +50,8 @@ export function ListingDetail({ id }: { id: string }) {
         );
       router.push(`/chat/${conv.id}`);
     } catch (e) {
+      // Tin vừa bán, bị ẩn, hoặc người bán vừa chặn mình: tải lại để nút bấm khớp.
+      if (isDenied(e)) await refresh();
       setNote(errorMessage(e, 'Không mở được cuộc trò chuyện.'));
       setBusy(false);
     }
@@ -89,7 +91,8 @@ export function ListingDetail({ id }: { id: string }) {
       Về Chợ
     </Link>
   );
-  if (!l)
+  // Đang sửa dở thì chờ, để chữ đang gõ không mất theo.
+  if (!l || (isDenied(q.error) && !editing))
     return (
       <LoadState q={q} label="Đang tải tin bán…" message="Không tải được tin này." back={back}>
         <CardSkeleton />

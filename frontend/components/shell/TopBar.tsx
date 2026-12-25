@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { WordMark } from '@/components/landing/WordMark';
 import { useNotifications } from '@/lib/notifications';
-import { CountBadge, unreadLabel } from './CountBadge';
+import { CountBadge, ON_ICON, unreadLabel } from './CountBadge';
 
 /** Cỡ tính bằng px: chữ hệ thống phóng to thì hai nút vẫn còn chỗ cạnh logo. */
 const ROUND = 'relative flex size-[44px] shrink-0 items-center justify-center rounded-full hover:bg-hover';
@@ -29,7 +29,7 @@ export function TopBar() {
       </Link>
       <Link href="/notifications" aria-label={unreadLabel('Thông báo', unread)} className={ROUND}>
         <Bell size={24} aria-hidden />
-        <CountBadge n={unread} testId="bell-badge" className="absolute top-px -right-px" />
+        <CountBadge n={unread} testId="bell-badge" className={`${ON_ICON} -top-[3px] left-[20px]`} />
       </Link>
     </header>
   );

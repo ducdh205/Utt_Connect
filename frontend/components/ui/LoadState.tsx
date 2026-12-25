@@ -31,7 +31,7 @@ export function Denied({ reason, back }: { reason: string; back?: React.ReactNod
 /**
  * Trạng thái của một lần tải, đặt ngay trên nội dung: chưa có dữ liệu thì khung chờ (`children`) hoặc lỗi kèm "Thử lại";
  * đã có dữ liệu mà làm mới hỏng thì chỉ báo nhỏ, nội dung cũ giữ nguyên. Không còn hoặc không được xem (403, 404) thì
- * nói lý do của máy chủ và đưa `back`, vì thử lại cũng vô ích.
+ * nói lý do của máy chủ và đưa `back`, vì thử lại cũng vô ích; nơi gọi tự ẩn nội dung cũ.
  */
 export function LoadState({
   q,
@@ -49,9 +49,9 @@ export function LoadState({
   compact?: boolean;
   children?: React.ReactNode;
 }) {
+  if (q.error && isDenied(q.error)) return <Denied reason={q.error.message} back={back} />;
   if (q.data !== undefined)
     return q.error && <ErrorNote>Không cập nhật được. Bạn đang xem nội dung đã tải trước đó.</ErrorNote>;
-  if (q.error && isDenied(q.error)) return <Denied reason={q.error.message} back={back} />;
   if (loadFailed(q))
     return (
       <LoadError compact={compact} message={message} onRetry={() => void q.refetch()} retrying={q.isFetching} />

@@ -2,9 +2,11 @@
 
 import { type ReportTargetType } from '@utt/shared';
 import { Ban, Flag, MoreHorizontal, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Popover } from '@/components/ui/Popover';
-import { apiFetch, errorMessage } from '@/lib/api';
+import { useIsBlocked, useSetBlocked } from '@/lib/blocks';
+import { notifyDone } from '@/lib/notice';
 import { ReportDialog } from './ReportDialog';
 import { ConfirmRemoveDialog } from './ConfirmRemoveDialog';
 
@@ -13,8 +15,9 @@ interface SafetyMenuProps {
   targetId: string;
   /** Nhãn đọc cho trình đọc màn hình, ví dụ "bài viết", "tin nhắn". */
   noun: string;
-  /** Có thì thêm mục "Chặn <tên>". */
-  block?: { userId: string; name: string };
+  /** Có thì thêm mục "Chặn <tên>", trừ khi đã chặn rồi. `managed`: nội dung nằm trong nhóm người xem quản lý. */
+  block?: { userId: string; name: string; managed?: boolean };
+  /** Mọi chỗ đang mở đã tự làm mới; chỉ dùng khi trang cần làm thêm việc khác. */
   onBlocked?: () => void;
   /** Hiện mục "Báo cáo" (mặc định có). Nội dung của chính mình thì tắt. */
   report?: boolean;
@@ -41,29 +44,15 @@ export function SafetyMenu({
 }: SafetyMenuProps) {
   const [reporting, setReporting] = useState(false);
   const [removing, setRemoving] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!notice) return;
-    const t = setTimeout(() => setNotice(null), 4000);
-    return () => clearTimeout(t);
-  }, [notice]);
-
-  async function doBlock() {
-    if (!block || !window.confirm(`Chặn ${block.name}? Hai bên sẽ không nhắn riêng hay xem hồ sơ của nhau.`)) return;
-    try {
-      await apiFetch('/blocks', { method: 'POST', body: JSON.stringify({ userId: block.userId }) });
-      setNotice(`Đã chặn ${block.name}. Bỏ chặn tại mục Cài đặt.`);
-      onBlocked?.();
-    } catch (e) {
-      setNotice(errorMessage(e, 'Không chặn được người này.'));
-    }
-  }
+  const [blocking, setBlocking] = useState(false);
+  const setBlocked = useSetBlocked();
+  const blocked = useIsBlocked(block?.userId);
 
   const items = [...actions];
   if (report) items.push({ label: 'Báo cáo', icon: <Flag size={18} aria-hidden />, onSelect: () => setReporting(true) });
   if (remove) items.push({ label: 'Xóa', icon: <Trash2 size={18} aria-hidden />, onSelect: () => setRemoving(true) });
-  if (block) items.push({ label: `Chặn ${block.name}`, icon: <Ban size={18} aria-hidden />, onSelect: () => void doBlock() });
+  if (block && !blocked)
+    items.push({ label: `Chặn ${block.name}`, icon: <Ban size={18} aria-hidden />, onSelect: () => setBlocking(true) });
 
   return (
     <div className={className}>
@@ -99,7 +88,6 @@ export function SafetyMenu({
           targetId={targetId}
           noun={noun}
           onClose={() => setReporting(false)}
-          onSent={() => setNotice('Đã gửi báo cáo. Cảm ơn bạn.')}
         />
       )}
       {remove && (
@@ -111,14 +99,30 @@ export function SafetyMenu({
           onConfirm={remove.onConfirm}
         />
       )}
-      {notice && (
-        <p
-          role="status"
-          data-testid="safety-notice"
-          className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-2xl bg-raised p-3 text-ink shadow-float"
+      {block && (
+        <ConfirmDialog
+          open={blocking}
+          title={`Chặn ${block.name}?`}
+          confirmLabel="Chặn"
+          errorFallback="Không chặn được người này."
+          onClose={() => setBlocking(false)}
+          onConfirm={async () => {
+            await setBlocked(block.userId, true);
+            notifyDone(`Đã chặn ${block.name}. Muốn bỏ chặn, vào Cài đặt, mục Người đã chặn.`);
+            onBlocked?.();
+          }}
         >
-          {notice}
-        </p>
+          <p>
+            Hai bên sẽ không thấy bài, bình luận, hồ sơ của nhau và không nhắn riêng được. Trong lớp học thì vẫn thấy
+            nhau.
+          </p>
+          {block.managed && <p>Bạn quản lý nhóm này nên vẫn thấy bài và bình luận của họ trong nhóm.</p>}
+          <p>
+            Nếu người này quản lý một nhóm bạn tham gia, họ vẫn thấy bài của bạn trong nhóm đó.
+            {/* Người và tin nhắn thì chặn xong vẫn báo cáo được: ở mục Người đã chặn, ở đoạn chat cũ. */}
+            {targetType !== 'USER' && targetType !== 'MESSAGE' && ` Muốn báo cáo ${noun} này thì hãy báo cáo trước khi chặn.`}
+          </p>
+        </ConfirmDialog>
       )}
     </div>
   );

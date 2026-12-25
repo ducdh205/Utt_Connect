@@ -847,13 +847,18 @@ for (const width of [375, 1280])
       await addPost(page, { ...ROOM, title });
       await page.goto('/community');
       const other = await openAs(browser, page, 'sv2@demo.test');
-      other.on('dialog', (d) => void d.accept());
       await other.goto('/community?kind=ROOM');
       await card(other, title).click();
       await openMenu(other);
       try {
         await other.getByRole('menuitem', { name: `Chặn ${me.name}` }).click();
-        await expect(main(other).getByRole('status')).toHaveText(`Đã chặn ${me.name}. Bỏ chặn tại mục Cài đặt.`);
+        await other.getByRole('dialog').getByRole('button', { name: 'Chặn', exact: true }).click();
+        await expect(other.getByTestId('notice')).toContainText(
+          `Đã chặn ${me.name}. Muốn bỏ chặn, vào Cài đặt, mục Người đã chặn.`,
+        );
+        await expect(main(other).getByRole('status')).toHaveText(
+          'Bạn đã chặn người đăng nên không xem bài này được nữa.',
+        );
         await expect(main(other).getByText(title)).toHaveCount(0);
         await other.route('**/api/community/posts?**', async (r) => {
           await new Promise((done) => setTimeout(done, 1000));
@@ -1206,7 +1211,6 @@ for (const how of ['link', 'nút quay lại của trình duyệt']) {
     const { id } = (await res.json()) as { id: string };
     try {
       for (let i = 0; i < 26; i++) await addPost(page, { ...ROOM, title: `Phòng còn lại ${n} số ${i}.` });
-      page.on('dialog', (d) => void d.accept());
       await page.goto(`/community?kind=ROOM&q=${n}`);
       await expect(cards(page)).toHaveCount(20);
       await cards(page).last().scrollIntoViewIfNeeded();
@@ -1217,7 +1221,8 @@ for (const how of ['link', 'nút quay lại của trình duyệt']) {
         await r.continue();
       });
       await page.getByRole('menuitem', { name: `Chặn ${author.name}` }).click();
-      await expect(main(page).getByRole('status')).toContainText('Đã chặn');
+      await page.getByRole('dialog').getByRole('button', { name: 'Chặn', exact: true }).click();
+      await expect(main(page).getByRole('status')).toContainText('Bạn đã chặn người đăng');
       await goBack(page);
       await expect(cards(page).first()).toBeVisible();
       await page.waitForLoadState('networkidle');

@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { LoadState } from '@/components/ui/LoadState';
+import { isDenied, LoadState } from '@/components/ui/LoadState';
 import { PostSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch } from '@/lib/api';
 import { useMe } from '@/lib/chat';
@@ -60,7 +60,7 @@ function FocusedPost() {
         <PostSkeleton />
       </LoadState>
       {gone && <Card className="p-4 text-muted">Bài viết đã được xóa.</Card>}
-      {q.data && !gone && (
+      {q.data && !gone && !isDenied(q.error) && (
         <PostCard
           key={q.data.id}
           post={q.data}

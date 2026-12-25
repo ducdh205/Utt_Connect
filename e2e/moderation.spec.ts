@@ -19,7 +19,7 @@ test('báo cáo bài từ menu ⋯ → điều hành viên ẩn → bài biến 
   const dlg = rp.getByRole('dialog', { name: 'Báo cáo bài viết' });
   await dlg.getByLabel('Lý do báo cáo').fill('Nội dung rác');
   await dlg.getByRole('button', { name: 'Gửi báo cáo' }).click();
-  await expect(rp.getByTestId('safety-notice')).toContainText('Đã gửi báo cáo');
+  await expect(rp.getByTestId('notice')).toContainText('Đã gửi báo cáo');
 
   const mod = await browser.newContext({ viewport: { width: 375, height: 800 } });
   const mp = await mod.newPage();
@@ -49,17 +49,18 @@ test('chặn từ hồ sơ, xem trong Cá nhân và bỏ chặn', async ({ page 
   })();
   await page.request.delete(`/api/blocks/${sv2.id}`); // dọn dư lần chạy trước
   await page.goto(`/u/${sv2.id}`);
-  page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Tùy chọn cho người dùng' }).click();
   await page.getByRole('menuitem', { name: /Chặn/ }).click();
+  await page.getByRole('dialog', { name: `Chặn ${sv2.name}?` }).getByRole('button', { name: 'Chặn', exact: true }).click();
   await expect(page.getByText('Bạn đã chặn người này.')).toBeVisible();
   await page.goto(`/u/${sv2.id}`);
-  await expect(page.getByText('Không tìm thấy người dùng này.')).toBeVisible();
+  await expect(page.getByText('Bạn đã chặn người này.')).toBeVisible();
 
   await page.goto('/settings/blocked');
   const row = page.getByTestId('blocked-user').filter({ hasText: sv2.name });
   await expect(row).toBeVisible();
   await row.getByRole('button', { name: 'Bỏ chặn' }).click();
+  await page.getByRole('dialog', { name: `Bỏ chặn ${sv2.name}?` }).getByRole('button', { name: 'Bỏ chặn' }).click();
   await expect(page.getByTestId('blocked-user')).toHaveCount(0);
 });
 
@@ -151,7 +152,7 @@ test('bài Cộng đồng bị báo cáo: xem được ảnh kể cả sau khi �
   await reporter.getByRole('menuitem', { name: 'Báo cáo' }).click();
   await reporter.getByRole('dialog', { name: 'Báo cáo bài đăng' }).getByLabel('Lý do báo cáo').fill('Ảnh xấu');
   await reporter.getByRole('button', { name: 'Gửi báo cáo' }).click();
-  await expect(reporter.getByTestId('safety-notice')).toContainText('Đã gửi báo cáo');
+  await expect(reporter.getByTestId('notice')).toContainText('Đã gửi báo cáo');
 
   const mod = await open('mod@demo.test');
   const seen = async (item: Locator) => {
