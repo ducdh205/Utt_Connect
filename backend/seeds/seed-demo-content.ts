@@ -21,11 +21,13 @@ import { GroupMembersService } from '../src/services/groups/group-members.servic
 import { GroupPostsService } from '../src/services/groups/group-posts.service';
 import { SocialGroupsService } from '../src/services/groups/social-groups.service';
 import { ListingsService } from '../src/services/market/listings.service';
+import { BlocksService } from '../src/services/moderation/blocks.service';
 import { VN_OFFSET_MS } from '../src/utils/time';
 import { SECTIONS } from './seed-data';
 import {
   BAD_POST_BODY,
   BAD_POST_MARKER,
+  BLOCKED_BY_SV1,
   CHAT_BY_COURSE,
   CHAT_GENERIC,
   COMMUNITY_POSTS,
@@ -118,6 +120,8 @@ async function seedGroups(app: INestApplicationContext, sv: (n: number) => Promi
     }
     if (g.pending) await groups.update(leader, id, { approvePosts: true });
     for (const p of g.pending ?? []) await posts.create(await sv(p.authorNo), id, { topic: p.topic, body: p.body });
+    // Sau khi đăng bài, để sv1 không có sẵn thông báo bài mới chưa đọc.
+    if (g.sv1Notify) await members.setNotify(await sv(1), id, { level: g.sv1Notify });
     await prisma.socialGroup.update({ where: { id }, data: { createdAt: founded } });
     await prisma.socialGroupMember.updateMany({ where: { groupId: id, status: 'ACTIVE' }, data: { joinedAt: founded } });
   }
@@ -264,8 +268,9 @@ export async function runContentSeed(app: INestApplicationContext): Promise<Cont
     listings++;
   }
 
-  // 6. 4 hội nhóm. Bài trong nhóm cũ ít nhất hai ngày nên không chen lên đầu bảng tin.
+  // 6. 4 hội nhóm (bài trong nhóm cũ ít nhất hai ngày nên không chen lên đầu bảng tin) và người sv1 đã chặn.
   await seedGroups(app, sv, now);
+  await app.get(BlocksService, { strict: false }).block(await sv(1), await sv(BLOCKED_BY_SV1));
 
   // 7. Bài Cộng đồng.
   const community = await seedCommunity(app, sv);

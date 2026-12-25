@@ -5,8 +5,10 @@ import { AiService } from '../src/services/ai/ai.service';
 import { AttachmentsService } from '../src/services/chat/attachments.service';
 import { ClassesService } from '../src/services/classes/classes.service';
 import { CommunityPostsService } from '../src/services/community/community-posts.service';
+import { GroupMembersService } from '../src/services/groups/group-members.service';
 import { SocialGroupsService } from '../src/services/groups/social-groups.service';
 import { ListingsService } from '../src/services/market/listings.service';
+import { BlocksService } from '../src/services/moderation/blocks.service';
 import { bootApp, resetDb, type Ctx } from './helpers';
 
 describe('seed nội dung demo', () => {
@@ -166,6 +168,33 @@ describe('seed nội dung demo', () => {
       await ctx.prisma.communityPost.delete({ where: { id: old.id } });
     }, 60_000);
   });
+
+  it('Cài đặt của sv1: chặn sẵn một người không cùng lớp, một nhóm báo mọi bài, một nhóm tắt; đổi rồi chạy lại thì giữ nguyên', async () => {
+    const { id: sv1 } = await ctx.prisma.user.findUniqueOrThrow({ where: { email: 'sv1@demo.test' } });
+    const blocks = ctx.app.get(BlocksService, { strict: false });
+    const members = ctx.app.get(GroupMembersService, { strict: false });
+    const read = async () => {
+      const joined = await ctx.prisma.socialGroupMember.findMany({ where: { userId: sv1, status: 'ACTIVE' } });
+      return {
+        blocked: (await blocks.listBlocked(sv1)).items.map((u) => u.userId),
+        levels: Object.fromEntries(joined.map((m) => [m.groupId, m.notify])),
+      };
+    };
+    const first = await read();
+    expect(first.blocked).toHaveLength(1);
+    expect(Object.values(first.levels).sort()).toEqual(['ALL', 'OFF']);
+    const sections = await ctx.prisma.enrollment.findMany({ where: { userId: sv1 } });
+    const shared = { userId: first.blocked[0], sectionId: { in: sections.map((e) => e.sectionId) } };
+    expect(await ctx.prisma.enrollment.count({ where: shared })).toBe(0);
+
+    await runContentSeed(ctx.app);
+    expect(await read()).toEqual(first);
+    await blocks.unblock(sv1, first.blocked[0]);
+    for (const id of Object.keys(first.levels)) await members.setNotify(sv1, id, { level: 'RELATED' });
+    await runContentSeed(ctx.app);
+    const { blocked, levels } = await read();
+    expect([blocked, Object.values(levels)]).toEqual([[], ['RELATED', 'RELATED']]);
+  }, 60_000);
 
   it('chạy lại không nhân đôi dữ liệu', async () => {
     const community = await ctx.prisma.communityPost.count();

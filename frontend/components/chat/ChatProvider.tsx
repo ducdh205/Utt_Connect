@@ -31,8 +31,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            // Máy chủ đã từ chối (4xx) thì hỏi lại cũng vậy, chỉ bắt người dùng chờ.
-            retry: (failures, e) => failures < 1 && !(e instanceof ApiError && e.status >= 400 && e.status < 500),
+            // Máy chủ đã từ chối (4xx) thì hỏi lại cũng vậy, chỉ bắt người dùng chờ. Trừ 401: thẻ khác có thể vừa đăng nhập lại.
+            retry: (failures, e) =>
+              failures < 1 && !(e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401),
             // Mất mạng thì báo lỗi ngay, mặc định của thư viện là im lặng chờ có mạng (khung chờ quay mãi).
             networkMode: 'always',
             refetchOnReconnect: true,

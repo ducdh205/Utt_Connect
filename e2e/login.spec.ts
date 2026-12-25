@@ -459,6 +459,21 @@ test.describe('đăng nhập đè ở thẻ khác', () => {
     }
   });
 
+  test('vẫn người đó, trang đang tải thì phiên cũ mất: tự hỏi lại rồi hiện, không bắt bấm "Thử lại"', async ({ page }) => {
+    await loginDemo(page, 'sv1@demo.test');
+    let asked = 0;
+    await page.route('**/api/me/devices', async (r) => {
+      if (asked++) return r.continue();
+      // Lượt đầu đi bằng cookie cũ, tới máy chủ khi thẻ khác vừa đăng nhập đè xong.
+      await page.request.post('/api/auth/demo', { data: { email: 'sv1@demo.test', passcode: PASSCODE } });
+      await r.fulfill({ status: 401, json: { code: 'UNAUTHENTICATED', message: 'Bạn cần đăng nhập.' } });
+    });
+    await page.goto('/settings/devices');
+    await expect(page.getByText('Máy này', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Thử lại' })).toHaveCount(0);
+    expect(asked).toBe(2);
+  });
+
   test('thẻ cũ mất mạng lúc đổi người: có mạng lại thì tải lại, không lặng lẽ nối thành người mới', async ({ page, context }) => {
     const { tab, seen } = await oldTab(page, '/settings/account');
     await context.setOffline(true);

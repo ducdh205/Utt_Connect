@@ -26,11 +26,28 @@ npm run demo:reset
 - Đừng để hai tiến trình `nest start --watch` chạy chồng nhau (làm hỏng `dist`). Nếu `dist` hỏng, xóa `backend/dist` rồi chạy lại.
 - API lên lần đầu trên `/mnt/e` mất khoảng 2,5 phút.
 
+## Phiên đăng nhập và Redis
+
+Phiên tự gia hạn: đang dùng thì cứ quá 10 phút kể từ lần dùng trước là hạn lại đủ 30 ngày. Chỉ máy nào 30 ngày không mở ứng dụng mới phải đăng nhập lại.
+
+| Khóa Redis | Giữ gì |
+| --- | --- |
+| `sess:<mã phiên>` | Phiên này của ai |
+| `usess:<mã người dùng>` | Các phiên của một người |
+| `sessmeta:<mã phiên>` | Tên máy, ngày đăng nhập, lần dùng gần nhất: những gì hiện ở Cài đặt → Thiết bị đăng nhập |
+| `bull:*` | Hàng đợi: thông báo đẩy, lịch nhắc hạn nộp và lưu trữ lớp |
+
+Redis trong `docker-compose.yml` không có ổ lưu riêng. `docker compose stop` rồi `up` thì dữ liệu còn; **`docker compose down` hoặc xóa Redis thì mất hết**, hậu quả là:
+
+- Mọi người phải đăng nhập lại. Chưa đăng nhập lại thì máy không nhận thông báo đẩy; đăng nhập lại thì máy đã bật tự nhận tiếp.
+- Nhắc hạn nộp đang chờ hết giờ yên lặng không được đẩy ra màn hình nữa (trong mục Thông báo vẫn còn).
+- Lịch nhắc hạn và lưu trữ lớp cũng mất. API đăng ký lại lúc khởi động, nên xóa Redis khi API đang chạy thì phải khởi động lại API.
+
 ## Cập nhật bản đang dùng
 
 Dùng khi mã mới có migration mà muốn giữ dữ liệu. Chạy mọi lệnh ở thư mục gốc dự án **trong WSL**: PowerShell làm hỏng tệp nhị phân khi dùng `>`.
 
-**1. Dừng API** (Ctrl+C ở cửa sổ `npm run demo`, `demo:serve` hoặc `dev`), để không ai đăng bài trong lúc chuyển.
+**1. Dừng API và web** (Ctrl+C ở cửa sổ `npm run demo`, `demo:serve` hoặc `dev` dừng cả hai), để không ai đăng bài trong lúc chuyển.
 
 **2. Sao lưu**, để tệp ngoài thư mục mã:
 
@@ -52,7 +69,15 @@ npm exec -w backend -- prisma migrate deploy
 npm run demo:serve
 ```
 
-Muốn bản demo cũ có thêm bài mẫu ở Cộng đồng thì chạy `npm run build:shared && npm run seed:content -w backend` trước `demo:serve`. Lệnh này chỉ thêm bài mẫu còn thiếu, không đụng bài người dùng đã đăng; chạy lại không nhân đôi.
+`demo:serve` không chạy migration, nên đừng bỏ dòng `migrate deploy`. Nó build và chạy cả API lẫn web, nên hai bên luôn cùng bản.
+
+**Lần cập nhật có phần Cài đặt** gồm năm migration, từ `20261224130000_notify_settings` đến `20261224133000_block_reverse_index`, chỉ thêm chứ không xóa hay đổi cột cũ.
+
+- **API mới và web mới phải lên cùng lúc.** API mới chạy với web cũ thì người đăng nhập lại ngừng nhận thông báo đẩy mà không thấy lỗi gì.
+- Báo mọi người **tải lại trang** ở những thẻ đang mở từ trước, vì các thẻ đó còn chạy web cũ.
+- Máy đã bật thông báo từ trước vẫn nhận thêm 30 ngày; mở ứng dụng bản mới một lần là máy đó tự nối vào phiên đăng nhập.
+
+Muốn bản demo cũ có thêm bài mẫu ở Cộng đồng thì chạy `npm run build:shared && npm run seed:content -w backend` trước `demo:serve`. Lệnh này chỉ thêm bài mẫu còn thiếu, không đụng bài người dùng đã đăng; chạy lại không nhân đôi. Người bị chặn sẵn và mức thông báo nhóm của `sv1` thì chỉ có khi dựng dữ liệu từ đầu (`demo:reset`), để không ghi đè lựa chọn người thử đã đổi.
 
 ### Quay lại bản cũ
 
@@ -71,13 +96,13 @@ npm run demo:serve
 
 ### Migration hỏng giữa chừng
 
-`prisma migrate deploy` báo `P3018` là migration đó hỏng. Phần Cộng đồng (`20261224120000_community_posts`) hỏng ở bước nào thì cả tệp trở lại như trước, dữ liệu cũ còn đủ. Nhưng Prisma nhớ lần hỏng đó, nên chạy lại sẽ báo `P3009` cho tới khi gỡ:
+`prisma migrate deploy` báo `P3018` là migration đó hỏng, tên nằm ở dòng `Migration name`. Hỏng ở bước nào thì cả tệp đó trở lại như trước, dữ liệu cũ còn đủ; các migration chạy xong trước nó vẫn được giữ. Nhưng Prisma nhớ lần hỏng đó, nên chạy lại sẽ báo `P3009` cho tới khi gỡ:
 
 1. Đọc dòng `Database error` để biết vì sao hỏng rồi sửa nguyên nhân.
-2. Báo cho Prisma là lần đó đã quay lui, rồi chạy lại:
+2. Báo cho Prisma là lần đó đã quay lui (thay bằng tên migration bị hỏng), rồi chạy lại:
 
 ```bash
-npm exec -w backend -- prisma migrate resolve --rolled-back 20261224120000_community_posts
+npm exec -w backend -- prisma migrate resolve --rolled-back <tên migration>
 npm exec -w backend -- prisma migrate deploy
 ```
 
@@ -103,7 +128,18 @@ Giới hạn đăng nhập sai (10 lần trong 15 phút) tính theo **IP thật 
 
 Lưu ý bảo mật: link công khai thì ai có link và mã truy cập đều vào được. Chỉ phát mã sinh viên/giảng viên, giữ riêng mã quản trị. Không dùng `DEMO_MODE=true` ở môi trường thật (API từ chối khởi động nếu `NODE_ENV=production` và `DEMO_MODE=true`).
 
-**Thông báo đẩy trên iPhone** chỉ hoạt động khi app đã được thêm vào màn hình chính (iOS 16.4 trở lên). Xem hướng dẫn cài ở [huong-dan-dung-thu.md](huong-dan-dung-thu.md).
+## Thử thông báo đẩy trên máy thật
+
+Cần link `https` và khóa VAPID; thiếu khóa thì ứng dụng vẫn chạy, chỉ là không đẩy được gì ra màn hình.
+
+1. Sinh khóa: `npx web-push generate-vapid-keys --json`, điền vào `VAPID_PUBLIC_KEY` và `VAPID_PRIVATE_KEY` trong `.env`. Làm một lần rồi giữ nguyên: đổi khóa thì mọi máy phải tắt rồi bật lại thông báo.
+2. Mở tunnel, đặt `APP_ORIGIN` bằng link đó và khởi động lại API (mục trên). Nên dùng tên miền ngrok cố định: link cloudflared đổi sau mỗi lần chạy thì máy đã bật phải bật lại từ link mới.
+3. Trên điện thoại: đăng nhập, vào Cài đặt → Thông báo → **Bật thông báo**. iPhone cần iOS 16.4 trở lên và phải mở app từ biểu tượng trên màn hình chính, cách cài ở [huong-dan-dung-thu.md](huong-dan-dung-thu.md).
+4. Đóng ứng dụng trên điện thoại rồi thử từ một máy khác, bằng tài khoản khác:
+   - Nhắn riêng cho người đó: khoảng 10 giây sau điện thoại báo có tin nhắn, không kèm nội dung. Người đó đọc trước thì không báo.
+   - Bình luận bài của người đó: điện thoại báo ngay.
+   - Bật giờ yên lặng trùng giờ hiện tại rồi bình luận tiếp: điện thoại không báo, trong mục Thông báo vẫn có.
+   - Ở máy khác của chính người đó, vào Cài đặt → Thiết bị đăng nhập và đăng xuất điện thoại: điện thoại thôi nhận.
 
 ## Kiểm thử
 

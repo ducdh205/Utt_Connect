@@ -49,19 +49,19 @@ backend/test/      kiểm thử
 
 | Khối trong `services/` | Lo việc gì |
 | --- | --- |
-| `auth` | Đăng nhập, phiên |
+| `auth` | Đăng nhập, phiên, thiết bị đăng nhập |
 | `users` | Hồ sơ, tìm người, quản trị tài khoản |
 | `classes` | Lớp học phần, nhập danh sách Excel, nhóm bài tập, hạn nộp, kết thúc lớp |
 | `chat` | Hội thoại, tin nhắn, bình chọn, tệp đính kèm, kết nối thời gian thực |
 | `feed` | Bài viết, bình luận, cảm xúc, trang chính thức, sự kiện |
 | `groups` | Hội nhóm người dùng tự lập: thành viên, duyệt và ghim bài. `group-access.service.ts` là nơi duy nhất quyết định ai xem được bài trong nhóm |
 | `documents` | Kho tài liệu của môn |
-| `learning` | Hỏi đáp, kinh nghiệm môn học |
+| `learning` | Hỏi đáp, kinh nghiệm môn học. `course-access.service.ts` là nơi duy nhất quyết định ai đọc được câu hỏi, câu trả lời, kinh nghiệm của ai |
 | `ai` | Trợ lý AI trả lời dựa trên tài liệu |
 | `market` | Chợ sinh viên |
 | `community` | Cộng đồng: đăng, tìm, lọc, lưu bài ở sáu mục (bạn học, gia sư, phòng trọ, ở ghép, đồ thất lạc, việc làm); điểm đóng góp. `community-access.service.ts` là nơi duy nhất quyết định ai xem được bài |
 | `moderation` | Báo cáo, chặn, hạn chế, nhật ký |
-| `notifications` | Thông báo trong ứng dụng và thông báo đẩy |
+| `notifications` | Thông báo trong ứng dụng và thông báo đẩy. `notify-settings.service.ts` lọc theo lựa chọn của từng người: loại thông báo, hội nhóm |
 | `demo` | Tua đồng hồ, chỉ có ở bản demo |
 
 Thêm service hoặc controller mới thì khai báo trong `services/index.ts` hoặc `controllers/index.ts`.
