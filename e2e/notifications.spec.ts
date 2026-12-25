@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { config as loadDotenv } from 'dotenv';
 import { Client } from 'pg';
 import { resolve } from 'node:path';
-import { loginDemo } from './helpers';
+import { loginDemo, readAll, unreadCount } from './helpers';
 
 loadDotenv({ path: resolve(__dirname, '../.env'), quiet: true });
 
@@ -23,12 +23,6 @@ async function sharedAnnouncement(student: Page, lecturer: Page): Promise<Conv> 
   return found;
 }
 
-/** Số thông báo chưa đọc, lấy từ API: khi bằng 0 thì không có chấm đếm trên chuông để đọc. */
-async function unreadCount(p: Page): Promise<number> {
-  const res = await p.request.get('/api/notifications?limit=1');
-  return ((await res.json()) as { unreadCount: number }).unreadCount;
-}
-
 async function twoUsers(browser: Browser) {
   const sCtx = await browser.newContext({ viewport: { width: 375, height: 800 } });
   const lCtx = await browser.newContext({ viewport: { width: 375, height: 800 } });
@@ -45,6 +39,7 @@ test('giảng viên đăng thông báo: SV thấy chấm đếm trên chuông, m
   try {
     await student.goto('/classes');
     await expect(student.getByTestId('topbar')).toBeVisible();
+    await readAll(student);
     const base = await unreadCount(student);
     await student.waitForTimeout(1500); // chờ socket nối
 

@@ -1,15 +1,25 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Card } from '@/components/ui/Card';
-import { LoadState } from '@/components/ui/LoadState';
+import { loadFailed, LoadState } from '@/components/ui/LoadState';
 import { FONT_SIZE_LABELS, useFontSize } from '@/lib/font-size';
+import { pushQuery, type PushState } from '@/lib/push';
 import { POLICY_LABELS, useBlocks, useMySetting, useSettings, type MySettings } from '@/lib/settings';
 import { THEME_LABELS, useTheme } from '@/lib/theme';
 import { MESSAGE_POLICY } from './PolicySelect';
 import { SECTIONS, type SectionSlug } from './sections';
+
+const PUSH_LABELS: Record<PushState, string> = {
+  on: 'đang bật',
+  off: 'đang tắt',
+  denied: 'trình duyệt đang chặn',
+  unsupported: 'chưa hỗ trợ',
+  'ios-browser': 'cần thêm vào màn hình chính',
+};
 
 /** Danh sách mục, mỗi dòng ghi lựa chọn hiện tại. Chưa tải được lựa chọn thì các mục vẫn bấm được. */
 export function SettingsNav({ open }: { open?: SectionSlug }) {
@@ -18,12 +28,13 @@ export function SettingsNav({ open }: { open?: SectionSlug }) {
   const blocks = useBlocks().data?.items.length;
   const [theme] = useTheme();
   const [fontSize] = useFontSize();
+  const push = useQuery(pushQuery);
+  const pushNow = push.data ? PUSH_LABELS[push.data] : loadFailed(push) && 'chưa kiểm tra được';
   const me = q.data;
   const current: Record<SectionSlug, React.ReactNode> = {
     account: me?.name,
     privacy: me && <MessagePolicyNow me={me} />,
-    notifications:
-      me && `Giờ yên lặng: ${me.quietFrom && me.quietTo ? `${me.quietFrom} đến ${me.quietTo}` : 'đang tắt'}`,
+    notifications: pushNow && `Máy này: ${pushNow}`,
     appearance: `${THEME_LABELS[theme]}, cỡ chữ ${FONT_SIZE_LABELS[fontSize]}`,
     blocked: blocks === undefined ? null : blocks ? `${blocks} người` : 'Chưa chặn ai',
   };

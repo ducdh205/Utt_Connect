@@ -45,6 +45,8 @@ export const useRestrictions = () =>
 export const useBlocks = () =>
   useQuery({ queryKey: ['blocks'], queryFn: () => apiFetch<{ items: BlockedUserDto[] }>('/blocks') });
 
+export const unsavedText = (label: string, reason: string) => `Chưa lưu được “${label}”. ${reason}`;
+
 /**
  * Một ô trong Cài đặt, đổi là lưu ngay. `value` là lựa chọn mới nhất, kể cả khi còn đang gửi; hỏng thì trở về `saved`,
  * tức giá trị máy chủ đã nhận gần nhất. Các lượt của một ô gửi lần lượt theo thứ tự bấm, và vẫn gửi tiếp khi người dùng
@@ -77,7 +79,7 @@ export function useSaveOnChange<T>({
     networkMode: 'always',
     mutationFn: save,
     onError: (e) => {
-      if (!here.current) notify(`Chưa lưu được “${label}”. ${text(e)}`);
+      if (!here.current) notify(unsavedText(label, text(e)));
     },
   });
   const last = useMutationState({ filters: { mutationKey }, select: (m) => m.state }).at(-1);

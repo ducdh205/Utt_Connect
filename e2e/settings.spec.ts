@@ -230,7 +230,7 @@ test.describe('Riêng tư: đổi là lưu ngay', () => {
     await open(page, '/settings/privacy');
     const [who, see] = [page.getByLabel(WHO), page.getByLabel(SEE)];
     await expect(who).toHaveAccessibleDescription(
-      'Những người này vẫn nhắn được: giảng viên đang hoặc từng dạy bạn, người đã có cuộc trò chuyện với bạn, người xem tin bán ở Chợ và bài ở Cộng đồng của bạn. Muốn dừng hẳn một người thì chặn người đó.',
+      'Những người này vẫn nhắn được: giảng viên đang hoặc từng dạy bạn, người đã có cuộc trò chuyện với bạn, người hỏi về tin bạn đăng ở Chợ hoặc Cộng đồng. Muốn dừng hẳn một người thì chặn người đó.',
     );
     await expect(see).toHaveAccessibleDescription('Bài bạn đăng ở bảng tin và hội nhóm vẫn hiện như thường.');
     await expect(main(page).getByRole('button', { name: /Lưu/ })).toHaveCount(0);
@@ -386,39 +386,6 @@ test.describe('Riêng tư: đổi là lưu ngay', () => {
     });
 });
 
-test('giờ yên lặng: đủ hai ô thì rời ô hoặc nhấn Enter là lưu; thiếu một đầu thì nhắc, chưa gửi; xóa cả hai là tắt', async ({
-  page,
-}) => {
-  await loginDemo(page, ME);
-  const quiet = async () => {
-    const { quietFrom, quietTo } = await (await page.request.get('/api/me')).json();
-    return [quietFrom, quietTo];
-  };
-  await page.request.patch('/api/me/settings', { data: { quietFrom: null, quietTo: null } });
-  await page.goto('/settings/notifications');
-  const [from, to] = [page.getByLabel('Từ', { exact: true }), page.getByLabel('Đến', { exact: true })];
-  const missing = main(page).getByRole('alert').filter({ hasText: 'Hãy điền cả hai ô Từ và Đến' });
-  const status = page.getByTestId('setting').getByRole('status');
-  await from.fill('22:30');
-  await to.focus();
-  await expect(missing).toHaveCount(0);
-  await to.blur();
-  await expect(missing).toBeVisible();
-  expect(await quiet()).toEqual([null, null]);
-  await to.fill('06:00');
-  await to.press('Enter');
-  await expect(status).toHaveText('Đã lưu');
-  await expect(missing).toHaveCount(0);
-  await page.reload();
-  await expect(from).toHaveValue('22:30');
-  await expect(to).toHaveValue('06:00');
-  await from.fill('');
-  await to.fill('');
-  await to.blur();
-  await expect(status).toHaveText('Đã lưu');
-  expect(await quiet()).toEqual([null, null]);
-});
-
 test.describe('Giao diện', () => {
   const size = (page: Page, name: string) =>
     page.getByRole('group', { name: 'Cỡ chữ' }).getByRole('radio', { name, exact: true });
@@ -534,8 +501,8 @@ for (const width of [375, 1280])
         .filter({ visible: true })
         .evaluateAll((els) =>
           els.flatMap((el) => {
-            // Ô tròn nằm trong nhãn: bấm đâu trên nhãn cũng được.
-            const r = (el.closest('label:has(input[type=radio])') ?? el).getBoundingClientRect();
+            // Ô tròn, ô gạt nằm trong nhãn: bấm đâu trên nhãn cũng được.
+            const r = (el.closest('label:has(input[type=radio], input[type=checkbox])') ?? el).getBoundingClientRect();
             return r.width < 44 || r.height < 44 ? [`${el.tagName} ${el.textContent} ${r.width}x${r.height}`] : [];
           }),
         );

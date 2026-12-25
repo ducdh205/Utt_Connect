@@ -35,7 +35,7 @@ Hiện trạng đọc từ mã:
 ### 2. Riêng tư
 
 - Ai được nhắn tin, ai được xem hồ sơ: giữ ba lựa chọn hiện có (Mọi người, Người chung lớp, Không ai).
-- Dưới ô nhắn tin: "Những người này vẫn nhắn được: giảng viên đang hoặc từng dạy bạn, người đã có cuộc trò chuyện với bạn, người xem tin bán ở Chợ và bài ở Cộng đồng của bạn. Muốn dừng hẳn một người thì chặn người đó." Giữ nguyên các ngoại lệ này, vì cắt đi sẽ ngắt ngang giao dịch đang dở. **(tự quyết)**
+- Dưới ô nhắn tin: "Những người này vẫn nhắn được: giảng viên đang hoặc từng dạy bạn, người đã có cuộc trò chuyện với bạn, người hỏi về tin bạn đăng ở Chợ hoặc Cộng đồng. Muốn dừng hẳn một người thì chặn người đó." Giữ nguyên các ngoại lệ này, vì cắt đi sẽ ngắt ngang giao dịch đang dở. **(tự quyết)**
 - Dưới ô hồ sơ: "Bài bạn đăng ở bảng tin và hội nhóm vẫn hiện như thường."
 
 ### 3. Thông báo

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { loginDemo } from './helpers';
+import { loginDemo, readAll, unreadCount } from './helpers';
 
 const LABELS = ['Bảng tin', 'Tin nhắn', 'Lớp học', 'Lịch', 'Chợ', 'Menu'];
 const SIDE = ['Bảng tin', 'Tin nhắn', 'Lớp học', 'Hội nhóm', 'Cộng đồng', 'Lịch', 'Chợ', 'Thông báo', 'Cài đặt'];
@@ -340,11 +340,11 @@ test('bấm thông báo thì sang trang ngay, việc báo đã đọc chạy ph�
   const friend = await ctx.newPage();
   await loginDemo(friend, 'sv37@demo.test');
   await loginDemo(page, 'sv36@demo.test');
+  await readAll(page);
   const { id } = (await (await page.request.post('/api/posts', { data: { topic: 'LIFE', body: `Bài chờ thích ${Date.now()}` } })).json()) as { id: string };
   expect((await friend.request.post(`/api/posts/${id}/react`, { data: { kind: 'LIKE' } })).ok()).toBeTruthy();
   await ctx.close();
-  type List = { unreadCount: number };
-  const unread = async () => ((await (await page.request.get('/api/notifications?limit=50')).json()) as List).unreadCount;
+  const unread = () => unreadCount(page);
   await expect.poll(unread).toBeGreaterThan(0);
   const before = await unread();
 

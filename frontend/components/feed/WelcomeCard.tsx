@@ -1,10 +1,13 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, Circle, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Card } from '@/components/ui/Card';
+import { loadFailed } from '@/components/ui/LoadState';
 import { useMe } from '@/lib/chat';
+import { pushQuery } from '@/lib/push';
 
 const KEY = 'utt-welcome';
 
@@ -36,15 +39,15 @@ function writeSeen(userId: string, seen: Seen) {
 export function WelcomeCard() {
   const { data: me } = useMe();
   const [seen, setSeen] = useState<Seen | null>(null);
-  const [push, setPush] = useState(false);
+  const push = useQuery(pushQuery);
 
   useEffect(() => {
-    if (!me) return;
-    setSeen(readSeen(me.id));
-    setPush(typeof Notification !== 'undefined' && Notification.permission === 'granted');
+    if (me) setSeen(readSeen(me.id));
   }, [me]);
 
   if (!me || !seen || seen.dismissed || me.status !== 'ACTIVE') return null;
+  // Chờ biết máy này đã bật chưa, để người đã xong hết không thấy thẻ nháy lên.
+  if (!push.data && !loadFailed(push)) return null;
 
   const update = (patch: Seen) => {
     const next = { ...seen, ...patch };
@@ -67,7 +70,12 @@ export function WelcomeCard() {
       href: '/classes',
       onClick: () => update({ classes: true }),
     },
-    { done: push, label: 'Bật thông báo', hint: 'không bỏ lỡ tin nhắn và hạn nộp', href: '/settings/notifications' },
+    {
+      done: push.data === 'on',
+      label: 'Bật thông báo',
+      hint: 'không bỏ lỡ tin nhắn và hạn nộp',
+      href: '/settings/notifications',
+    },
   ];
   const doneCount = steps.filter((s) => s.done).length;
   if (doneCount === steps.length) return null;

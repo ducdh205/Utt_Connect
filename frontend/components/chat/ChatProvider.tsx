@@ -1,6 +1,6 @@
 'use client';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { SOCKET_EVENTS, type MessageDto, type MessageUpdatedPayload } from '@utt/shared';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -18,8 +18,11 @@ import {
 } from '@/lib/chat';
 import { onDelivered, startOutbox, stopOutbox } from '@/lib/outbox';
 import { notificationsKey } from '@/lib/notifications';
-import { registerServiceWorker } from '@/lib/push';
+import { pushQuery, registerServiceWorker } from '@/lib/push';
 import { ensureConnected } from '@/lib/socket';
+
+/** Chưa biết máy này còn nhận thông báo không thì cứ chừng này hỏi lại. */
+const PUSH_RETRY_MS = 30_000;
 
 /** QueryClient + socket + hàng đợi gửi lại cho toàn bộ khu vực đã đăng nhập. */
 export function ChatProvider({ children }: { children: React.ReactNode }) {
@@ -28,6 +31,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     () => new QueryClient({ defaultOptions: { queries: { retry: 1, networkMode: 'always', refetchOnReconnect: true } } }),
   );
   const router = useRouter();
+  // Ở đây để mở trang nào cũng nối lại thông báo đẩy của máy này.
+  useQuery({ ...pushQuery, refetchInterval: (q) => q.state.status === 'error' && PUSH_RETRY_MS }, qc);
 
   useEffect(() => {
     const socket = ensureConnected();
@@ -58,6 +63,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     const onConnect = () => {
       void qc.invalidateQueries({ queryKey: notificationsKey });
       void qc.invalidateQueries({ queryKey: conversationsKey });
+      // Có thể vừa đăng nhập lại ở thẻ khác: đăng ký đẩy phải gắn sang phiên mới.
+      void qc.invalidateQueries({ queryKey: pushQuery.queryKey });
       // Tin ghim có thể vừa bị thu hồi lúc mất mạng.
       void qc.invalidateQueries({ queryKey: ['pinned'] });
       void syncAllThreads(qc);

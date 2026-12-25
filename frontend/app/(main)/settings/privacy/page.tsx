@@ -12,7 +12,7 @@ export default function PrivacyPage() {
           <PolicySelect
             field={field}
             label={label}
-            hint="Những người này vẫn nhắn được: giảng viên đang hoặc từng dạy bạn, người đã có cuộc trò chuyện với bạn, người xem tin bán ở Chợ và bài ở Cộng đồng của bạn. Muốn dừng hẳn một người thì chặn người đó."
+            hint="Những người này vẫn nhắn được: giảng viên đang hoặc từng dạy bạn, người đã có cuộc trò chuyện với bạn, người hỏi về tin bạn đăng ở Chợ hoặc Cộng đồng. Muốn dừng hẳn một người thì chặn người đó."
             me={me}
           />
           <PolicySelect

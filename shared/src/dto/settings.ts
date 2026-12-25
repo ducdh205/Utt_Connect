@@ -55,7 +55,7 @@ export const NOTIFY_RULES: Record<NotifyCategory, NotifyRule> = {
   },
   GROUP: {
     label: 'Hội nhóm',
-    hint: 'Lời mời, yêu cầu vào nhóm, bài chờ duyệt, bài được duyệt hoặc bị từ chối, bài mới của nhóm bạn đã bật.',
+    hint: 'Lời mời, yêu cầu vào nhóm, bài chờ duyệt, bài được duyệt hoặc bị từ chối, bài mới của những nhóm bạn chọn “Mọi bài mới”.',
     levels: NOTIFY_LEVELS,
     types: ['group.'],
   },

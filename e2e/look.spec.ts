@@ -141,6 +141,10 @@ for (const [width, size] of [
   test(`cài đặt thông báo ${width}px, chữ ${size}: không tràn ngang`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await loginDemo(page);
+    // Hai ô giờ chỉ hiện khi đang bật giờ yên lặng.
+    await page.route('**/api/me', async (r) =>
+      r.fulfill({ json: { ...(await (await r.fetch()).json()), quietFrom: '22:00', quietTo: '06:00' } }),
+    );
     await page.goto('/settings/notifications');
     await page.addStyleTag({ content: `html { font-size: ${size} }` });
     await expect(page.getByLabel('Đến')).toBeVisible();

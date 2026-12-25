@@ -13,7 +13,8 @@ export function Notice() {
   return (
     <div
       data-testid="notice"
-      className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center gap-2 rounded-2xl bg-raised p-3 shadow-float"
+      // Nằm trên nút "+" của Chợ và Cộng đồng (cao 56px, cách đáy 80px).
+      className="fixed inset-x-4 bottom-[calc(144px+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center gap-2 rounded-2xl bg-raised p-3 shadow-float"
     >
       <div className="min-w-0 flex-1">
         <ErrorNote>{text}</ErrorNote>

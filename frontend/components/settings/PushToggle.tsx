@@ -1,74 +1,71 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { Loading } from '@/components/ui/Loading';
+import { LoadState } from '@/components/ui/LoadState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { errorMessage } from '@/lib/api';
-import { currentSubscription, disablePush, enablePush, isIos, isStandalone, pushSupported } from '@/lib/push';
+import { disablePush, enablePush, pushQuery, type PushState } from '@/lib/push';
 
-type State = 'loading' | 'unsupported' | 'ios-browser' | 'denied' | 'off' | 'on';
+/** Máy này đang thế nào và phải làm gì tiếp. */
+const EXPLAIN: Record<PushState, string> = {
+  on: 'Máy này đang nhận thông báo.',
+  off: 'Máy này đang tắt thông báo nên không hiện gì, kể cả loại bạn chọn “Báo ra màn hình”.',
+  denied: 'Trình duyệt đang chặn thông báo của UTT Connect. Hãy cho phép lại trong cài đặt trình duyệt.',
+  unsupported: 'Trình duyệt này chưa hỗ trợ thông báo. Hãy cập nhật, hoặc mở bằng Chrome, Edge hay Firefox bản mới.',
+  'ios-browser': 'Trên iPhone, hãy thêm UTT Connect vào màn hình chính rồi mở lại từ đó để bật thông báo.',
+};
 
-/** Nút bật/tắt thông báo đẩy. Trên iOS chỉ hiện nút khi app đã cài lên màn hình chính (navigator.standalone). */
+/** Bật tắt thông báo ra màn hình của riêng máy đang dùng. */
 export function PushToggle() {
-  const [state, setState] = useState<State>('loading');
+  const q = useQuery(pushQuery);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (isIos() && !isStandalone()) return setState('ios-browser');
-    if (!pushSupported()) return setState('unsupported');
-    if (Notification.permission === 'denied') return setState('denied');
-    currentSubscription()
-      .then((s) => setState(s ? 'on' : 'off'))
-      .catch(() => setState('off'));
-  }, []);
+  const on = q.data === 'on';
 
   async function toggle() {
     setBusy(true);
     setError(null);
     try {
-      if (state === 'on') {
-        await disablePush();
-        setState('off');
-      } else if (await enablePush()) {
-        setState('on');
-      } else {
-        setState(Notification.permission === 'denied' ? 'denied' : 'off');
-      }
+      await (on ? disablePush() : enablePush());
     } catch (e) {
-      setError(errorMessage(e, 'Không bật được thông báo. Hãy thử lại.'));
-    } finally {
-      setBusy(false);
+      setError(errorMessage(e, `Không ${on ? 'tắt' : 'bật'} được thông báo. Hãy thử lại.`));
     }
+    await q.refetch();
+    setBusy(false);
   }
 
   return (
-    <Card className="flex flex-col gap-2 p-4" data-testid="push-toggle">
-      <h2 className="text-lg font-bold text-brand">Thông báo đẩy</h2>
-      {state === 'loading' && (
-        <Loading label="Đang xem thiết bị này có nhận thông báo không…">
+    <Card as="section" aria-labelledby="push-here" className="flex flex-col gap-2 p-4" data-testid="push-toggle">
+      <h2 id="push-here" className="text-lg font-bold text-brand">
+        Thông báo trên máy này
+      </h2>
+      {q.data === undefined ? (
+        <LoadState
+          compact
+          q={q}
+          label="Đang xem máy này có nhận thông báo không…"
+          message="Chưa kiểm tra được máy này có nhận thông báo không."
+        >
           <Skeleton className="h-11 w-full rounded-lg" />
-        </Loading>
+        </LoadState>
+      ) : (
+        <>
+          <p role="status">{EXPLAIN[q.data]}</p>
+          {error && <ErrorNote>{error}</ErrorNote>}
+          {(on || q.data === 'off') && (
+            <Button variant={on ? 'outline' : 'primary'} busy={busy} onClick={() => void toggle()}>
+              {on ? 'Tắt thông báo' : 'Bật thông báo'}
+            </Button>
+          )}
+        </>
       )}
-      {state === 'ios-browser' && (
-        <p className="text-muted">
-          Trên iPhone, hãy thêm UTT Connect vào màn hình chính rồi mở lại từ đó để bật thông báo.
-        </p>
-      )}
-      {state === 'unsupported' && <p className="text-muted">Trình duyệt này chưa hỗ trợ thông báo đẩy.</p>}
-      {state === 'denied' && (
-        <p className="text-muted">Bạn đã chặn thông báo. Hãy cho phép lại trong cài đặt trình duyệt.</p>
-      )}
-      {error && <ErrorNote>{error}</ErrorNote>}
-      {(state === 'off' || state === 'on') && (
-        <Button variant={state === 'on' ? 'outline' : 'primary'} busy={busy} onClick={() => void toggle()}>
-          {state === 'on' ? 'Tắt thông báo' : 'Bật thông báo'}
-        </Button>
-      )}
-      {state === 'on' && <p className="text-sm text-muted">Thiết bị này đang nhận thông báo đẩy.</p>}
+      <p className="text-sm text-muted">
+        Nút này chỉ cho máy đang dùng, các lựa chọn bên dưới áp dụng cho mọi máy của bạn. Đừng bật trên máy dùng chung.
+      </p>
     </Card>
   );
 }
