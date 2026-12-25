@@ -8,7 +8,7 @@ import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { LoadState } from '@/components/ui/LoadState';
+import { isDenied, LoadState } from '@/components/ui/LoadState';
 import { MoreButton } from '@/components/ui/MoreButton';
 import { RowSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch } from '@/lib/api';
@@ -74,44 +74,50 @@ export function QaPanel({ courseId, openQuestionId }: { courseId: string; openQu
         <EmptyState title="Chưa có câu hỏi nào." hint="Hãy là người đầu tiên hỏi về môn này." />
       )}
       <ul className="flex flex-col gap-3">
-        {items.map((item) => (
-          <Card as="li" key={item.id} data-testid="question-item">
-            <div className="flex items-start">
-              <button
-                type="button"
-                aria-expanded={openId === item.id}
-                onClick={() => setOpenId(openId === item.id ? null : item.id)}
-                className="flex min-h-11 min-w-0 flex-1 flex-col items-start gap-1 p-4 pr-1 text-left"
-              >
-                <span className="max-w-full font-semibold break-words text-ink">{item.title}</span>
-                <span className="max-w-full text-sm text-muted">
-                  {item.author.name} · {formatDate(item.createdAt)} · {item.answerCount} trả lời
-                  {item.acceptedAnswerId || item.acceptedHidden ? ' · Đã có đáp án' : ''}
-                </span>
-              </button>
-              <SafetyMenu
-                className="mt-2 mr-2 shrink-0"
-                targetType="QUESTION"
-                targetId={item.id}
-                noun="câu hỏi"
-                report={!mod.mine(item.author.id)}
-                remove={
-                  mod.canRemove(item.author.id)
-                    ? {
-                        confirm: 'Câu hỏi và các câu trả lời của nó sẽ không còn hiển thị với ai.',
-                        onConfirm: () => remove(item.id),
-                      }
-                    : undefined
-                }
-              />
-            </div>
-            {opened.has(item.id) && (
-              <Activity mode={openId === item.id ? 'visible' : 'hidden'}>
-                <QuestionDetail id={item.id} />
-              </Activity>
-            )}
-          </Card>
-        ))}
+        {items.map((item) => {
+          // Câu mở theo địa chỉ không còn được xem: chỉ còn lời báo và chữ đang gõ trong QuestionDetail.
+          const denied = item.id === openQuestionId && isDenied(linked.error);
+          return (
+            <Card as="li" key={item.id} data-testid="question-item">
+              {!denied && (
+                <div className="flex items-start">
+                  <button
+                    type="button"
+                    aria-expanded={openId === item.id}
+                    onClick={() => setOpenId(openId === item.id ? null : item.id)}
+                    className="flex min-h-11 min-w-0 flex-1 flex-col items-start gap-1 p-4 pr-1 text-left"
+                  >
+                    <span className="max-w-full font-semibold break-words text-ink">{item.title}</span>
+                    <span className="max-w-full text-sm text-muted">
+                      {item.author.name} · {formatDate(item.createdAt)} · {item.answerCount} trả lời
+                      {item.acceptedAnswerId || item.acceptedHidden ? ' · Đã có đáp án' : ''}
+                    </span>
+                  </button>
+                  <SafetyMenu
+                    className="mt-2 mr-2 shrink-0"
+                    targetType="QUESTION"
+                    targetId={item.id}
+                    noun="câu hỏi"
+                    report={!mod.mine(item.author.id)}
+                    remove={
+                      mod.canRemove(item.author.id)
+                        ? {
+                            confirm: 'Câu hỏi và các câu trả lời của nó sẽ không còn hiển thị với ai.',
+                            onConfirm: () => remove(item.id),
+                          }
+                        : undefined
+                    }
+                  />
+                </div>
+              )}
+              {(denied || opened.has(item.id)) && (
+                <Activity mode={denied || openId === item.id ? 'visible' : 'hidden'}>
+                  <QuestionDetail id={item.id} />
+                </Activity>
+              )}
+            </Card>
+          );
+        })}
       </ul>
       <MoreButton q={q} message="Không tải thêm được câu hỏi." />
       <AskDialog

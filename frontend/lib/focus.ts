@@ -30,7 +30,9 @@ export function useKeepFocus() {
       else path = [...path.slice(0, dialog + 1), ...outside];
     };
     const check = () => {
-      if (document.activeElement !== document.body || !path.length || !gone(path[0])) return;
+      // Máy bận thì phần tử đã ẩn vẫn còn giữ tiêu điểm tới lần vẽ sau.
+      const at = document.activeElement ?? document.body;
+      if ((at !== document.body && !gone(at)) || !path.length || !gone(path[0])) return;
       const region = path.find((el) => el.matches(REGION) && !gone(el));
       if (!(region instanceof HTMLElement)) return;
       region.tabIndex = -1;

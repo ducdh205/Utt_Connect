@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { RedisService } from '../src/config/redis.service';
 import { MembershipService } from '../src/services/chat/membership.service';
 import { ReadReceiptsService } from '../src/services/chat/read-receipts.service';
@@ -73,6 +74,32 @@ describe('cảm xúc, sửa và chuyển tiếp tin, ai đã xem, tìm kiếm, t
       expect((await a.patch(`/api/messages/${m.id}`).send({ body: '  ' })).status).toBe(422);
       await ctx.prisma.message.update({ where: { id: m.id }, data: { createdAt: new Date(Date.now() - 25 * 3_600_000) } });
       expect((await a.patch(`/api/messages/${m.id}`).send({ body: 'muộn' })).status).toBe(409);
+    });
+
+    it('chặn nhau: cả hai bên không sửa được tin trong đoạn chat riêng, vẫn thu hồi được; tin ở nhóm lớp vẫn sửa được', async () => {
+      const { sv1, sv2, a, b } = await world();
+      const lecturer = await f.user({ email: 'gv1@demo.test', name: 'Giảng Viên', role: 'LECTURER' });
+      const section = await f.section({ lecturerId: lecturer.id });
+      for (const u of [sv1, sv2]) await f.enroll(u.id, section.id);
+      await ctx.app.get(MembershipService).syncSectionMembers(section.id);
+      const group = await ctx.prisma.conversation.findFirstOrThrow({ where: { sectionId: section.id, type: 'SECTION' } });
+      const dm = (await a.post('/api/conversations/direct').send({ userId: sv2.id })).body.id as string;
+      const say = async (agent: typeof a, conv: string, body: string) =>
+        (await agent.post(`/api/conversations/${conv}/messages`).send({ clientId: randomUUID(), body })).body.id as string;
+      const [ofA, ofB, inClass] = [await say(a, dm, 'của A'), await say(b, dm, 'của B'), await say(b, group.id, 'ở lớp')];
+      await a.post('/api/blocks').send({ userId: sv2.id }).expect(201);
+
+      const refused = await b.post(`/api/conversations/${dm}/messages`).send({ clientId: randomUUID(), body: 'mới' });
+      for (const [agent, id] of [[a, ofA], [b, ofB]] as const) {
+        const res = await agent.patch(`/api/messages/${id}`).send({ body: 'chữ mới' });
+        expect([res.status, res.body.message]).toEqual([403, refused.body.message]);
+      }
+      expect((await ctx.prisma.message.findUniqueOrThrow({ where: { id: ofB } })).body).toBe('của B');
+      expect((await b.patch(`/api/messages/${inClass}`).send({ body: 'ở lớp, sửa' })).status).toBe(200);
+      expect((await b.delete(`/api/messages/${ofB}`)).status).toBe(200);
+
+      await a.delete(`/api/blocks/${sv2.id}`).expect(200);
+      expect((await a.patch(`/api/messages/${ofA}`).send({ body: 'bỏ chặn rồi' })).status).toBe(200);
     });
   });
 

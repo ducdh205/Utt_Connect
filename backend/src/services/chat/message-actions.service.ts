@@ -79,6 +79,7 @@ export class MessageActionsService {
     const text = parseInput(sendMessageSchema.shape.body, body).normalize('NFC').trim();
     if (!text && message.attachments.length === 0) throw invalid('Tin nhắn không được để trống.');
     assertClean(text);
+    await this.access.assertNotBlocked(userId, await this.access.getConversationInfo(message.conversationId));
     await this.safety.assertNotRestricted(userId, 'CHAT');
 
     const editedAt = this.clock.now();

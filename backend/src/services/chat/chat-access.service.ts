@@ -68,6 +68,15 @@ export class ChatAccessService {
     if (!(await this.canRead(userId, conversationId))) throw forbidden('Bạn không còn trong hội thoại này.');
   }
 
+  /** Đoạn chat riêng mà hai bên chặn nhau thì không đưa chữ mới sang được, dù là gửi tin hay sửa tin cũ. */
+  async assertNotBlocked(userId: string, conv: { id: string; type: string } | null): Promise<void> {
+    if (conv?.type !== 'DIRECT') return;
+    for (const peerId of await this.listActiveMemberIds(conv.id)) {
+      if (peerId !== userId && (await this.safety.isBlocked(userId, peerId)))
+        throw forbidden('Bạn không thể nhắn tin cho người này.');
+    }
+  }
+
   /**
    * Gửi tin: phải là thành viên hiện tại. Kênh ANNOUNCEMENT chỉ giảng viên của lớp đăng; lớp ARCHIVED chỉ đọc;
    * hội thoại DIRECT thì hai bên không được chặn nhau.
@@ -75,12 +84,7 @@ export class ChatAccessService {
   async assertCanPost(userId: string, conversationId: string): Promise<void> {
     await this.assertMember(userId, conversationId);
     const conv = await this.getConversationInfo(conversationId);
-    if (conv?.type === 'DIRECT') {
-      for (const peerId of await this.listActiveMemberIds(conversationId)) {
-        if (peerId !== userId && (await this.safety.isBlocked(userId, peerId)))
-          throw forbidden('Bạn không thể nhắn tin cho người này.');
-      }
-    }
+    await this.assertNotBlocked(userId, conv);
     if (!conv?.sectionId) return;
     const section = await this.classes.getSectionBrief(conv.sectionId);
     if (conv.type === 'ANNOUNCEMENT' && section.lecturerId !== userId)

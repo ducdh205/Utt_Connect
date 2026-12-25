@@ -230,6 +230,7 @@ export function Thread({
                         showSender={isGroup}
                         replyTo={r.message.replyToId ? byId.get(r.message.replyToId) : undefined}
                         onReply={conv?.readOnly || blocked ? undefined : setReplyTo}
+                        canEdit={!blocked}
                         canPin={conv?.canPin}
                         onTogglePin={togglePin}
                         inClass={!!conv?.sectionId}

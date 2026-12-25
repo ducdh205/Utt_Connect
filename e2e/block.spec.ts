@@ -295,6 +295,97 @@ for (const width of [375, 1280])
       }
     });
 
+    test('sửa tin cũ trong đoạn chat riêng: người chặn không còn mục Sửa, vẫn thu hồi được; người bị chặn bấm Lưu thì báo lỗi, chữ còn nguyên', async ({
+      page,
+      browser,
+    }) => {
+      const { them, me, other } = await pair(page, browser);
+      const conv = await call(them, '/conversations/direct', { userId: me.id });
+      const tag = `sua-chan-${Date.now()}`;
+      const say = (who: Page, body: string) =>
+        call(who, `/conversations/${conv.id}/messages`, { body, clientId: crypto.randomUUID() });
+      await say(page, `${tag} của mình`);
+      await say(them, `${tag} của họ`);
+      const item = (who: Page, name: string) => who.getByRole('menuitem', { name, exact: true });
+      const menu = (who: Page, text: string) =>
+        who
+          .getByTestId('message')
+          .filter({ hasText: text })
+          .getByRole('button', { name: 'Tùy chọn cho tin nhắn của bạn' });
+      try {
+        await them.goto(`/chat/${conv.id}`);
+        await menu(them, `${tag} của họ`).click();
+        await item(them, 'Sửa').click();
+        await call(page, '/blocks', { userId: other.id });
+        const box = them.getByLabel('Sửa tin nhắn');
+        await box.fill('chữ mới');
+        await them.getByRole('button', { name: 'Lưu', exact: true }).click();
+        await expect(them.getByText('Bạn không thể nhắn tin cho người này.')).toBeVisible();
+        await expect(box).toHaveValue('chữ mới');
+
+        await page.goto(`/chat/${conv.id}`);
+        await expect(page.getByTestId('blocked-note')).toBeVisible();
+        await expect(page.getByTestId('message').filter({ hasText: `${tag} của họ` })).toBeVisible();
+        await menu(page, `${tag} của mình`).click();
+        await expect(item(page, 'Thu hồi')).toBeVisible();
+        await expect(item(page, 'Sửa')).toHaveCount(0);
+      } finally {
+        await page.request.delete(`/api/blocks/${other.id}`);
+        await them.context().close();
+      }
+    });
+
+    test('câu hỏi mở từ thông báo mà người hỏi vừa chặn mình: nội dung cũ mất, câu trả lời đang gõ còn nguyên', async ({
+      page,
+      browser,
+    }) => {
+      const { them, me } = await pair(page, browser);
+      const { items } = (await (await page.request.get('/api/sections')).json()) as {
+        items: { course: { id: string } }[];
+      };
+      const courseId = items[0].course.id;
+      const title = `Hỏi rồi chặn ${Date.now()}`;
+      const q = await call(them, `/courses/${courseId}/questions`, { title, body: 'nội dung câu hỏi cũ' });
+      await call(them, `/questions/${q.id}/answers`, { body: 'câu trả lời cũ' });
+      const main = page.getByRole('main');
+      const box = page.getByLabel('Câu trả lời của bạn');
+      const reload = async () => {
+        const again = page.waitForResponse(`**/api/questions/${q.id}`);
+        await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+        await again;
+      };
+      const gone = async () => {
+        await expect(main.getByText('Không tìm thấy câu hỏi này.')).toHaveCount(1);
+        for (const text of [title, 'nội dung câu hỏi cũ', 'câu trả lời cũ'])
+          await expect(main.getByText(text)).toHaveCount(0);
+      };
+      try {
+        await page.goto(`/courses/${courseId}?tab=qa&q=${q.id}`);
+        await expect(main.getByText('câu trả lời cũ')).toBeVisible();
+        await box.fill('đang gõ dở');
+        await call(them, '/blocks', { userId: me.id });
+        await reload();
+        await gone();
+        await expect(box).toHaveValue('đang gõ dở');
+
+        await them.request.delete(`/api/blocks/${me.id}`);
+        await reload();
+        await expect(main.getByText('câu trả lời cũ')).toBeVisible();
+        await expect(box).toHaveValue('đang gõ dở');
+        await box.fill('');
+        // Đang đóng câu hỏi lúc bị chặn: vẫn phải nói lý do, không để lại thẻ trống.
+        await page.getByRole('button', { name: title }).click();
+        await call(them, '/blocks', { userId: me.id });
+        await reload();
+        await gone();
+        await expect(main.getByText('Không tìm thấy câu hỏi này.')).toBeVisible();
+        await expect(box).toHaveCount(0);
+      } finally {
+        await them.request.delete(`/api/blocks/${me.id}`);
+        await them.context().close();
+      }
+    });
+
     test('tìm người và hỏi đáp đã mở từ trước: chặn rồi quay lại thì không còn người đó, không tải lại trang', async ({
       page,
       browser,

@@ -61,7 +61,7 @@ test('chặn từ hồ sơ, xem trong Cá nhân và bỏ chặn', async ({ page 
   await expect(row).toBeVisible();
   await row.getByRole('button', { name: 'Bỏ chặn' }).click();
   await page.getByRole('dialog', { name: `Bỏ chặn ${sv2.name}?` }).getByRole('button', { name: 'Bỏ chặn' }).click();
-  await expect(page.getByTestId('blocked-user')).toHaveCount(0);
+  await expect(row).toHaveCount(0);
 });
 
 test('/admin có ba ô số liệu, nhật ký và danh sách chờ duyệt; sinh viên bị từ chối', async ({ page, browser }) => {

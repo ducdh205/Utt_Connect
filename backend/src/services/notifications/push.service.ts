@@ -86,13 +86,22 @@ export class PushService {
     });
   }
 
-  /** Đăng ký này của đúng người đang đăng nhập thì gắn vào phiên hiện tại và trả true; không thì không sửa gì. */
-  async resume(userId: string, deviceId: string, endpoint: unknown): Promise<boolean> {
+  /**
+   * Đăng ký này của đúng người đang đăng nhập thì gắn vào phiên hiện tại và trả true. Của người khác thì ngưng: trình duyệt
+   * đó nay do người này dùng, không được hiện thông báo của người trước. Người trước quay lại thì chính hàm này nối tiếp.
+   */
+  async resume(userId: string, deviceId: string, input: unknown): Promise<boolean> {
+    const endpoint = this.endpointOf(input);
     const { count } = await this.prisma.pushSubscription.updateMany({
-      where: { userId, endpoint: this.endpointOf(endpoint) },
+      where: { userId, endpoint },
       data: { deviceId, endedAt: null, legacyUntil: null },
     });
-    return count > 0;
+    if (count > 0) return true;
+    await this.prisma.pushSubscription.updateMany({
+      where: { endpoint, userId: { not: userId }, endedAt: null },
+      data: { endedAt: new Date() },
+    });
+    return false;
   }
 
   async unsubscribe(userId: string, endpoint: unknown): Promise<void> {

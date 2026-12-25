@@ -76,6 +76,7 @@ npm run demo:serve
 - **API mới và web mới phải lên cùng lúc.** API mới chạy với web cũ thì người đăng nhập lại ngừng nhận thông báo đẩy mà không thấy lỗi gì.
 - Báo mọi người **tải lại trang** ở những thẻ đang mở từ trước, vì các thẻ đó còn chạy web cũ.
 - Máy đã bật thông báo từ trước vẫn nhận thêm 30 ngày; mở ứng dụng bản mới một lần là máy đó tự nối vào phiên đăng nhập.
+- Đã thử ngày 2026-12-25 trên bản sao dữ liệu có từ trước phần Cộng đồng, với ba phiên đăng nhập và ba đăng ký thông báo kiểu cũ: không ai bị thoát, các bảng giữ nguyên từng dòng, đăng ký cũ có hạn 30 ngày.
 
 Muốn bản demo cũ có thêm bài mẫu ở Cộng đồng thì chạy `npm run build:shared && npm run seed:content -w backend` trước `demo:serve`. Lệnh này chỉ thêm bài mẫu còn thiếu, không đụng bài người dùng đã đăng; chạy lại không nhân đôi. Người bị chặn sẵn và mức thông báo nhóm của `sv1` thì chỉ có khi dựng dữ liệu từ đầu (`demo:reset`), để không ghi đè lựa chọn người thử đã đổi.
 

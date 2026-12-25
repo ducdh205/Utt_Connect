@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { LoadState } from '@/components/ui/LoadState';
+import { isDenied, LoadState } from '@/components/ui/LoadState';
 import { TextSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { formatDate } from '@/lib/time';
@@ -26,7 +26,8 @@ export const useQuestion = (id: string | undefined) =>
 export function QuestionDetail({ id }: { id: string }) {
   const qc = useQueryClient();
   const query = useQuestion(id);
-  const q = query.data;
+  const denied = isDenied(query.error);
+  const q = denied ? undefined : query.data;
   const [error, setError] = useState<string | null>(null);
   const [body, setBody] = useState('');
   /** Việc đang chờ: gửi câu trả lời, hoặc id câu trả lời đang được chọn. */
@@ -126,29 +127,32 @@ export function QuestionDetail({ id }: { id: string }) {
             ))}
           </ul>
           {q.answers.length === 0 && !q.acceptedHidden && <p className="text-muted">Chưa có câu trả lời.</p>}
-          <form onSubmit={(e) => void send(e)} className="flex flex-col gap-2">
-            <label className="flex flex-col gap-1">
-              <span className="font-semibold">Câu trả lời của bạn</span>
-              <textarea
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-                maxLength={ANSWER_BODY_MAX}
-                rows={3}
-                className="rounded-lg border border-field bg-surface px-3 py-2 text-base text-ink"
-              />
-            </label>
-            {error && <ErrorNote>{error}</ErrorNote>}
-            <Button
-              type="submit"
-              busy={busy === 'send'}
-              busyLabel="Đang gửi…"
-              disabled={!!busy || !body.trim()}
-              className="lg:self-end"
-            >
-              Gửi trả lời
-            </Button>
-          </form>
         </>
+      )}
+      {/* Không còn được xem thì ẩn hết, trừ câu trả lời đang gõ dở. */}
+      {(q || (denied && body)) && (
+        <form onSubmit={(e) => void send(e)} className="flex flex-col gap-2">
+          <label className="flex flex-col gap-1">
+            <span className="font-semibold">Câu trả lời của bạn</span>
+            <textarea
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              maxLength={ANSWER_BODY_MAX}
+              rows={3}
+              className="rounded-lg border border-field bg-surface px-3 py-2 text-base text-ink"
+            />
+          </label>
+          {error && <ErrorNote>{error}</ErrorNote>}
+          <Button
+            type="submit"
+            busy={busy === 'send'}
+            busyLabel="Đang gửi…"
+            disabled={!!busy || !body.trim()}
+            className="lg:self-end"
+          >
+            Gửi trả lời
+          </Button>
+        </form>
       )}
     </div>
   );

@@ -511,11 +511,18 @@ describe('thiết bị đăng nhập và phiên', () => {
       expect(await push()).toEqual([0, []]);
     });
 
-    it('đăng ký của người khác: resume trả false và không sửa gì', async () => {
+    it('máy của An nay do Bình dùng, phiên An còn sống: máy đó thôi nhận tin của An; An quay lại thì nhận tiếp', async () => {
       await turnOn(await login());
-      const before = await rows();
-      expect(await resume(await login('sv2@demo.test'))).toEqual({ on: false });
-      expect(await rows()).toEqual(before);
+      await turnOn(await login('sv1@demo.test', UA.samsung), `${endpoint}-2`);
+      const binh = await login('sv2@demo.test');
+      expect(await resume(binh)).toEqual({ on: false });
+      expect(await push()).toEqual([1, [CONTENT]]);
+      expect(await resume(binh)).toEqual({ on: false });
+      expect(await resume(await login())).toEqual({ on: true });
+      expect(await push()).toEqual([2, [CONTENT, CONTENT]]);
+    });
+
+    it('resume với địa chỉ hỏng: 422', async () => {
       const agent = await login();
       for (const body of [undefined, {}, { endpoint: 5 }, { endpoint: '' }, { endpoint: { contains: 'x' } }, []])
         expect((await agent.post('/api/push/resume').send(body)).status).toBe(422);
@@ -598,6 +605,14 @@ describe('thiết bị đăng nhập và phiên', () => {
           legacyUntil: null,
           endedAt: null,
         });
+        expect(await push()).toEqual([1, [CONTENT]]);
+      });
+
+      it('máy dùng chung, người khác đăng nhập: không nhận tin lẫn lời cuối của người cũ; người cũ quay lại thì nhận tiếp', async () => {
+        await oldRow(20);
+        expect(await resume(await login('sv2@demo.test'))).toEqual({ on: false });
+        expect(await push()).toEqual([0, []]);
+        expect(await resume(await login())).toEqual({ on: true });
         expect(await push()).toEqual([1, [CONTENT]]);
       });
 
