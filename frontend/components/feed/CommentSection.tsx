@@ -87,7 +87,7 @@ export function CommentSection({
 
   if (draftOnly && !text) return null;
   return (
-    <div className="flex flex-col gap-2 border-t border-line px-4 pt-2 pb-3">
+    <div className="flex flex-col gap-2 border-t border-line px-4 pt-2 pb-3 first:border-t-0">
       {!draftOnly && (
         <LoadState q={q} label="Đang tải bình luận…" message="Không tải được bình luận.">
           <RowSkeleton rows={2} />

@@ -442,6 +442,9 @@ for (const width of [375, 1280])
       };
     }
 
+    /** Khung chứa ô đang gõ. */
+    const frame = (page: Page) => page.getByRole('main').locator('form:has(textarea)').locator('..').first();
+
     for (const place of PLACES) {
       // Câu hỏi mở từ danh sách thì rời danh sách, không có lời báo nếu chưa gõ gì.
       if (place !== 'câu hỏi mở từ danh sách')
@@ -487,6 +490,8 @@ for (const width of [375, 1280])
           await expect(theirs).toHaveCount(0);
           await expect(lost).toHaveCount(1);
           await expect(box).toBeVisible();
+          // Phía trên không còn gì để ngăn cách thì khung không có vạch ở mép.
+          if (place !== 'bình luận trên bảng tin') await expect(frame(page)).toHaveCSS('border-top-width', '0px');
           await send.click();
           await expect(lost, 'thêm lời báo của lần gửi').toHaveCount(2);
           await expect(box).toHaveValue('chữ đang gõ');
@@ -508,6 +513,98 @@ for (const width of [375, 1280])
         }
       });
     }
+
+    const LEFT = 'Câu hỏi này không còn trong danh sách. Câu trả lời đang gõ của bạn vẫn còn ở đây.';
+
+    for (const how of ['hỏng', 'chậm'])
+      for (const closed of [false, true])
+        test(`câu hỏi mở từ danh sách, ${closed ? 'đã đóng lại' : 'đang mở'}: bị chặn mà tải lại câu hỏi ${how} thì nội dung vẫn ẩn, chữ đang gõ còn kèm lời báo`, async ({
+          page,
+          browser,
+        }) => {
+          const { them, me } = await pair(page, browser);
+          const url = '**/api/questions/*';
+          let release = () => {};
+          const held = new Promise<void>((ok) => (release = ok));
+          try {
+            const { theirs, count, box, lost } = await openPlace(page, them, 'câu hỏi mở từ danh sách');
+            await expect(theirs).toHaveCount(count);
+            await box.fill('chữ đang gõ');
+            const title = theirs.first().locator('xpath=ancestor-or-self::button');
+            if (closed) {
+              await title.click();
+              await expect(box).toBeHidden();
+            }
+            await call(them, '/blocks', { userId: me.id });
+            await page.route(url, async (r) => {
+              if (how === 'hỏng')
+                return r.fulfill({ status: 500, json: { code: 'INTERNAL', message: 'Máy chủ bận.' } });
+              await held;
+              await r.continue();
+            });
+            const listed = page.waitForResponse('**/api/courses/*/questions');
+            await comeBack(page);
+            await listed;
+            await expect(theirs).toHaveCount(0);
+            await expect(page.getByText(LEFT)).toBeVisible();
+            await expect(box).toHaveValue('chữ đang gõ');
+            if (how === 'hỏng') {
+              await page.waitForTimeout(2000);
+              await expect(theirs, 'thử lại hỏng hẳn rồi vẫn ẩn').toHaveCount(0);
+              await expect(page.getByText(LEFT)).toBeVisible();
+            } else {
+              release();
+              await expect(lost).toBeVisible();
+              await expect(page.getByText(LEFT)).toHaveCount(0);
+              await expect(theirs).toHaveCount(0);
+            }
+            await expect(box).toHaveValue('chữ đang gõ');
+
+            await page.unroute(url);
+            await them.request.delete(`/api/blocks/${me.id}`);
+            await comeBack(page);
+            if (closed) {
+              await expect(title).toHaveAttribute('aria-expanded', 'false');
+              await expect(box, 'trước đó đóng thì vẫn đóng').toBeHidden();
+              await title.click();
+            }
+            await expect(theirs).toHaveCount(count);
+            await expect(box).toBeVisible();
+            await expect(box).toHaveValue('chữ đang gõ');
+          } finally {
+            release();
+            await them.request.delete(`/api/blocks/${me.id}`);
+            await them.context().close();
+          }
+        });
+
+    test('câu hỏi đang gõ dở bị câu mới đẩy khỏi phần đã tải: chữ còn kèm lời báo, vẫn gửi được', async ({
+      page,
+      browser,
+    }) => {
+      const { them } = await pair(page, browser);
+      try {
+        const { theirs, count, box, send } = await openPlace(page, them, 'câu hỏi mở từ danh sách');
+        await expect(theirs).toHaveCount(count);
+        await box.fill('chữ đang gõ');
+        const url = '**/api/courses/*/questions';
+        await page.route(url, async (r) => {
+          const res = await r.fetch();
+          const body = (await res.json()) as { items: unknown[] };
+          await r.fulfill({ response: res, json: { ...body, items: body.items.slice(1) } });
+        });
+        await comeBack(page);
+        await expect(page.getByText(LEFT)).toBeVisible();
+        await expect(theirs).toHaveCount(0);
+        await expect(box).toHaveValue('chữ đang gõ');
+        await page.unroute(url);
+        await send.click();
+        await expect(theirs).toHaveCount(count);
+        await expect(page.getByRole('main').getByText('chữ đang gõ')).toBeVisible();
+      } finally {
+        await them.context().close();
+      }
+    });
 
     test('tìm người và hỏi đáp đã mở từ trước: chặn rồi quay lại thì không còn người đó, không tải lại trang', async ({
       page,

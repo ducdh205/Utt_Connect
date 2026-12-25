@@ -23,12 +23,13 @@ export const useQuestion = (id: string | undefined) =>
     enabled: !!id,
   });
 
-/** `draftOnly`: câu hỏi đã rời danh sách, chỉ còn hiện nếu có câu trả lời đang gõ dở. */
+/** `draftOnly`: câu hỏi đã rời danh sách, chỉ còn câu trả lời đang gõ dở; chưa gõ gì thì không hiện gì. */
 export function QuestionDetail({ id, draftOnly }: { id: string; draftOnly?: boolean }) {
   const qc = useQueryClient();
   const query = useQuestion(id);
   const denied = isDenied(query.error);
-  const q = denied ? undefined : query.data;
+  const hidden = draftOnly || denied;
+  const q = hidden ? undefined : query.data;
   const [error, setError] = useState<string | null>(null);
   const [body, setBody] = useState('');
   /** Việc đang chờ: gửi câu trả lời, hoặc id câu trả lời đang được chọn. */
@@ -75,10 +76,16 @@ export function QuestionDetail({ id, draftOnly }: { id: string; draftOnly?: bool
 
   if (draftOnly && !body) return null;
   return (
-    <div className="flex flex-col gap-3 border-t border-line p-4" data-testid="question-detail">
-      <LoadState q={query} label="Đang tải câu hỏi…" message="Không tải được câu hỏi.">
-        <TextSkeleton lines={3} />
-      </LoadState>
+    <div className="flex flex-col gap-3 border-t border-line p-4 first:border-t-0" data-testid="question-detail">
+      {draftOnly && !denied ? (
+        <p role="status" className="text-muted">
+          Câu hỏi này không còn trong danh sách. Câu trả lời đang gõ của bạn vẫn còn ở đây.
+        </p>
+      ) : (
+        <LoadState q={query} label="Đang tải câu hỏi…" message="Không tải được câu hỏi.">
+          <TextSkeleton lines={3} />
+        </LoadState>
+      )}
       {q && (
         <>
           <p className="break-words whitespace-pre-wrap text-ink">{q.body}</p>
@@ -139,7 +146,7 @@ export function QuestionDetail({ id, draftOnly }: { id: string; draftOnly?: bool
         </>
       )}
       {/* Không còn được xem thì ẩn hết, trừ câu trả lời đang gõ dở. */}
-      {(q || (denied && body)) && (
+      {(q || (hidden && body)) && (
         <form onSubmit={(e) => void send(e)} className="flex flex-col gap-2">
           <label className="flex flex-col gap-1">
             <span className="font-semibold">Câu trả lời của bạn</span>
