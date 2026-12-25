@@ -60,13 +60,14 @@ function FocusedPost() {
         <PostSkeleton />
       </LoadState>
       {gone && <Card className="p-4 text-muted">Bài viết đã được xóa.</Card>}
-      {q.data && !gone && !isDenied(q.error) && (
+      {q.data && !gone && (
         <PostCard
           key={q.data.id}
           post={q.data}
           viewerId={me?.id}
           canDelete={!!me && (me.id === q.data.author.id || isStaff(me.role))}
           initialComments
+          denied={isDenied(q.error)}
           onDeleted={() => setGone(true)}
         />
       )}

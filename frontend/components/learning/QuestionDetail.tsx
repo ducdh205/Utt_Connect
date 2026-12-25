@@ -23,7 +23,8 @@ export const useQuestion = (id: string | undefined) =>
     enabled: !!id,
   });
 
-export function QuestionDetail({ id }: { id: string }) {
+/** `draftOnly`: câu hỏi đã rời danh sách, chỉ còn hiện nếu có câu trả lời đang gõ dở. */
+export function QuestionDetail({ id, draftOnly }: { id: string; draftOnly?: boolean }) {
   const qc = useQueryClient();
   const query = useQuestion(id);
   const denied = isDenied(query.error);
@@ -33,6 +34,13 @@ export function QuestionDetail({ id }: { id: string }) {
   /** Việc đang chờ: gửi câu trả lời, hoặc id câu trả lời đang được chọn. */
   const [busy, setBusy] = useState<string | null>(null);
   const mod = useModeration();
+
+  // Tải lại được thì lời báo lần gửi hỏng không còn đúng nữa.
+  const [loadedAt, setLoadedAt] = useState(query.dataUpdatedAt);
+  if (loadedAt !== query.dataUpdatedAt) {
+    setLoadedAt(query.dataUpdatedAt);
+    setError(null);
+  }
 
   const refresh = () => qc.invalidateQueries({ queryKey: qaKey });
 
@@ -65,6 +73,7 @@ export function QuestionDetail({ id }: { id: string }) {
     }
   }
 
+  if (draftOnly && !body) return null;
   return (
     <div className="flex flex-col gap-3 border-t border-line p-4" data-testid="question-detail">
       <LoadState q={query} label="Đang tải câu hỏi…" message="Không tải được câu hỏi.">

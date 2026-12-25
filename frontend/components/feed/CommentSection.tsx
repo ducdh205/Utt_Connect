@@ -22,6 +22,7 @@ export function CommentSection({
   onError = errorMessage,
   autoFocus,
   readOnly,
+  draftOnly,
   managed,
 }: {
   postId: string;
@@ -31,6 +32,8 @@ export function CommentSection({
   autoFocus?: boolean;
   /** Chỉ đọc: người ngoài xem bài của nhóm công khai. */
   readOnly?: boolean;
+  /** Bài không còn được xem: chỉ còn chữ đang gõ dở, chưa gõ gì thì không hiện gì. */
+  draftOnly?: boolean;
   /** Bài nằm trong nhóm người xem quản lý. */
   managed?: boolean;
 }) {
@@ -55,8 +58,15 @@ export function CommentSection({
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
   /** Không còn được xem thì ẩn hết, trừ chữ đang viết dở. */
-  const denied = isDenied(q.error);
+  const denied = draftOnly || isDenied(q.error);
   const comments = (!denied && q.data?.pages.flatMap((p) => p.items)) || [];
+
+  // Tải lại được thì lời báo lần gửi hỏng không còn đúng nữa.
+  const [loadedAt, setLoadedAt] = useState(q.dataUpdatedAt);
+  if (loadedAt !== q.dataUpdatedAt) {
+    setLoadedAt(q.dataUpdatedAt);
+    setError(null);
+  }
 
   async function submit(e?: React.FormEvent) {
     e?.preventDefault();
@@ -75,11 +85,14 @@ export function CommentSection({
     }
   }
 
+  if (draftOnly && !text) return null;
   return (
     <div className="flex flex-col gap-2 border-t border-line px-4 pt-2 pb-3">
-      <LoadState q={q} label="Đang tải bình luận…" message="Không tải được bình luận.">
-        <RowSkeleton rows={2} />
-      </LoadState>
+      {!draftOnly && (
+        <LoadState q={q} label="Đang tải bình luận…" message="Không tải được bình luận.">
+          <RowSkeleton rows={2} />
+        </LoadState>
+      )}
       <ul className="flex flex-col gap-2" aria-label="Bình luận">
         {readOnly && q.data && !denied && comments.length === 0 && (
           <li className="text-sm text-muted">Chưa có bình luận nào.</li>

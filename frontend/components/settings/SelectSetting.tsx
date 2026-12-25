@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { useId } from 'react';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { SaveState } from './SaveState';
@@ -43,19 +44,29 @@ export function SelectSetting<T extends string>({
         )}
       </div>
       <div className="flex min-w-0 flex-1 basis-56 flex-col gap-2">
-        <select
-          id={id}
-          aria-describedby={hint ? `${id}-hint` : undefined}
-          value={value}
-          onChange={(e) => onChange(e.target.value as T)}
-          className={fieldClass}
-        >
-          {options.map((o) => (
-            <option key={o} value={o}>
-              {labels[o]}
-            </option>
-          ))}
-        </select>
+        {/* Trình duyệt chỉ vẽ ô chọn trên một dòng, chữ phóng to thì bị cắt: ô thật nằm trong suốt trên khung xuống dòng được. */}
+        <div className="grid grid-cols-1">
+          <select
+            id={id}
+            aria-describedby={hint ? `${id}-hint` : undefined}
+            value={value}
+            onChange={(e) => onChange(e.target.value as T)}
+            className="peer col-start-1 row-start-1 w-full cursor-pointer text-base opacity-0"
+          >
+            {options.map((o) => (
+              <option key={o} value={o}>
+                {labels[o]}
+              </option>
+            ))}
+          </select>
+          <div
+            aria-hidden
+            className={`${fieldClass} pointer-events-none col-start-1 row-start-1 flex items-center gap-2 py-2 peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-info`}
+          >
+            <span className="min-w-0 flex-1 break-words">{labels[value]}</span>
+            <ChevronDown size={18} className="shrink-0 text-muted" />
+          </div>
+        </div>
         {setting.error && <ErrorNote>{setting.error}</ErrorNote>}
         {children}
       </div>

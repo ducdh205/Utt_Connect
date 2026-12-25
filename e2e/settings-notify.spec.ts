@@ -329,6 +329,36 @@ test.describe('theo loại', () => {
     await expect(main(page)).toContainText('Tắt: không báo, và cũng không có trong mục Thông báo.');
   });
 
+  test('375px, chữ 200%: đọc được hết mức đang chọn, kể cả mức dài nhất; ô chọn vẫn bấm được cả vùng', async ({
+    page,
+  }) => {
+    await login(page);
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(PATH);
+    await page.addStyleTag({ content: 'html { font-size: 200% }' });
+    const box = level(page, CATEGORIES.COMMENT);
+    for (const [value, text] of [
+      ['PUSH', 'Báo ra màn hình'],
+      ['APP', 'Chỉ hiện trong ứng dụng'],
+    ]) {
+      await box.selectOption(value);
+      // Trình duyệt vẽ chữ của ô chọn trên đúng một dòng, dài quá thì cắt: đo chữ thật sự hiện ra.
+      const shown = await box.evaluate((el: HTMLSelectElement, text) => {
+        const words = [...el.parentElement!.querySelectorAll('span')].find((x) => x.textContent === text);
+        const css = getComputedStyle(el);
+        const pen = document.createElement('canvas').getContext('2d')!;
+        pen.font = css.font;
+        const need = pen.measureText(text).width;
+        const room = el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+        return words ? words.scrollWidth <= words.clientWidth && words.clientHeight > 0 : need <= room - 20;
+      }, text);
+      expect(shown, text).toBe(true);
+      const area = (await box.boundingBox())!;
+      expect(area.height).toBeGreaterThanOrEqual(44);
+      expect(area.x + area.width).toBeLessThanOrEqual(375);
+    }
+  });
+
   test('đổi hai loại khi mạng chậm, trả lời về ngược thứ tự: không loại nào bị kéo về giá trị cũ; mất mạng thì báo đúng ô', async ({
     page,
   }) => {

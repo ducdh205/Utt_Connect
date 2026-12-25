@@ -41,6 +41,19 @@ async function ask(page: Page, scope: ReturnType<Page['locator']> | Page, noun: 
 }
 const agree = (page: Page, u: User) => dialog(page, u).getByRole('button', { name: 'Chặn', exact: true }).click();
 
+/** Rời thẻ trình duyệt rồi quay lại: mọi thứ đang mở được tải lại. */
+const comeBack = (page: Page) =>
+  page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+
+/** Quay lại lúc mất mạng, chờ tới khi lượt tải lại hỏng hẳn (kể cả lần tự thử lại sau 1 giây). */
+async function comeBackOffline(page: Page) {
+  await page.context().setOffline(true);
+  const failed = page.waitForEvent('requestfailed');
+  await comeBack(page);
+  await failed;
+  await page.waitForTimeout(2000);
+}
+
 const LINE_1 =
   'Hai bên sẽ không thấy bài, bình luận, hồ sơ của nhau và không nhắn riêng được. Trong lớp học thì vẫn thấy nhau.';
 const LINE_2 = 'Nếu người này quản lý một nhóm bạn tham gia, họ vẫn thấy bài của bạn trong nhóm đó.';
@@ -385,6 +398,116 @@ for (const width of [375, 1280])
         await them.context().close();
       }
     });
+
+    /** Các lối vào nội dung của người kia. `lost`: lời báo khi không còn được xem. */
+    const PLACES = [
+      'câu hỏi mở theo link',
+      'câu hỏi mở từ danh sách',
+      'bài mở từ thông báo',
+      'bình luận trên bảng tin',
+    ];
+    async function openPlace(page: Page, them: Page, place: string) {
+      const tag = `loi-vao-${Date.now()}`;
+      if (place.startsWith('câu hỏi')) {
+        const { items } = await (await page.request.get('/api/sections')).json();
+        const path = `/courses/${items[0].course.id}`;
+        const q = await call(them, `${path}/questions`, { title: `${tag} hỏi`, body: `${tag} nội dung` });
+        await call(them, `/questions/${q.id}/answers`, { body: `${tag} trả lời` });
+        const main = page.getByRole('main');
+        if (place.endsWith('link')) await page.goto(`${path}?tab=qa&q=${q.id}`);
+        else {
+          await page.goto(`${path}?tab=qa`);
+          await page.getByRole('button', { name: `${tag} hỏi` }).click();
+        }
+        return {
+          theirs: main.getByText(tag),
+          count: 3,
+          box: main.getByLabel('Câu trả lời của bạn'),
+          send: main.getByRole('button', { name: 'Gửi trả lời' }),
+          lost: main.getByText('Không tìm thấy câu hỏi này.'),
+        };
+      }
+      const p = await call(them, '/posts', { topic: 'LIFE', body: `${tag} bài` });
+      await call(them, `/posts/${p.id}/comments`, { body: `${tag} bình luận` });
+      const linked = place === 'bài mở từ thông báo';
+      await page.goto(linked ? `/?post=${p.id}` : '/');
+      const card = linked ? page.getByTestId('focused-post') : post(page, tag);
+      if (!linked) await card.getByRole('button', { name: 'Bình luận', exact: true }).click();
+      return {
+        theirs: linked ? card.getByText(tag) : card.getByTestId('comment'),
+        count: linked ? 2 : 1,
+        box: card.getByLabel('Viết bình luận'),
+        send: card.getByRole('button', { name: 'Gửi bình luận' }),
+        lost: card.getByText(/^(Bài viết này không còn nữa|Không tìm thấy bài viết này)\.$/),
+      };
+    }
+
+    for (const place of PLACES) {
+      // Câu hỏi mở từ danh sách thì rời danh sách, không có lời báo nếu chưa gõ gì.
+      if (place !== 'câu hỏi mở từ danh sách')
+        test(`${place}: bị chặn rồi mất mạng thì nội dung đã ẩn không hiện lại; được bỏ chặn mới hiện`, async ({
+          page,
+          browser,
+        }) => {
+          const { them, me } = await pair(page, browser);
+          try {
+            const { theirs, count, lost } = await openPlace(page, them, place);
+            await expect(theirs).toHaveCount(count);
+            await call(them, '/blocks', { userId: me.id });
+            await comeBack(page);
+            await expect(lost).toHaveCount(1);
+            await expect(theirs).toHaveCount(0);
+
+            await comeBackOffline(page);
+            await expect(theirs).toHaveCount(0);
+            await expect(lost).toHaveCount(1);
+
+            await them.request.delete(`/api/blocks/${me.id}`);
+            await page.context().setOffline(false);
+            await comeBack(page);
+            await expect(theirs).toHaveCount(count);
+            await expect(lost).toHaveCount(0);
+          } finally {
+            await them.request.delete(`/api/blocks/${me.id}`);
+            await them.context().close();
+          }
+        });
+
+      test(`${place}: đang gõ dở thì bị chặn, nội dung ẩn mà chữ còn; bỏ chặn thì đủ lại, hết lời báo lỗi`, async ({
+        page,
+        browser,
+      }) => {
+        const { them, me } = await pair(page, browser);
+        try {
+          const { theirs, count, box, send, lost } = await openPlace(page, them, place);
+          await expect(theirs).toHaveCount(count);
+          await box.fill('chữ đang gõ');
+          await call(them, '/blocks', { userId: me.id });
+          await comeBack(page);
+          await expect(theirs).toHaveCount(0);
+          await expect(lost).toHaveCount(1);
+          await expect(box).toBeVisible();
+          await send.click();
+          await expect(lost, 'thêm lời báo của lần gửi').toHaveCount(2);
+          await expect(box).toHaveValue('chữ đang gõ');
+
+          await them.request.delete(`/api/blocks/${me.id}`);
+          await comeBack(page);
+          await expect(theirs).toHaveCount(count);
+          await expect(box).toHaveValue('chữ đang gõ');
+          await expect(lost).toHaveCount(0);
+
+          await box.fill('');
+          await call(them, '/blocks', { userId: me.id });
+          await comeBack(page);
+          await expect(theirs).toHaveCount(0);
+          await expect(box, 'không có chữ dở thì không để lại ô trống').toHaveCount(0);
+        } finally {
+          await them.request.delete(`/api/blocks/${me.id}`);
+          await them.context().close();
+        }
+      });
+    }
 
     test('tìm người và hỏi đáp đã mở từ trước: chặn rồi quay lại thì không còn người đó, không tải lại trang', async ({
       page,

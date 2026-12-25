@@ -1,9 +1,10 @@
 'use client';
 
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { QueryCache, QueryClient, QueryClientProvider, useQuery, type Query } from '@tanstack/react-query';
 import { SOCKET_EVENTS, type MessageDto, type MessageUpdatedPayload } from '@utt/shared';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { isDenied } from '@/components/ui/LoadState';
 import { ApiError, apiFetch, setPageOwner } from '@/lib/api';
 import {
   addToThread,
@@ -24,11 +25,27 @@ import { ensureConnected } from '@/lib/socket';
 /** Chưa biết máy này còn nhận thông báo không thì cứ chừng này hỏi lại. */
 const PUSH_RETRY_MS = 30_000;
 
+/**
+ * Đã bị từ chối (403, 404) thì lời từ chối đứng nguyên tới khi tải lại được. Nếu không, lỗi mạng ngay sau đó thế chỗ nó
+ * và nội dung cũ, còn trong bộ nhớ của trang, hiện trở lại.
+ */
+function rememberDenied() {
+  const denied = new WeakMap<Query<unknown, unknown, unknown>, Error>();
+  return new QueryCache({
+    onSuccess: (_, query) => void denied.delete(query),
+    onError: (error, query) => {
+      if (isDenied(error)) denied.set(query, error);
+      else if (denied.has(query)) query.setState({ error: denied.get(query) });
+    },
+  });
+}
+
 /** QueryClient + socket + hàng đợi gửi lại cho toàn bộ khu vực đã đăng nhập. */
 export function ChatProvider({ children }: { children: React.ReactNode }) {
   const [qc] = useState(
     () =>
       new QueryClient({
+        queryCache: rememberDenied(),
         defaultOptions: {
           queries: {
             // Máy chủ đã từ chối (4xx) thì hỏi lại cũng vậy, chỉ bắt người dùng chờ. Trừ 401: thẻ khác có thể vừa đăng nhập lại.
