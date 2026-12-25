@@ -1,5 +1,5 @@
 import { io, type Socket } from 'socket.io-client';
-import { apiFetch, handleSessionExpired, onSessionExpired } from './api';
+import { handleSessionExpired, onSessionExpired, pageOwner } from './api';
 
 let socket: Socket | null = null;
 
@@ -14,23 +14,27 @@ let windowHooked = false;
 /**
  * Socket dùng chung cho cả ứng dụng (cùng origin, đường dẫn /socket.io mặc định qua proxy).
  * Cookie `sid` đi kèm tự động. Mất mạng (sự kiện `offline`) thì ngắt hẳn để tin vào hàng đợi, có mạng lại thì nối lại.
- * Server ngắt (đăng xuất, hết phiên): chỉ nối lại khi /me còn thành công.
+ * Lần nối nào cũng nói rõ trang đang hiện ai; máy chủ từ chối nếu phiên đã hết hoặc là của người khác.
  */
 export function getSocket(): Socket {
   if (socket) return socket;
-  const s = io({ withCredentials: true, reconnectionDelay: 500, reconnectionDelayMax: 5000 });
-  // Máy chủ từ chối bắt tay vì phiên đã mất (demo:reset, hết hạn): về trang đăng nhập như khi API trả 401.
+  const s = io({
+    withCredentials: true,
+    reconnectionDelay: 500,
+    reconnectionDelayMax: 5000,
+    auth: (send) => send({ userId: pageOwner() }),
+  });
+  const reconnect = () => {
+    if (socket === s && !s.connected) s.connect();
+  };
+  // Bị từ chối vì phiên: xử lý như khi API trả 401; vẫn người đó (vừa đăng nhập lại ở thẻ khác) thì nối lại.
   // Lỗi khác (vd. HANDSHAKE_FAILED do lỗi nội bộ): không đăng xuất, socket.io tự nối lại.
   s.on('connect_error', (err) => {
-    if (err.message === 'UNAUTHENTICATED') handleSessionExpired();
+    if (err.message === 'UNAUTHENTICATED') void handleSessionExpired().then((same) => same && reconnect());
   });
+  // Server ngắt (đăng xuất, hết phiên) thì socket.io không tự nối lại: thử nối để biết phiên còn không.
   s.on('disconnect', (reason) => {
-    if (reason !== 'io server disconnect') return;
-    apiFetch('/me')
-      .then(() => {
-        if (socket === s && !s.connected) s.connect();
-      })
-      .catch(() => undefined);
+    if (reason === 'io server disconnect') reconnect();
   });
   if (!windowHooked && typeof window !== 'undefined') {
     window.addEventListener('offline', onOffline);

@@ -31,6 +31,7 @@ export function PostCard({
   initialComments,
   inGroup,
   review,
+  denied,
   onDeleted,
 }: {
   /** Mở sẵn khung bình luận (bài mở từ thông báo). */
@@ -39,6 +40,8 @@ export function PostCard({
   inGroup?: boolean;
   /** Thẻ trong danh sách để duyệt: có bản sửa đang chờ thì hiện bản sửa, bài đang đăng nằm trong mục bấm để xem. */
   review?: boolean;
+  /** Không còn được xem: ẩn hết, chỉ giữ bình luận đang gõ dở (nơi gọi nói lý do). */
+  denied?: boolean;
   post: PostDto;
   canDelete: boolean;
   viewerId?: string;
@@ -60,7 +63,7 @@ export function PostCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState(false);
-  /** Bài không còn để xem (người khác vừa từ chối, vừa chặn tác giả): lời báo đứng vào chỗ thẻ bài. */
+  /** Bài không còn để xem (người khác vừa từ chối): lời báo đứng vào chỗ thẻ bài. */
   const [replacedBy, setReplacedBy] = useState<string | null>(null);
   /** Bản sửa đang được duyệt ở thẻ này. Không ghi vào bài: bài đang đăng ở nơi khác vẫn phải là bản cũ. */
   const edit = review ? post.pendingEdit : null;
@@ -178,10 +181,30 @@ export function PostCard({
     : { label: 'Ghim bài', icon: <Pin size={18} aria-hidden />, onSelect: () => runModerate('pin') };
   const action = 'flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg font-semibold transition-transform duration-(--t-press) hover:bg-hover active:scale-[0.96]';
 
-  if (replacedBy)
+  const gone = denied || !!replacedBy;
+  // Có `key` để khi bài bị ẩn vẫn là khung này, chữ đang gõ không mất.
+  const comments = showComments && !waiting && (
+    <CommentSection
+      key="comments"
+      postId={post.id}
+      draftOnly={gone}
+      readOnly={!post.canInteract}
+      managed={post.canModerate}
+      autoFocus={focusComment}
+      onCommented={() => update((p) => ({ ...p, commentCount: p.commentCount + 1 }))}
+      onError={explain}
+    />
+  );
+
+  if (gone)
     return (
-      <Card className="p-4 break-words text-ink">
-        <p role="status">{replacedBy}</p>
+      <Card as="article" className="break-words text-ink empty:hidden">
+        {replacedBy && (
+          <p role="status" className="p-4">
+            {replacedBy}
+          </p>
+        )}
+        {comments}
       </Card>
     );
 
@@ -205,7 +228,9 @@ export function PostCard({
             >
               {authorName}
             </Link>
-            {post.page && <span className="text-sm text-muted"> · đăng bởi {post.author.name}</span>}
+            {post.page && !post.authorHidden && (
+              <span className="text-sm text-muted"> · đăng bởi {post.author.name}</span>
+            )}
             {post.group && !inGroup && (
               <>
                 <ChevronRight size={16} aria-label="trong nhóm" className="mx-0.5 inline text-muted" />
@@ -252,8 +277,11 @@ export function PostCard({
             ...(inGroup && post.canModerate && !waiting ? [pinAction] : []),
           ]}
           report={!mine}
-          block={mine ? undefined : { userId: post.author.id, name: post.author.name }}
-          onBlocked={() => setReplacedBy(`Đã chặn ${post.author.name}. Bỏ chặn tại mục Cài đặt.`)}
+          block={
+            mine || post.authorHidden
+              ? undefined
+              : { userId: post.author.id, name: post.author.name, managed: post.canModerate }
+          }
           remove={
             canDelete || post.canModerate
               ? {
@@ -289,7 +317,7 @@ export function PostCard({
         </details>
       )}
       {error && (
-        <div ref={intoView} className="scroll-my-24 px-4 py-2">
+        <div ref={intoView} className="px-4 py-2">
           <ErrorNote>{error}</ErrorNote>
         </div>
       )}
@@ -386,15 +414,7 @@ export function PostCard({
           }
         />
       )}
-      {showComments && !waiting && (
-        <CommentSection
-          postId={post.id}
-          readOnly={!post.canInteract}
-          autoFocus={focusComment}
-          onCommented={() => update((p) => ({ ...p, commentCount: p.commentCount + 1 }))}
-          onError={explain}
-        />
-      )}
+      {comments}
       {showComments && !waiting && !post.canInteract && post.group && <JoinToComment groupId={post.group.id} />}
     </Card>
   );

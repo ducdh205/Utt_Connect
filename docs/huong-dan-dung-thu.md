@@ -39,11 +39,13 @@ Máy iPhone dưới iOS 16.4 vẫn dùng được app trên trình duyệt nhưn
 
 ## 3. Bật thông báo
 
-1. Đăng nhập, mở **Menu** ở thanh dưới, vào **Cài đặt** (trên máy tính: **Cài đặt** ở menu trái).
+1. Đăng nhập, mở **Menu** ở thanh dưới, vào **Cài đặt** (trên máy tính: **Cài đặt** ở menu trái), chọn **Thông báo**.
 2. Bấm **Bật thông báo** và chọn **Cho phép** khi điện thoại hỏi.
 3. Trên **iPhone**, nút này chỉ hoạt động khi bạn đang mở app **từ biểu tượng trên màn hình chính** (xem mục 2). Mở bằng Safari thường sẽ thấy dòng nhắc thêm vào màn hình chính.
 
-Bạn sẽ nhận thông báo khi giảng viên đăng thông báo lớp, khi có hạn nộp bài sắp tới và khi lớp thay đổi trạng thái. Có giờ yên lặng (22:00 đến 06:00 giờ Việt Nam): trong khoảng đó thông báo vẫn vào danh sách nhưng không đẩy lên điện thoại.
+Bạn sẽ nhận thông báo khi giảng viên đăng thông báo lớp, khi có hạn nộp bài sắp tới, khi có người nhắn riêng hoặc bình luận bài của bạn, và khi hội nhóm có việc liên quan đến bạn. Cũng ở trang này, bạn chọn được cách báo cho từng loại, từng hội nhóm.
+
+Muốn máy không báo ban đêm thì bật **Giờ yên lặng** (điền sẵn 22:00 đến 06:00, giờ Việt Nam, đổi được). Trong khoảng đó thông báo vẫn vào danh sách nhưng không hiện ra màn hình; riêng nhắc hạn nộp thì báo khi hết giờ.
 
 ## 4. Tài khoản demo
 
@@ -66,6 +68,9 @@ Sinh viên (`sv3`...):
 - **Chợ**: xem các tin bán, mục **Gợi ý cho bạn** ưu tiên giáo trình của môn bạn đang học; bấm **Nhắn người bán**.
 - **Cộng đồng** (trong **Menu**): chọn một trong sáu mục, thử tìm và **Lọc**, mở một bài rồi bấm **Lưu** hoặc **Liên hệ**. Tự đăng một bài kèm ảnh, xem lại ở **Bài của tôi**, xong việc thì bấm **Đánh dấu đã xong**.
 - Thấy bài, tin, câu hỏi, câu trả lời hay bài kinh nghiệm không phù hợp thì dùng menu **⋯** chọn **Báo cáo**. Câu hỏi, câu trả lời, kinh nghiệm của chính bạn thì menu này có mục **Xóa**.
+- **Thông báo của nhóm**: vào một nhóm bạn đã tham gia, bấm **⋯** cạnh tên nhóm, chọn **Thông báo của nhóm** rồi chọn **Mọi bài mới**, **Việc liên quan đến bạn** hoặc **Tắt**.
+- **Chặn và bỏ chặn**: bấm **⋯** ở bài, bình luận, tin nhắn hoặc hồ sơ của một người, chọn **Chặn**. Hai bên không thấy bài, bình luận, hồ sơ của nhau và không nhắn riêng được; trong lớp học vẫn thấy nhau. Bỏ chặn ở **Cài đặt**, mục **Người đã chặn**.
+- **Cài đặt** có sáu mục: **Tài khoản**, **Riêng tư** (ai được nhắn tin, ai được xem hồ sơ), **Thông báo**, **Giao diện** (sáng, tối, cỡ chữ), **Thiết bị đăng nhập** (xem và đăng xuất các máy khác), **Người đã chặn**. Chọn gì là lưu ngay, không cần bấm nút lưu.
 - Tìm người, bài viết, hội nhóm, tin bán, tin nhắn: nút kính lúp ở thanh trên cùng, trên máy tính là ô **Tìm kiếm** ở menu trái.
 
 Giảng viên (`gv2`...): đăng thông báo cho lớp, chia nhóm bài tập, đặt hạn nộp, tải tài liệu lên môn. Dưới mỗi thông báo có **Xem ai đã đọc**: "Đã đọc" nghĩa là sinh viên đã mở lớp sau khi thông báo được đăng, không chắc đã đọc kỹ.

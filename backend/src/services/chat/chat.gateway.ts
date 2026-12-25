@@ -64,13 +64,14 @@ export class ChatGateway implements OnGatewayInit, OnModuleDestroy {
   afterInit(server: Server) {
     server.use((socket, next) => {
       if (!isAllowedOrigin(socket.handshake.headers.origin, this.env)) return next(new Error('FORBIDDEN_ORIGIN'));
-      authenticateHandshake(this.sessions, socket.handshake.headers.cookie)
+      authenticateHandshake(this.sessions, socket.handshake)
         .then(async (user) => {
           if (!user) return next(new Error('UNAUTHENTICATED'));
           socket.data.user = user;
           const convIds = await this.access.listActiveConversationIds(user.id);
           await socket.join([userRoom(user.id), sidRoom(user.sid), ...convIds.map(convRoom)]);
-          await this.armExpiry(socket, user.sid);
+          // Vào phòng rồi mới kiểm lại: phiên bị hủy trong lúc bắt tay thì sự kiện đăng xuất chưa thấy socket này.
+          if (!(await this.armExpiry(socket, user.sid))) return next(new Error('UNAUTHENTICATED'));
           next();
         })
         .catch((e: unknown) => {
@@ -87,13 +88,14 @@ export class ChatGateway implements OnGatewayInit, OnModuleDestroy {
     if (this.sweep) clearInterval(this.sweep);
   }
 
-  /** Hẹn ngắt đúng lúc phiên hết hạn (xóa hẹn khi socket ngắt). */
-  private async armExpiry(socket: Socket, sid: string) {
+  /** Hẹn ngắt đúng lúc phiên hết hạn (xóa hẹn khi socket ngắt). Trả false nếu không còn phiên. */
+  private async armExpiry(socket: Socket, sid: string): Promise<boolean> {
     const ttl = await this.sessions.ttlSeconds(sid);
-    if (ttl === null) return;
+    if (ttl === null) return false;
     const timer = setTimeout(() => void this.revalidate(socket), Math.min(ttl * 1000, MAX_TIMER_MS));
     timer.unref();
     socket.once('disconnect', () => clearTimeout(timer));
+    return true;
   }
 
   /** Phiên còn sống và không PENDING thì true; ngược lại ngắt socket và trả false. */

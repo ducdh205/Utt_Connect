@@ -16,5 +16,6 @@ export * from './dto/learning';
 export * from './dto/community';
 export * from './safe-path';
 export * from './dto/profile';
+export * from './dto/settings';
 export * from './profanity';
 export * from './money';

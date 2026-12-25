@@ -2,12 +2,18 @@ import { useEffect } from 'react';
 
 const REGION = 'li, article, form, section, [role=tabpanel], dialog, main';
 
+/** Kèm dòng kế bên của mỗi dòng: dòng mất thì tới dòng sau, rồi dòng trước, rồi mới tới vùng bao ngoài. */
+const withNeighbours = (path: Element[]) =>
+  path
+    .flatMap((el) => (el.matches('li, article') ? [el, el.nextElementSibling, el.previousElementSibling] : [el]))
+    .filter((el) => el !== null);
+
 /** Đặt làm `ref` cho lời báo: vừa hiện ra thì cuộn vào tầm mắt. */
 export const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
 
 /**
  * Phần tử đang giữ tiêu điểm biến mất (nút "Thử lại" nhường chỗ cho nội dung, nút đổi theo trạng thái, dòng bị xóa) thì
- * đưa tiêu điểm về vùng gần nhất còn lại quanh nó, không để rơi về đầu trang. Gọi một lần ở khung trang.
+ * đưa tiêu điểm về dòng kế bên hoặc vùng gần nhất còn lại quanh nó, không để rơi về đầu trang. Gọi một lần ở khung trang.
  */
 export function useKeepFocus() {
   useEffect(() => {
@@ -18,13 +24,15 @@ export function useKeepFocus() {
     const gone = (el: Element) => !el.isConnected || !!el.closest('dialog:not([open])') || !el.checkVisibility();
 
     const onFocus = (e: FocusEvent) => {
-      path = e.composedPath().filter((el) => el instanceof Element);
+      path = withNeighbours(e.composedPath().filter((el) => el instanceof Element));
       const dialog = path.findIndex((el) => el instanceof HTMLDialogElement);
       if (dialog < 0) outside = path;
       else path = [...path.slice(0, dialog + 1), ...outside];
     };
     const check = () => {
-      if (document.activeElement !== document.body || !path.length || !gone(path[0])) return;
+      // Máy bận thì phần tử đã ẩn vẫn còn giữ tiêu điểm tới lần vẽ sau.
+      const at = document.activeElement ?? document.body;
+      if ((at !== document.body && !gone(at)) || !path.length || !gone(path[0])) return;
       const region = path.find((el) => el.matches(REGION) && !gone(el));
       if (!(region instanceof HTMLElement)) return;
       region.tabIndex = -1;

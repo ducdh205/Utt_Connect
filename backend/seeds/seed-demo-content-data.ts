@@ -1,4 +1,4 @@
-import type { CommunityKind, CommunitySide, GroupVisibility, PayUnit, Topic } from '@utt/shared';
+import type { CommunityKind, CommunitySide, GroupNotifyLevel, GroupVisibility, PayUnit, Topic } from '@utt/shared';
 
 /** Nội dung tiếng Việt cho seed demo: bài viết, tin nhắn, tài liệu, tin bán, bài Cộng đồng. Dữ liệu hoàn toàn giả. */
 
@@ -296,7 +296,12 @@ interface DemoGroup {
   posts: { authorNo: number; topic: Topic; body: string; daysAgo: number }[];
   /** Có thì nhóm bật duyệt bài và các bài này đang chờ. */
   pending?: { authorNo: number; topic: Topic; body: string }[];
+  /** Mức thông báo sv1 đã chọn cho nhóm. */
+  sv1Notify?: GroupNotifyLevel;
 }
+
+/** Số của sinh viên sv1 đã chặn: không cùng lớp, không có bài và không có trong kịch bản dùng thử hay e2e nào. */
+export const BLOCKED_BY_SV1 = 115;
 
 /** 4 hội nhóm. sv1 là trưởng nhóm riêng tư, có yêu cầu và bài chờ duyệt; được mời vào nhóm ẩn của sv9. */
 export const GROUPS: DemoGroup[] = [
@@ -315,6 +320,7 @@ export const GROUPS: DemoGroup[] = [
       { authorNo: 4, topic: 'QA', body: 'Phần kiểm thử hộp đen có bạn nào có ví dụ dễ hiểu về phân vùng tương đương không?', daysAgo: 3 },
     ],
     pending: [{ authorNo: 6, topic: 'STUDY', body: 'Mình có bộ câu hỏi trắc nghiệm tự soạn cho chương 3 và 4, xin phép chia sẻ với nhóm.' }],
+    sv1Notify: 'ALL',
   },
   {
     name: 'Hội mê bóng đá UTT',
@@ -335,6 +341,7 @@ export const GROUPS: DemoGroup[] = [
     rules: 'Ảnh chụp người khác thì phải được người đó đồng ý.',
     leaderNo: 19,
     memberNos: [1, 20, 21, 22],
+    sv1Notify: 'OFF',
     posts: [
       { authorNo: 19, topic: 'LIFE', body: 'Chủ đề ảnh tháng này: "Một góc sân trường". Mỗi người một tấm, cuối tháng cả nhóm cùng bình chọn.', daysAgo: 8 },
       { authorNo: 21, topic: 'QA', body: 'Chụp thiếu sáng bằng điện thoại thì mọi người hay chỉnh thế nào cho đỡ nhiễu hạt?', daysAgo: 5 },

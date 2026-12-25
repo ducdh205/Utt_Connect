@@ -23,8 +23,8 @@ export class LearningController {
   ) {}
 
   @Get('courses/:id/questions')
-  listQuestions(@Param('id', COURSE_ID) id: string, @PageQuery() page: PageOptions) {
-    return this.questions.listQuestions(id, page);
+  listQuestions(@CurrentUser() user: SessionUser, @Param('id', COURSE_ID) id: string, @PageQuery() page: PageOptions) {
+    return this.questions.listQuestions(user.id, id, page);
   }
 
   @Post('courses/:id/questions')
@@ -82,8 +82,8 @@ export class LearningController {
   }
 
   @Get('courses/:id/reviews')
-  listReviews(@Param('id', COURSE_ID) id: string, @PageQuery() page: PageOptions) {
-    return this.reviews.listReviews(id, page);
+  listReviews(@CurrentUser() user: SessionUser, @Param('id', COURSE_ID) id: string, @PageQuery() page: PageOptions) {
+    return this.reviews.listReviews(user.id, id, page);
   }
 
   @Get('courses/:id/reviews/status')

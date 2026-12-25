@@ -15,8 +15,16 @@ export class ApiError extends Error {
 export const errorMessage = (e: unknown, fallback: string): string => (e instanceof ApiError ? e.message : fallback);
 
 const expiredHooks = new Set<() => void>();
-let redirecting = false;
+/** Lượt hỏi lại phiên đang chạy. Đã quyết định rời trang thì giữ nguyên để không hỏi nữa. */
+let checking: Promise<boolean> | null = null;
 let loggingOut = false;
+/** Người mà trang này đang hiện. */
+let owner: string | undefined;
+
+export const pageOwner = () => owner;
+export function setPageOwner(id: string): void {
+  owner = id;
+}
 
 /**
  * Bật khi người dùng tự đăng xuất: 401 (hoặc socket bị từ chối) từ lúc đó là do chính việc đăng xuất, nên không chuyển
@@ -49,15 +57,30 @@ export function safeNext(raw: string | null | undefined): string | null {
 }
 
 /**
- * Phiên đã mất (API trả 401 UNAUTHENTICATED hoặc socket bị từ chối): dọn socket và con trỏ hàng đợi của người dùng
- * (dữ liệu hàng đợi trong IndexedDB vẫn giữ), xóa cookie `sid` cũ, rồi chuyển hẳn sang /login?next=<trang hiện tại>.
- * Chuyển trang thật (không dùng router) để bỏ mọi bộ nhớ đệm truy vấn. Đang ở /login thì không làm gì (tránh vòng lặp).
+ * API trả 401 UNAUTHENTICATED hoặc socket bị từ chối: hỏi máy chủ phiên trong cookie còn sống không, vì thẻ khác có thể vừa
+ * đăng nhập. Trả true nếu vẫn là người trang đang hiện (cứ làm tiếp). Ngược lại thì rời trang và trả false. Đang ở /login
+ * thì không làm gì (tránh vòng lặp).
  */
-export function handleSessionExpired(): void {
-  if (typeof window === 'undefined' || redirecting || loggingOut) return;
-  const { pathname, search } = window.location;
-  if (pathname === '/login' || pathname.startsWith('/login/')) return;
-  redirecting = true;
+export async function handleSessionExpired(): Promise<boolean> {
+  if (typeof window === 'undefined' || loggingOut) return false;
+  if (/^\/login(\/|$)/.test(window.location.pathname)) return false;
+  checking ??= checkSession();
+  const same = await checking;
+  if (same) checking = null;
+  return same;
+}
+
+/**
+ * Rời trang bằng cách tải trang thật (không dùng router) để bỏ mọi bộ nhớ đệm truy vấn, sau khi dọn socket và con trỏ hàng
+ * đợi của người dùng (dữ liệu hàng đợi trong IndexedDB vẫn giữ). Phiên đã mất: sang /login kèm trang hiện tại và lý do. Người
+ * khác: tải lại tại chỗ. Tài khoản chờ duyệt: socket luôn từ chối nên phải sang /pending, tải lại sẽ thành vòng tròn.
+ */
+async function checkSession(): Promise<boolean> {
+  const user = await fetch('/api/auth/expired', { method: 'POST', credentials: 'include' })
+    .then(async (r) => (r.ok ? ((await r.json()) as { user: { id: string; status: string } | null }).user : null))
+    .catch(() => null);
+  const pending = user?.status === 'PENDING';
+  if (user && !pending && user.id === owner) return true;
   for (const hook of expiredHooks) {
     try {
       hook();
@@ -65,11 +88,15 @@ export function handleSessionExpired(): void {
       // bỏ qua: vẫn phải chuyển về trang đăng nhập
     }
   }
+  if (user && !pending) {
+    window.location.reload();
+    return false;
+  }
+  const { pathname, search } = window.location;
   const next = pathname.startsWith('/pending') ? null : safeNext(pathname + search);
-  const target = next && next !== '/' ? `/login?next=${encodeURIComponent(next)}` : '/login';
-  void fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
-    .catch(() => undefined)
-    .finally(() => window.location.replace(target));
+  const login = `/login?${next && next !== '/' ? `next=${encodeURIComponent(next)}&` : ''}error=ended`;
+  window.location.replace(pending ? '/pending' : login);
+  return false;
 }
 
 const apiUrl = (path: string) => (path.startsWith('/api/') ? path : `/api${path.startsWith('/') ? '' : '/'}${path}`);
@@ -90,7 +117,7 @@ function responseError(url: string, status: number, text: string): ApiError {
     // Phản hồi không phải JSON (ví dụ lỗi từ proxy): giữ thông báo mặc định.
   }
   // /auth/* (đăng nhập sai mã, đăng xuất) tự xử lý 401 của mình.
-  if (status === 401 && code === 'UNAUTHENTICATED' && !url.startsWith('/api/auth/')) handleSessionExpired();
+  if (status === 401 && code === 'UNAUTHENTICATED' && !url.startsWith('/api/auth/')) void handleSessionExpired();
   if (status === 403 || status === 404) for (const hook of deniedHooks) hook();
   return new ApiError(status, code, message);
 }

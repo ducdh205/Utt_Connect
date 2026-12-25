@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { Avatar } from '@/components/ui/Avatar';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { LoadState } from '@/components/ui/LoadState';
+import { isDenied, LoadState } from '@/components/ui/LoadState';
 import { RowSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { useAutoHeight } from '@/lib/auto-height';
@@ -22,6 +22,8 @@ export function CommentSection({
   onError = errorMessage,
   autoFocus,
   readOnly,
+  draftOnly,
+  managed,
 }: {
   postId: string;
   onCommented: () => void;
@@ -30,6 +32,10 @@ export function CommentSection({
   autoFocus?: boolean;
   /** Chỉ đọc: người ngoài xem bài của nhóm công khai. */
   readOnly?: boolean;
+  /** Bài không còn được xem: chỉ còn chữ đang gõ dở, chưa gõ gì thì không hiện gì. */
+  draftOnly?: boolean;
+  /** Bài nằm trong nhóm người xem quản lý. */
+  managed?: boolean;
 }) {
   const qc = useQueryClient();
   const { data: me } = useMe();
@@ -51,7 +57,16 @@ export function CommentSection({
       apiFetch<Page<CommentDto>>(`/posts/${postId}/comments?limit=20${pageParam ? `&cursor=${pageParam}` : ''}`),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
-  const comments = q.data?.pages.flatMap((p) => p.items) ?? [];
+  /** Không còn được xem thì ẩn hết, trừ chữ đang viết dở. */
+  const denied = draftOnly || isDenied(q.error);
+  const comments = (!denied && q.data?.pages.flatMap((p) => p.items)) || [];
+
+  // Tải lại được thì lời báo lần gửi hỏng không còn đúng nữa.
+  const [loadedAt, setLoadedAt] = useState(q.dataUpdatedAt);
+  if (loadedAt !== q.dataUpdatedAt) {
+    setLoadedAt(q.dataUpdatedAt);
+    setError(null);
+  }
 
   async function submit(e?: React.FormEvent) {
     e?.preventDefault();
@@ -70,13 +85,16 @@ export function CommentSection({
     }
   }
 
+  if (draftOnly && !text) return null;
   return (
-    <div className="flex flex-col gap-2 border-t border-line px-4 pt-2 pb-3">
-      <LoadState q={q} label="Đang tải bình luận…" message="Không tải được bình luận.">
-        <RowSkeleton rows={2} />
-      </LoadState>
+    <div className="flex flex-col gap-2 border-t border-line px-4 pt-2 pb-3 first:border-t-0">
+      {!draftOnly && (
+        <LoadState q={q} label="Đang tải bình luận…" message="Không tải được bình luận.">
+          <RowSkeleton rows={2} />
+        </LoadState>
+      )}
       <ul className="flex flex-col gap-2" aria-label="Bình luận">
-        {readOnly && q.data && comments.length === 0 && (
+        {readOnly && q.data && !denied && comments.length === 0 && (
           <li className="text-sm text-muted">Chưa có bình luận nào.</li>
         )}
         {comments.map((c) => (
@@ -97,8 +115,7 @@ export function CommentSection({
                     targetType="COMMENT"
                     targetId={c.id}
                     noun="bình luận"
-                    block={{ userId: c.author.id, name: c.author.name }}
-                    onBlocked={() => void qc.resetQueries({ queryKey: ['comments', postId] })}
+                    block={{ userId: c.author.id, name: c.author.name, managed }}
                   />
                 )}
               </div>
@@ -106,7 +123,7 @@ export function CommentSection({
             </div>
           </li>
         ))}
-        {q.hasNextPage && (
+        {q.hasNextPage && !denied && (
           <li>
             <button
               type="button"
@@ -120,7 +137,7 @@ export function CommentSection({
         )}
       </ul>
       {error && <ErrorNote>{error}</ErrorNote>}
-      {!readOnly && (
+      {!readOnly && (!denied || text) && (
         <form onSubmit={(e) => void submit(e)} className="flex flex-wrap items-start gap-2">
           {me && <Avatar name={me.name} id={me.id} src={me.avatarUrl} size="sm" />}
           {/* Chữ phóng to: ô nhập xuống dưới ảnh đại diện, nút gửi xuống dưới ô nhập, để ô nhập luôn đủ rộng. */}

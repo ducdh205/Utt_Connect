@@ -30,6 +30,15 @@ export const needsApproval = (approvePosts: boolean, role: GroupRole | null | un
 export const GROUP_MEMBER_STATUSES = ['ACTIVE', 'REQUESTED', 'INVITED', 'BANNED'] as const;
 export type GroupMemberStatus = (typeof GROUP_MEMBER_STATUSES)[number];
 
+/** Mức nhận thông báo của một hội nhóm. */
+export const GROUP_NOTIFY_LEVELS = ['ALL', 'RELATED', 'OFF'] as const;
+export type GroupNotifyLevel = (typeof GROUP_NOTIFY_LEVELS)[number];
+export const GROUP_NOTIFY_LEVEL_LABELS: Record<GroupNotifyLevel, string> = {
+  ALL: 'Mọi bài mới',
+  RELATED: 'Việc liên quan đến bạn',
+  OFF: 'Tắt',
+};
+
 /** Tên nhóm đúng như khi hiện trên màn hình: khoảng trắng liền nhau tính là một. Dùng khi lưu và khi so tên để giải tán. */
 export const cleanGroupName = (s: string): string => s.normalize('NFC').replace(/\s+/g, ' ').trim();
 
@@ -55,6 +64,8 @@ export interface SocialGroupDto extends SocialGroupRefDto {
   myStatus: GroupMemberStatus | null;
   /** Chỉ có khi đang là thành viên. */
   myRole: GroupRole | null;
+  /** Chỉ có khi đang là thành viên. */
+  myNotify: GroupNotifyLevel | null;
   /** Xem được bài, ảnh và danh sách thành viên. */
   canViewContent: boolean;
   /** Số việc đang chờ; luôn bằng 0 với người không quản lý nhóm. */

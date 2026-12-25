@@ -6,6 +6,7 @@ import { StorageService } from '../../config/storage.service';
 import type { Attachment, Prisma } from '../../generated/prisma/client';
 import { type UploadedFileInfo } from '../../middlewares/file-upload';
 import { PHOTO_MIMES, UNUSED_ATTACHMENT } from '../../models/chat.model';
+import { visibleListing } from '../../models/market.model';
 import { errorMessage, forbidden, invalid, notFound } from '../../utils/errors';
 import { imageSize } from '../../utils/image-size';
 import { contentDisposition, INLINE_MIMES, sniffMime, type FileContent } from '../../utils/mime';
@@ -111,8 +112,8 @@ export class AttachmentsService {
   }
 
   /**
-   * Ai xem được tệp: tệp trong tin nhắn thì theo quyền đọc hội thoại; ảnh bài đăng thì theo quyền xem bài; ảnh tin bán
-   * và hồ sơ thì mọi người đã đăng nhập (khi nội dung chưa bị ẩn); ảnh bìa hội nhóm thì người xem được trang giới thiệu nhóm; ảnh bài
+   * Ai xem được tệp: tệp trong tin nhắn thì theo quyền đọc hội thoại; ảnh bài đăng và ảnh tin bán thì theo quyền xem bài,
+   * xem tin; ảnh hồ sơ thì mọi người đã đăng nhập; ảnh bìa hội nhóm thì người xem được trang giới thiệu nhóm; ảnh bài
    * Cộng đồng thì CommunityAccessService trả lời; tệp chưa gửi thì chỉ người tải lên.
    */
   private async findAccessible(userId: string, id: string) {
@@ -120,7 +121,7 @@ export class AttachmentsService {
       where: { id },
       include: {
         post: { select: { id: true, hiddenAt: true, group: { select: { visibility: true } } } },
-        listing: { select: { hiddenAt: true } },
+        listing: { select: { id: true, hiddenAt: true } },
         message: { select: { hiddenAt: true, conversationId: true } },
       },
     });
@@ -137,6 +138,8 @@ export class AttachmentsService {
     const owner = post ?? listing ?? (profileUserId ? null : message);
     if (owner?.hiddenAt) throw notFound('Không tìm thấy tệp này.');
     if (post && !(await this.groups.canSeePost(userId, post.id))) throw notFound('Không tìm thấy tệp này.');
+    if (listing && !(await this.prisma.listing.count({ where: { id: listing.id, ...visibleListing(userId) } })))
+      throw notFound('Không tìm thấy tệp này.');
     if (post || listing || profileUserId) return attachment;
     if (message) await this.access.assertCanRead(userId, message.conversationId);
     else if (uploaderId !== userId) throw forbidden('Bạn không có quyền xem tệp này.');

@@ -34,7 +34,8 @@ export function MessageMenu({
   inClass?: boolean;
   /** Bỏ trống: kênh chỉ đọc. */
   onReply?: () => void;
-  onEdit: () => void;
+  /** Bỏ trống: không sửa được. */
+  onEdit?: () => void;
   /** Bỏ trống: không có quyền ghim. */
   onTogglePin?: () => void;
   /** Sắp thu hồi, tin sẽ biến mất. */
@@ -113,7 +114,7 @@ export function MessageMenu({
         ? { label: 'Bỏ ghim', icon: <PinOff size={18} aria-hidden />, onSelect: onTogglePin }
         : { label: 'Ghim', icon: <Pin size={18} aria-hidden />, onSelect: onTogglePin }),
     // Sửa cùng hạn với thu hồi; tin chỉ có tệp vẫn thêm được chữ.
-    own && canRecall && { label: 'Sửa', icon: <Pencil size={18} aria-hidden />, onSelect: onEdit },
+    own && canRecall && !!onEdit && { label: 'Sửa', icon: <Pencil size={18} aria-hidden />, onSelect: onEdit },
     own &&
       canRecall && { label: 'Thu hồi', icon: <Undo2 size={18} aria-hidden />, onSelect: () => setRecalling(true) },
     own &&

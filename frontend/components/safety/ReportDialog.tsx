@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { useModalDialog } from '@/lib/dialog';
+import { notifyDone } from '@/lib/notice';
 
 export function ReportDialog({
   open,
@@ -13,14 +14,12 @@ export function ReportDialog({
   targetId,
   noun,
   onClose,
-  onSent,
 }: {
   open: boolean;
   targetType: ReportTargetType;
   targetId: string;
   noun: string;
   onClose: () => void;
-  onSent: () => void;
 }) {
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +40,7 @@ export function ReportDialog({
         method: 'POST',
         body: JSON.stringify({ targetType, targetId, reason: reason.trim() }),
       });
-      onSent();
+      notifyDone('Đã gửi báo cáo. Cảm ơn bạn.');
       onClose();
     } catch (err) {
       setError(errorMessage(err, 'Không gửi được báo cáo.'));

@@ -1,3 +1,4 @@
+import { queryOptions } from '@tanstack/react-query';
 import { apiFetch } from './api';
 
 /** Đăng ký service worker (xử lý Web Push). Không có hỗ trợ thì bỏ qua. */
@@ -7,14 +8,14 @@ export function registerServiceWorker(): void {
 }
 
 /** iPhone/iPad (kể cả iPadOS giả danh Mac) chỉ nhận Web Push khi app đã cài lên màn hình chính. */
-export function isIos(): boolean {
+function isIos(): boolean {
   if (typeof navigator === 'undefined') return false;
   return (
     /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
   );
 }
 
-export function isStandalone(): boolean {
+function isStandalone(): boolean {
   if (typeof window === 'undefined') return false;
   return (
     (navigator as Navigator & { standalone?: boolean }).standalone === true ||
@@ -22,7 +23,7 @@ export function isStandalone(): boolean {
   );
 }
 
-export function pushSupported(): boolean {
+function pushSupported(): boolean {
   return (
     typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
   );
@@ -41,15 +42,37 @@ async function registration() {
   return navigator.serviceWorker.ready;
 }
 
-export async function currentSubscription(): Promise<PushSubscription | null> {
+async function currentSubscription(): Promise<PushSubscription | null> {
   if (!pushSupported()) return null;
   return (await registration()).pushManager.getSubscription();
 }
 
-/** Xin quyền, đăng ký với trình duyệt rồi gửi cho máy chủ. Trả false nếu người dùng từ chối quyền. */
-export async function enablePush(): Promise<boolean> {
-  const permission = await Notification.requestPermission();
-  if (permission !== 'granted') return false;
+export type PushState = 'ios-browser' | 'unsupported' | 'denied' | 'off' | 'on';
+
+/**
+ * Máy này có đang nhận thông báo của người đang đăng nhập không. Trình duyệt có đăng ký thì máy chủ mới là nơi trả lời,
+ * và nếu đăng ký đó của đúng người này thì máy chủ gắn luôn vào phiên hiện tại, nên đăng nhập lại là tự nhận tiếp.
+ */
+async function resumePush(): Promise<PushState> {
+  if (isIos() && !isStandalone()) return 'ios-browser';
+  if (!pushSupported()) return 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  const sub = Notification.permission === 'granted' && (await currentSubscription());
+  if (!sub) return 'off';
+  const body = JSON.stringify({ endpoint: sub.endpoint });
+  const { on } = await apiFetch<{ on: boolean }>('/push/resume', { method: 'POST', body });
+  return on ? 'on' : 'off';
+}
+
+/**
+ * Hỏi lại khi có mạng, khi quay lại ứng dụng (mặc định của thư viện) và khi socket nối lại. Hỏng thì chưa có `data`, tức là
+ * chưa biết, khác với 'off'.
+ */
+export const pushQuery = queryOptions({ queryKey: ['push'], queryFn: resumePush });
+
+/** Xin quyền, đăng ký với trình duyệt rồi gửi cho máy chủ. Người dùng từ chối quyền thì thôi. */
+export async function enablePush(): Promise<void> {
+  if ((await Notification.requestPermission()) !== 'granted') return;
   const { publicKey } = await apiFetch<{ publicKey: string }>('/push/vapid-key');
   const reg = await registration();
   const sub =
@@ -59,7 +82,6 @@ export async function enablePush(): Promise<boolean> {
       applicationServerKey: urlBase64ToUint8Array(publicKey),
     }));
   await apiFetch('/push/subscribe', { method: 'POST', body: JSON.stringify(sub.toJSON()) });
-  return true;
 }
 
 /** Đã đăng xuất: máy này thôi nhận thông báo của người vừa thoát. Máy chủ tự xóa đăng ký khi gửi tới mà bị trả về. */

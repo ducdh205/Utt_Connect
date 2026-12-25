@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { loginDemo } from './helpers';
+import { loginDemo, readAll, unreadCount } from './helpers';
 
 const LABELS = ['Bảng tin', 'Tin nhắn', 'Lớp học', 'Lịch', 'Chợ', 'Menu'];
 const SIDE = ['Bảng tin', 'Tin nhắn', 'Lớp học', 'Hội nhóm', 'Cộng đồng', 'Lịch', 'Chợ', 'Thông báo', 'Cài đặt'];
@@ -327,7 +327,7 @@ test('chọn "Theo thiết bị": máy đổi sáng tối thì trang nào cũng 
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(root).toHaveAttribute('data-theme', 'light');
   }
-  await page.goto('/settings');
+  await page.goto('/settings/appearance');
   await page.getByRole('radio', { name: 'Sáng' }).click();
   await page.getByTestId('bottom-nav').getByRole('link', { name: 'Lịch' }).click();
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -340,11 +340,11 @@ test('bấm thông báo thì sang trang ngay, việc báo đã đọc chạy ph�
   const friend = await ctx.newPage();
   await loginDemo(friend, 'sv37@demo.test');
   await loginDemo(page, 'sv36@demo.test');
+  await readAll(page);
   const { id } = (await (await page.request.post('/api/posts', { data: { topic: 'LIFE', body: `Bài chờ thích ${Date.now()}` } })).json()) as { id: string };
   expect((await friend.request.post(`/api/posts/${id}/react`, { data: { kind: 'LIKE' } })).ok()).toBeTruthy();
   await ctx.close();
-  type List = { unreadCount: number };
-  const unread = async () => ((await (await page.request.get('/api/notifications?limit=50')).json()) as List).unreadCount;
+  const unread = () => unreadCount(page);
   await expect.poll(unread).toBeGreaterThan(0);
   const before = await unread();
 
@@ -369,3 +369,63 @@ test('tìm một chuỗi dài liền chữ: câu "không thấy" ngắt dòng, t
   await expect(page.getByRole('main').getByText(word)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
+
+for (const [name, size, root] of [
+  ['Thường', 'normal', ''],
+  ['Rất lớn', 'xlarge', ''],
+  ['trình duyệt 200%', 'normal', '200%'],
+])
+  test(`cỡ chữ ${name}: số chưa đọc đọc được mà vẫn nhận ra biểu tượng, không đè lên chữ và mục kế bên`, async ({ page }) => {
+    await loginDemo(page);
+    await page.addInitScript((s) => localStorage.setItem('utt-font-size', s), size);
+    await page.route('**/api/notifications?**', (r) => r.fulfill({ json: { items: [], nextCursor: null, unreadCount: 120 } }));
+    await page.route('**/api/conversations?**', async (r) => {
+      const [first] = ((await (await r.fetch()).json()) as { items: object[] }).items;
+      await r.fulfill({ json: { items: Array.from({ length: 120 }, (_, n) => ({ ...first, id: `gia-${n}`, unreadCount: 1 })) } });
+    });
+    for (const width of [320, 375, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/settings');
+      if (root) await page.addStyleTag({ content: `html { font-size: ${root} !important }` });
+      const buttons =
+        width === 1280
+          ? [page.getByRole('button', { name: 'Đoạn chat, 120 chưa đọc' })]
+          : [
+              page.getByTestId('topbar').getByRole('link', { name: 'Thông báo, 120 chưa đọc' }),
+              page.getByTestId('bottom-nav').getByRole('link', { name: 'Tin nhắn, 120 chưa đọc' }),
+            ];
+      for (const button of buttons) {
+        const got = await button.evaluate((el) => {
+          const badge = [...el.children].find((c) => /^(\d+|99\+)$/.test(c.textContent!) && getComputedStyle(c).position === 'absolute')!;
+          const b = badge.getBoundingClientRect();
+          const common = (r: DOMRect) =>
+            Math.max(0, Math.min(b.right, r.right) - Math.max(b.left, r.left)) *
+            Math.max(0, Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top));
+          const icon = el.querySelector('svg')!.getBoundingClientRect();
+          const text = document.createRange();
+          text.selectNodeContents(badge);
+          const digits = text.getBoundingClientRect();
+          const others = [...document.querySelectorAll('[data-testid=bottom-nav] svg, [data-testid=topbar] svg')].filter((s) => !el.contains(s));
+          const label = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE);
+          if (label) text.selectNode(label);
+          return {
+            covered: common(icon) / (icon.width * icon.height),
+            onLabel: label ? common(text.getBoundingClientRect()) : 0,
+            onOthers: others.reduce((sum, s) => sum + common(s.getBoundingClientRect()), 0),
+            font: parseFloat(getComputedStyle(badge).fontSize),
+            spill: digits.width - b.width,
+            left: b.left,
+            right: innerWidth - b.right,
+            top: b.top,
+          };
+        });
+        const where = `${width}px ${JSON.stringify(got)}`;
+        expect(got.covered, where).toBeLessThan(0.2);
+        expect(got.onLabel, where).toBe(0);
+        expect(got.onOthers, where).toBe(0);
+        expect(got.font, where).toBeGreaterThanOrEqual(12);
+        expect(got.spill, where).toBeLessThan(0);
+        expect(Math.min(got.left, got.right, got.top), where).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });

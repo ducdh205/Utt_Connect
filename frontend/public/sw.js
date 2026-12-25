@@ -13,7 +13,9 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || '',
-      tag: data.notificationId || undefined,
+      // `tag`: thông báo sau thay thông báo trước (các tin của một người), nhưng vẫn kêu.
+      tag: data.tag || data.notificationId || undefined,
+      renotify: !!data.tag,
       data: { url: data.url || '/' },
     }),
   );

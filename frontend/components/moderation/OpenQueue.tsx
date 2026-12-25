@@ -22,7 +22,7 @@ export function OpenQueue({ q }: { q: UseQueryResult<Page<ReportDto>> }) {
         <PostSkeleton />
       </LoadState>
       {taken && (
-        <div ref={intoView} className="scroll-my-24">
+        <div ref={intoView}>
           <ErrorNote>{taken}</ErrorNote>
         </div>
       )}

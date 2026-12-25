@@ -41,11 +41,11 @@ export class FakeClock implements Clock {
 
 /** Bộ gửi Web Push giả: ghi lại, không chạm mạng. `failWith` làm mọi lần gửi sau ném lỗi `{statusCode}`. */
 export class FakePushSender implements PushSender {
-  sent: { endpoint: string; payload: string }[] = [];
+  sent: { endpoint: string; payload: string; ttl: number }[] = [];
   failWith: number | null = null;
-  async send(subscription: { endpoint: string }, payload: string): Promise<void> {
+  async send(subscription: { endpoint: string }, payload: string, ttl: number): Promise<void> {
     if (this.failWith !== null) throw Object.assign(new Error(`push ${this.failWith}`), { statusCode: this.failWith });
-    this.sent.push({ endpoint: subscription.endpoint, payload });
+    this.sent.push({ endpoint: subscription.endpoint, payload, ttl });
   }
 }
 
@@ -101,29 +101,47 @@ export async function resetDb(prisma: PrismaClient): Promise<void> {
   await prisma.$executeRawUnsafe(`TRUNCATE ${list} RESTART IDENTITY CASCADE`);
 }
 
-/** Đăng nhập demo bằng mã truy cập kiểm thử, trả agent đã giữ cookie phiên. Mỗi lần dùng một IP giả riêng để không chạm giới hạn thử. */
+/**
+ * Đăng nhập demo bằng mã truy cập kiểm thử, trả agent đã giữ cookie phiên. Mỗi lần dùng một IP giả riêng để không chạm
+ * giới hạn thử. `ua`: trình duyệt nào; `over`: đăng nhập trên trình duyệt đang có phiên.
+ */
 let ipSeq = 0;
-export async function loginAs(ctx: Ctx, email: string) {
-  const agent = ctx.http();
+export async function loginAs(
+  ctx: Ctx,
+  email: string,
+  { ua = '', over }: { ua?: string; over?: ReturnType<Ctx['http']> } = {},
+) {
+  const agent = over ?? ctx.http();
+  agent.set('User-Agent', ua);
   const staff = email.startsWith('admin@') || email.startsWith('mod@');
   const passcode = staff ? process.env.DEMO_STAFF_PASSCODE : process.env.DEMO_PASSCODE;
   const res = await agent
     .post('/api/auth/demo')
     .set('X-Forwarded-For', `10.9.${Math.floor(++ipSeq / 250)}.${ipSeq % 250}`)
     .send({ email, passcode });
-  if (res.status !== 200 && res.status !== 201) throw new Error(`loginAs(${email}) thất bại: ${res.status} ${res.text}`);
+  if (res.status !== 200 && res.status !== 201)
+    throw new Error(`loginAs(${email}) thất bại: ${res.status} ${res.text}`);
   return agent;
 }
 
 /** Nối socket tới app (tự listen cổng ngẫu nhiên lần đầu) bằng cookie phiên của agent. Không có agent → không gửi cookie. */
-export async function socketAs(ctx: Ctx, agent?: ReturnType<typeof request.agent>, headers: { origin?: string } = {}): Promise<ClientSocket> {
+export async function socketAs(
+  ctx: Ctx,
+  agent?: ReturnType<typeof request.agent>,
+  { origin, userId }: { origin?: string; userId?: string } = {},
+): Promise<ClientSocket> {
   const server = ctx.app.getHttpServer();
   if (!server.listening) await ctx.app.listen(0, '127.0.0.1');
   const { port } = server.address() as { port: number };
-  const jar = (agent as unknown as { jar?: { getCookies(a: object): { name: string; value: string }[] } } | undefined)?.jar;
+  const jar = (agent as unknown as { jar?: { getCookies(a: object): { name: string; value: string }[] } } | undefined)
+    ?.jar;
   const cookies = jar?.getCookies({ domain: '127.0.0.1', path: '/', secure: false, script: false }) ?? [];
   const socket = ioClient(`http://127.0.0.1:${port}`, {
-    extraHeaders: { ...(cookies.length ? { cookie: cookies.map((c) => `${c.name}=${c.value}`).join('; ') } : {}), ...(headers.origin ? { origin: headers.origin } : {}) },
+    extraHeaders: {
+      ...(cookies.length ? { cookie: cookies.map((c) => `${c.name}=${c.value}`).join('; ') } : {}),
+      ...(origin ? { origin } : {}),
+    },
+    auth: { userId },
     transports: ['websocket'],
     reconnection: false,
     forceNew: true,
@@ -134,7 +152,9 @@ export async function socketAs(ctx: Ctx, agent?: ReturnType<typeof request.agent
 /** Giá trị cookie `sid` của agent đã đăng nhập. */
 export function sidOf(agent: ReturnType<typeof request.agent>): string {
   const jar = (agent as unknown as { jar: { getCookies(a: object): { name: string; value: string }[] } }).jar;
-  const c = jar.getCookies({ domain: '127.0.0.1', path: '/', secure: false, script: false }).find((x) => x.name === 'sid');
+  const c = jar
+    .getCookies({ domain: '127.0.0.1', path: '/', secure: false, script: false })
+    .find((x) => x.name === 'sid');
   if (!c) throw new Error('agent chưa có cookie sid');
   return decodeURIComponent(c.value);
 }
@@ -145,7 +165,7 @@ export function sidOf(agent: ReturnType<typeof request.agent>): string {
  */
 export async function whileLocked<T>(
   prisma: PrismaClient,
-  table: 'CommunityPost' | 'Attachment',
+  table: 'CommunityPost' | 'Attachment' | 'Notification',
   id: string,
   starts: (() => Promise<T>)[],
   last: (tx: Prisma.TransactionClient) => Promise<unknown> = async () => undefined,

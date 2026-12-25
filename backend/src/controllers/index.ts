@@ -7,6 +7,7 @@ import { ClassToolsController } from './class-tools.controller';
 import { CoursesController, RostersController, SectionsController } from './classes.controller';
 import { CommunityController } from './community.controller';
 import { DevController } from './dev.controller';
+import { DevicesController } from './devices.controller';
 import { DocumentsController } from './documents.controller';
 import { FeedController } from './feed.controller';
 import { SocialGroupsController } from './groups.controller';
@@ -14,7 +15,7 @@ import { HealthController } from './health.controller';
 import { LearningController } from './learning.controller';
 import { MarketController } from './market.controller';
 import { ModerationController, SafetyController } from './moderation.controller';
-import { NotificationsController, PushController } from './notifications.controller';
+import { NotificationsController, NotifySettingsController, PushController } from './notifications.controller';
 import { PagesController } from './pages.controller';
 import { PollsController } from './polls.controller';
 import { SearchController } from './search.controller';
@@ -25,6 +26,7 @@ import { UsersController } from './users.controller';
 export const CONTROLLERS: Type[] = [
   HealthController,
   AuthController,
+  DevicesController,
   UsersController,
   AdminController,
   SectionsController,
@@ -37,6 +39,7 @@ export const CONTROLLERS: Type[] = [
   UploadsController,
   SearchController,
   NotificationsController,
+  NotifySettingsController,
   PushController,
   FeedController,
   PagesController,

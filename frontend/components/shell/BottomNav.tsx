@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useRef } from 'react';
 import { useUnreadChats } from '@/lib/chat';
 import { useSlider } from '@/lib/slider';
-import { CountBadge, unreadLabel } from './CountBadge';
+import { CountBadge, ON_ICON, unreadLabel } from './CountBadge';
 import { NAV_ITEMS, isActive, useNavTarget } from './nav-items';
 
 export function BottomNav() {
@@ -47,7 +47,7 @@ function Bar() {
                 >
                   <Icon size={22} aria-hidden />
                   {label}
-                  <CountBadge n={n} className="absolute top-[3px] left-1/2 ml-1" />
+                  <CountBadge n={n} className={`${ON_ICON} top-[2px] left-1/2 ml-[4px]`} />
                 </Link>
               </li>
             );

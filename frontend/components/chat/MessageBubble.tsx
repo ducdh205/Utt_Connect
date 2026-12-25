@@ -21,6 +21,8 @@ interface BubbleProps {
   replyTo?: MessageDto;
   /** Bỏ trống: kênh chỉ đọc. */
   onReply?: (m: MessageDto) => void;
+  /** Đã chặn người kia thì không sửa được tin cũ. Người bị chặn không được biết nên vẫn thấy mục này. */
+  canEdit: boolean;
   /** Giảng viên hoặc lớp trưởng của lớp: có mục ghim. */
   canPin?: boolean;
   onTogglePin: (m: MessageDto) => void;
@@ -48,6 +50,7 @@ export const MessageBubble = memo(function MessageBubble({
   showSender,
   replyTo,
   onReply,
+  canEdit,
   canPin,
   onTogglePin,
   inClass,
@@ -71,7 +74,7 @@ export const MessageBubble = memo(function MessageBubble({
         mine={mine}
         inClass={inClass}
         onReply={onReply && (() => onReply(message))}
-        onEdit={() => setEditing(true)}
+        onEdit={canEdit ? () => setEditing(true) : undefined}
         onTogglePin={canPin ? () => onTogglePin(message) : undefined}
         onRecall={() =>
           (composer.current = root.current?.closest('section')?.querySelector('[aria-label="Nhập tin nhắn"]') ?? null)

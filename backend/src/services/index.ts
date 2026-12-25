@@ -6,6 +6,7 @@ import { createAiProvider } from './ai/create-ai-provider';
 import { IngestProcessor } from './ai/ingest.processor';
 import { AuthService } from './auth/auth.service';
 import { DemoLoginService } from './auth/demo-login.service';
+import { DevicesService } from './auth/devices.service';
 import { IDENTITY_KEYS, RemoteIdentityKeys } from './auth/identity-keys';
 import { SessionService } from './auth/session.service';
 import { AttachmentsService } from './chat/attachments.service';
@@ -41,6 +42,7 @@ import { GroupMembersService } from './groups/group-members.service';
 import { GroupPostsService } from './groups/group-posts.service';
 import { SocialGroupsService } from './groups/social-groups.service';
 import { ChatExportService } from './learning/chat-export.service';
+import { CourseAccessService } from './learning/course-access.service';
 import { CourseReviewsService } from './learning/course-reviews.service';
 import { QuestionsService } from './learning/questions.service';
 import { ListingsService } from './market/listings.service';
@@ -51,7 +53,9 @@ import { ReportTargetsService } from './moderation/report-targets.service';
 import { ReportsService } from './moderation/reports.service';
 import { RestrictionsService } from './moderation/restrictions.service';
 import { SafetyService } from './moderation/safety.service';
+import { MessagePushService } from './notifications/message-push.service';
 import { NotificationsService } from './notifications/notifications.service';
+import { NotifySettingsService } from './notifications/notify-settings.service';
 import { PushProcessor } from './notifications/push.processor';
 import { PushService, WEB_PUSH_SENDER, WebPushSender } from './notifications/push.service';
 import { AdminService } from './users/admin.service';
@@ -64,6 +68,7 @@ export const SERVICES: Provider[] = [
   AuthService,
   DemoLoginService,
   SessionService,
+  DevicesService,
   { provide: IDENTITY_KEYS, useClass: RemoteIdentityKeys },
   // Người dùng
   UsersService,
@@ -90,7 +95,9 @@ export const SERVICES: Provider[] = [
   ChatGateway,
   // Thông báo
   NotificationsService,
+  NotifySettingsService,
   PushService,
+  MessagePushService,
   PushProcessor,
   { provide: WEB_PUSH_SENDER, useClass: WebPushSender },
   // Bảng tin và trang chính thức
@@ -106,6 +113,7 @@ export const SERVICES: Provider[] = [
   GroupPostsService,
   // Tài liệu, hỏi đáp, kinh nghiệm môn học
   DocumentsService,
+  CourseAccessService,
   QuestionsService,
   CourseReviewsService,
   ChatExportService,

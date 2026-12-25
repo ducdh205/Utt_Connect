@@ -11,6 +11,7 @@ import {
   type CommentDto,
   type EventDto,
   type PostAuthorDto,
+  type PostDto,
 } from '@utt/shared';
 import { z } from 'zod';
 import type { Comment, Prisma, User } from '../generated/prisma/client';
@@ -110,7 +111,7 @@ export const postInclude = (userId: string) =>
     },
     images: { orderBy: OLDEST_FIRST, select: { id: true, width: true, height: true } },
     reactions: { where: { userId }, select: { kind: true }, take: 1 },
-    _count: { select: { reactions: true, comments: { where: { hiddenAt: null } } } },
+    _count: { select: { reactions: true } },
   }) satisfies Prisma.PostInclude;
 export type PostRow = Prisma.PostGetPayload<{ include: ReturnType<typeof postInclude> }>;
 
@@ -126,6 +127,16 @@ export function toAuthor(users: Map<string, User>, id: string): PostAuthorDto {
   if (!user) return { id, name: 'Người dùng đã xóa', role: 'STUDENT', avatarUrl: null };
   return { id, name: user.name, role: user.role, avatarUrl: avatarUrlOf(user) };
 }
+
+/** Bài của trang mà người đăng nằm trong `blocked` (chặn nhau với người xem): chỉ ghi tên trang, không lộ người đăng. */
+export const toPostAuthor = (
+  users: Map<string, User>,
+  { page, authorId }: Pick<PostRow, 'page' | 'authorId'>,
+  blocked: string[],
+): Pick<PostDto, 'author' | 'authorHidden'> =>
+  page && blocked.includes(authorId)
+    ? { author: { id: page.id, name: page.name, role: 'STUDENT', avatarUrl: null }, authorHidden: true }
+    : { author: toAuthor(users, authorId), authorHidden: false };
 
 export const toCommentDto = (c: Comment, users: Map<string, User>): CommentDto => ({
   id: c.id,

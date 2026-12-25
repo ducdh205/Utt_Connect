@@ -576,7 +576,7 @@ test('"Thử lại" xong thì tiêu điểm về vùng nội dung, trang nào c�
 
 test('bấm vào chỗ trống rồi nút vừa dùng biến mất: không tự kéo tiêu điểm hay cuộn trang', async ({ page }) => {
   await loginDemo(page);
-  await page.goto('/settings');
+  await page.goto('/settings/appearance');
   await page.getByRole('radio').first().focus();
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await page.waitForTimeout(100);

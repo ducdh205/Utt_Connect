@@ -8,7 +8,7 @@ import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { LoadState } from '@/components/ui/LoadState';
+import { isDenied, LoadState } from '@/components/ui/LoadState';
 import { MoreButton } from '@/components/ui/MoreButton';
 import { RowSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch } from '@/lib/api';
@@ -39,12 +39,20 @@ export function QaPanel({ courseId, openQuestionId }: { courseId: string; openQu
   /** Các câu đã mở: đóng lại chỉ ẩn đi, câu trả lời đang gõ còn nguyên. */
   const [opened, setOpened] = useState(new Set([openId]));
   if (!opened.has(openId)) setOpened(new Set([...opened, openId]));
+  // Câu đã mở mà vừa rời danh sách (người hỏi chặn mình, câu bị xóa): giữ khung lại vì có thể đang gõ dở câu trả lời.
+  const left = [...opened].filter((id) => id && id !== openQuestionId && !items.some((x) => x.id === id)) as string[];
+  const cards: { id: string; item?: QuestionDto }[] = [
+    ...left.map((id) => ({ id })),
+    // Câu mở theo địa chỉ không còn được xem: chỉ còn lời báo và chữ đang gõ trong QuestionDetail.
+    ...items.map((x) => ({ id: x.id, item: x.id === openQuestionId && isDenied(linked.error) ? undefined : x })),
+  ];
   const [asking, setAsking] = useState(false);
   const mod = useModeration();
 
   async function remove(id: string) {
     await apiFetch(`/questions/${id}`, { method: 'DELETE' });
     if (openId === id) setOpenId(null);
+    setOpened((now) => new Set([...now].filter((x) => x !== id)));
     // Câu vừa xóa không còn để mở theo địa chỉ nữa.
     if (openQuestionId === id) window.history.replaceState(null, '', `/courses/${courseId}?tab=qa`);
     qc.removeQueries({ queryKey: [...qaKey, 'one', id] });
@@ -74,40 +82,42 @@ export function QaPanel({ courseId, openQuestionId }: { courseId: string; openQu
         <EmptyState title="Chưa có câu hỏi nào." hint="Hãy là người đầu tiên hỏi về môn này." />
       )}
       <ul className="flex flex-col gap-3">
-        {items.map((item) => (
-          <Card as="li" key={item.id} data-testid="question-item">
-            <div className="flex items-start">
-              <button
-                type="button"
-                aria-expanded={openId === item.id}
-                onClick={() => setOpenId(openId === item.id ? null : item.id)}
-                className="flex min-h-11 min-w-0 flex-1 flex-col items-start gap-1 p-4 pr-1 text-left"
-              >
-                <span className="max-w-full font-semibold break-words text-ink">{item.title}</span>
-                <span className="max-w-full text-sm text-muted">
-                  {item.author.name} · {formatDate(item.createdAt)} · {item.answerCount} trả lời
-                  {item.acceptedAnswerId ? ' · Đã có đáp án' : ''}
-                </span>
-              </button>
-              <SafetyMenu
-                className="mt-2 mr-2 shrink-0"
-                targetType="QUESTION"
-                targetId={item.id}
-                noun="câu hỏi"
-                report={!mod.mine(item.author.id)}
-                remove={
-                  mod.canRemove(item.author.id)
-                    ? {
-                        confirm: 'Câu hỏi và các câu trả lời của nó sẽ không còn hiển thị với ai.',
-                        onConfirm: () => remove(item.id),
-                      }
-                    : undefined
-                }
-              />
-            </div>
-            {opened.has(item.id) && (
-              <Activity mode={openId === item.id ? 'visible' : 'hidden'}>
-                <QuestionDetail id={item.id} />
+        {cards.map(({ id, item }) => (
+          <Card as="li" key={id} data-testid="question-item" className="empty:hidden">
+            {item && (
+              <div className="flex items-start">
+                <button
+                  type="button"
+                  aria-expanded={openId === item.id}
+                  onClick={() => setOpenId(openId === item.id ? null : item.id)}
+                  className="flex min-h-11 min-w-0 flex-1 flex-col items-start gap-1 p-4 pr-1 text-left"
+                >
+                  <span className="max-w-full font-semibold break-words text-ink">{item.title}</span>
+                  <span className="max-w-full text-sm text-muted">
+                    {item.author.name} · {formatDate(item.createdAt)} · {item.answerCount} trả lời
+                    {item.acceptedAnswerId || item.acceptedHidden ? ' · Đã có đáp án' : ''}
+                  </span>
+                </button>
+                <SafetyMenu
+                  className="mt-2 mr-2 shrink-0"
+                  targetType="QUESTION"
+                  targetId={item.id}
+                  noun="câu hỏi"
+                  report={!mod.mine(item.author.id)}
+                  remove={
+                    mod.canRemove(item.author.id)
+                      ? {
+                          confirm: 'Câu hỏi và các câu trả lời của nó sẽ không còn hiển thị với ai.',
+                          onConfirm: () => remove(item.id),
+                        }
+                      : undefined
+                  }
+                />
+              </div>
+            )}
+            {(!item || opened.has(id)) && (
+              <Activity mode={!item || openId === id ? 'visible' : 'hidden'}>
+                <QuestionDetail id={id} draftOnly={left.includes(id)} />
               </Activity>
             )}
           </Card>

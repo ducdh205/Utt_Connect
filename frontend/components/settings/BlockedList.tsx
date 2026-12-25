@@ -1,68 +1,65 @@
 'use client';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type BlockedUserDto } from '@utt/shared';
+import type { BlockedUserDto } from '@utt/shared';
 import { useState } from 'react';
+import { ReportDialog } from '@/components/safety/ReportDialog';
+import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { ErrorNote } from '@/components/ui/ErrorNote';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { LoadState } from '@/components/ui/LoadState';
 import { RowSkeleton } from '@/components/ui/Skeleton';
-import { apiFetch, errorMessage } from '@/lib/api';
+import { useBlocks, useSetBlocked } from '@/lib/blocks';
+import { formatDate } from '@/lib/time';
 
 export function BlockedList() {
-  const qc = useQueryClient();
-  const q = useQuery({
-    queryKey: ['blocks'],
-    queryFn: () => apiFetch<{ items: BlockedUserDto[] }>('/blocks'),
-  });
-  const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
-
-  async function unblock(u: BlockedUserDto) {
-    setError(null);
-    setBusyId(u.userId);
-    try {
-      await apiFetch(`/blocks/${u.userId}`, { method: 'DELETE' });
-      await qc.invalidateQueries({ queryKey: ['blocks'] });
-    } catch (e) {
-      setError(errorMessage(e, 'Không bỏ chặn được.'));
-    } finally {
-      setBusyId(null);
-    }
-  }
-
+  const q = useBlocks();
   return (
-    <Card as="section" aria-labelledby="blocked-h" className="flex flex-col gap-2 p-4">
-      <h2 id="blocked-h" className="text-lg font-bold text-brand">
-        Người đã chặn
-      </h2>
-      {error && <ErrorNote>{error}</ErrorNote>}
+    <Card as="section" aria-label="Danh sách người đã chặn" className="flex flex-col gap-2 p-4">
       <LoadState compact q={q} label="Đang tải danh sách chặn…" message="Không tải được danh sách chặn.">
         <RowSkeleton rows={1} />
       </LoadState>
       {q.data?.items.length === 0 && <p className="text-muted">Bạn chưa chặn ai.</p>}
       <ul className="flex flex-col divide-y divide-line">
         {q.data?.items.map((u) => (
-          <li
-            key={u.userId}
-            data-testid="blocked-user"
-            className="flex flex-wrap items-center justify-between gap-2 py-2"
-          >
-            <span className="min-w-0 truncate">{u.name}</span>
-            <Button
-              variant="quiet"
-              busy={busyId === u.userId}
-              busyLabel=""
-              disabled={!!busyId}
-              aria-label={`Bỏ chặn ${u.name}`}
-              onClick={() => void unblock(u)}
-            >
-              Bỏ chặn
-            </Button>
-          </li>
+          <BlockedRow key={u.userId} user={u} />
         ))}
       </ul>
     </Card>
+  );
+}
+
+/** Không dẫn tới trang cá nhân như PersonRow, vì trang của người đã chặn không mở được. */
+function BlockedRow({ user: u }: { user: BlockedUserDto }) {
+  const setBlocked = useSetBlocked();
+  const [open, setOpen] = useState<'report' | 'unblock' | null>(null);
+  const close = () => setOpen(null);
+  return (
+    <li data-testid="blocked-user" className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+      <Avatar name={u.name} id={u.userId} src={u.avatarUrl} />
+      <div className="min-w-0 flex-1 basis-40">
+        <p className="font-semibold break-words text-ink">{u.name}</p>
+        <p className="text-sm text-muted">Chặn ngày {formatDate(u.createdAt)}</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="quiet" aria-label={`Báo cáo ${u.name}`} onClick={() => setOpen('report')}>
+          Báo cáo
+        </Button>
+        <Button variant="quiet" aria-label={`Bỏ chặn ${u.name}`} onClick={() => setOpen('unblock')}>
+          Bỏ chặn
+        </Button>
+      </div>
+      <ReportDialog open={open === 'report'} targetType="USER" targetId={u.userId} noun={u.name} onClose={close} />
+      <ConfirmDialog
+        open={open === 'unblock'}
+        title={`Bỏ chặn ${u.name}?`}
+        confirmLabel="Bỏ chặn"
+        errorFallback="Không bỏ chặn được."
+        onClose={close}
+        onConfirm={() => setBlocked(u.userId, false)}
+      >
+        <p>Hai bên sẽ lại thấy bài của nhau, trừ khi người đó cũng đang chặn bạn.</p>
+      </ConfirmDialog>
+    </li>
   );
 }

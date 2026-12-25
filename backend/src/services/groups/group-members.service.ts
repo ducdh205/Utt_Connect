@@ -3,8 +3,9 @@ import type { Page, SocialGroupDto, SocialGroupMemberDto } from '@utt/shared';
 import { CLOCK, type Clock } from '../../config/clock';
 import { PrismaService } from '../../config/prisma.service';
 import type { GroupRole, Prisma, SocialGroupMember } from '../../generated/prisma/client';
+import { notBlockedWith } from '../../models/block.model';
 import { toAuthor } from '../../models/feed.model';
-import { memberRoleSchema, memberStatusSchema } from '../../models/group.model';
+import { groupNotifySchema, memberRoleSchema, memberStatusSchema } from '../../models/group.model';
 import { conflict, forbidden, notFound } from '../../utils/errors';
 import { clampLimit, paginate, type PageOptions } from '../../utils/pagination';
 import { parseInput } from '../../utils/validation';
@@ -53,6 +54,7 @@ export class GroupMembersService {
       await this.notify(
         managers.map((m) => m.userId),
         'group.requested',
+        groupId,
         `${await this.nameOf(userId)} xin vào nhóm ${requested}`,
         'Bấm để duyệt.',
         `/groups/${groupId}?tab=manage`,
@@ -100,7 +102,7 @@ export class GroupMembersService {
     if (!done) return;
     if (done.joined) return this.notifyApproved(userId, groupId, done.name);
     const title = `${await this.nameOf(actorId)} mời bạn vào nhóm ${done.name}`;
-    await this.notify([userId], 'group.invited', title, 'Bấm để xem nhóm.', `/groups/${groupId}`);
+    await this.notify([userId], 'group.invited', groupId, title, 'Bấm để xem nhóm.', `/groups/${groupId}`);
   }
 
   async approve(actorId: string, groupId: string, userId: string): Promise<void> {
@@ -144,21 +146,31 @@ export class GroupMembersService {
     });
   }
 
+  async setNotify(userId: string, groupId: string, input: unknown): Promise<SocialGroupDto> {
+    await this.access.requireMember(userId, groupId);
+    const { level } = parseInput(groupNotifySchema, input);
+    await this.prisma.socialGroupMember.updateMany({
+      where: { groupId, userId, status: 'ACTIVE' },
+      data: { notify: level },
+    });
+    return this.groups.get(userId, groupId);
+  }
+
   /** Phong hoặc bỏ phó nhóm. Trưởng nhóm thì dùng `transfer`. */
   async setRole(actorId: string, groupId: string, userId: string, input: unknown): Promise<void> {
     const role = parseInput(memberRoleSchema, input);
-    const promoted = await this.locked(actorId, groupId, async (tx, view) => {
+    const changed = await this.locked(actorId, groupId, async (tx, view) => {
       this.access.assertLeader(view);
       const current = await this.requireActive(tx, groupId, userId);
       if (current.role === 'LEADER') throw conflict('Hãy chuyển quyền trưởng nhóm cho người khác.');
       if (current.role === role) return null;
       await tx.socialGroupMember.update({ where: { id: current.id }, data: { role } });
-      return role === 'DEPUTY' ? view.group.name : null;
+      return view.group.name;
     });
-    if (promoted !== null) await this.notifyRole(userId, groupId, promoted, 'DEPUTY');
+    if (changed !== null) await this.notifyRole(userId, groupId, changed, role);
   }
 
-  /** Trao quyền trưởng nhóm; trưởng cũ thành phó nhóm. */
+  /** Trao quyền trưởng nhóm; trưởng cũ thành phó nhóm và không được báo, vì chính họ vừa bấm. */
   async transfer(actorId: string, groupId: string, userId: string): Promise<void> {
     const name = await this.locked(actorId, groupId, async (tx, view) => {
       this.access.assertLeader(view);
@@ -182,14 +194,22 @@ export class GroupMembersService {
     { status: rawStatus, ...page }: PageOptions & { status?: string } = {},
   ): Promise<Page<SocialGroupMemberDto>> {
     const status = parseInput(memberStatusSchema, rawStatus ?? 'ACTIVE');
-    if (status === 'ACTIVE') await this.access.requireContent(viewerId, groupId);
-    else await this.access.requireManager(viewerId, groupId);
+    const { isManager } =
+      status === 'ACTIVE'
+        ? await this.access.requireContent(viewerId, groupId)
+        : await this.access.requireManager(viewerId, groupId);
     const limit = clampLimit(page.limit, 30);
     const rows = await this.prisma.socialGroupMember.findMany({
-      where: { groupId, status },
+      where: {
+        groupId,
+        status,
+        user: isManager ? undefined : notBlockedWith(viewerId),
+        // Bỏ đúng dòng mốc, không dùng "skip: 1": người ở dòng mốc vừa bị chặn thì "skip" bỏ nhầm người kế tiếp.
+        id: page.cursor ? { not: page.cursor } : undefined,
+      },
       orderBy: [{ role: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
       take: limit + 1,
-      ...(page.cursor && { cursor: { id: page.cursor }, skip: 1 }),
+      ...(page.cursor && { cursor: { id: page.cursor } }),
     });
     const { items, nextCursor } = paginate(rows, limit, (r) => r.id);
     const users = await this.users.mapByIds(items.map((m) => m.userId));
@@ -237,6 +257,7 @@ export class GroupMembersService {
     return this.notify(
       [userId],
       'group.approved',
+      groupId,
       `Bạn đã được vào nhóm ${name}`,
       'Bấm để xem bài viết.',
       `/groups/${groupId}`,
@@ -244,12 +265,23 @@ export class GroupMembersService {
   }
 
   private notifyRole(userId: string, groupId: string, name: string, role: GroupRole): Promise<void> {
-    const title = role === 'LEADER' ? `Bạn là trưởng nhóm mới của ${name}` : `Bạn được phong phó nhóm của ${name}`;
-    return this.notify([userId], 'group.role', title, 'Bấm để mở nhóm.', `/groups/${groupId}`);
+    const titles: Record<GroupRole, string> = {
+      LEADER: `Bạn là trưởng nhóm mới của ${name}`,
+      DEPUTY: `Bạn được phong phó nhóm của ${name}`,
+      MEMBER: `Bạn không còn là phó nhóm của ${name}`,
+    };
+    return this.notify([userId], 'group.role', groupId, titles[role], 'Bấm để mở nhóm.', `/groups/${groupId}`);
   }
 
-  private notify(userIds: string[], type: string, title: string, body: string, url: string): Promise<void> {
-    return this.notifications.notify(userIds, type, { title, body, url });
+  private notify(
+    userIds: string[],
+    type: string,
+    groupId: string,
+    title: string,
+    body: string,
+    url: string,
+  ): Promise<void> {
+    return this.notifications.notify(userIds, type, { title, body, url }, { groupId });
   }
 
   private async nameOf(userId: string): Promise<string> {

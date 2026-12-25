@@ -1,4 +1,4 @@
-import { attachmentUrl, BIO_MAX, ROLES, type ProfileDto } from '@utt/shared';
+import { attachmentUrl, BIO_MAX, NOTIFY_CATEGORIES, NOTIFY_LEVELS, ROLES, type ProfileDto } from '@utt/shared';
 import { z } from 'zod';
 import type { User } from '../generated/prisma/client';
 
@@ -18,6 +18,14 @@ export const settingsSchema = z.object({
   quietTo: quietTime,
 });
 export type UserSettingsInput = z.input<typeof settingsSchema>;
+
+export const notifySettingSchema = z.object(
+  {
+    category: z.enum(NOTIFY_CATEGORIES, { error: 'Loại thông báo không hợp lệ.' }),
+    level: z.enum(NOTIFY_LEVELS, { error: 'Mức thông báo không hợp lệ.' }),
+  },
+  { error: 'Hãy chọn loại và mức thông báo.' },
+);
 
 export const profileSchema = z.object({
   bio: z

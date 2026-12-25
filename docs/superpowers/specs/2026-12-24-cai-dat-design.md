@@ -35,7 +35,7 @@ Hiện trạng đọc từ mã:
 ### 2. Riêng tư
 
 - Ai được nhắn tin, ai được xem hồ sơ: giữ ba lựa chọn hiện có (Mọi người, Người chung lớp, Không ai).
-- Dưới ô nhắn tin: "Những người này vẫn nhắn được: giảng viên đang hoặc từng dạy bạn, người đã có cuộc trò chuyện với bạn, người xem tin bán ở Chợ và bài ở Cộng đồng của bạn. Muốn dừng hẳn một người thì chặn người đó." Giữ nguyên các ngoại lệ này, vì cắt đi sẽ ngắt ngang giao dịch đang dở. **(tự quyết)**
+- Dưới ô nhắn tin: "Những người này vẫn nhắn được: giảng viên đang hoặc từng dạy bạn, người đã có cuộc trò chuyện với bạn, người hỏi về tin bạn đăng ở Chợ hoặc Cộng đồng. Muốn dừng hẳn một người thì chặn người đó." Giữ nguyên các ngoại lệ này, vì cắt đi sẽ ngắt ngang giao dịch đang dở. **(tự quyết)**
 - Dưới ô hồ sơ: "Bài bạn đăng ở bảng tin và hội nhóm vẫn hiện như thường."
 
 ### 3. Thông báo
@@ -68,7 +68,7 @@ Hiện trạng đọc từ mã:
 - Tin trong nhóm chat của lớp không đẩy, vì một lớp có thể nhắn hàng trăm tin một ngày.
 
 **Theo từng nhóm.** Mỗi hội nhóm đang tham gia chọn: **Mọi bài mới**, **Việc liên quan đến bạn** (duyệt bài, bình luận bài của bạn; mặc định, đúng như hiện nay), **Tắt**. Chỉnh được ở đây và ngay trong trang nhóm.
-- "Mọi bài mới" chỉ tính bài đã lên, không báo người viết và không báo bài của người đang chặn nhau với mình. Chưa đọc thông báo trước mà nhóm có thêm bài thì cộng dồn ("Nhóm X có 3 bài mới"), không đẩy thêm. **(tự quyết)**
+- "Mọi bài mới" chỉ tính bài đã lên, không báo người viết và không báo bài của người đang chặn nhau với mình. Chưa đọc thông báo trước mà nhóm có thêm bài thì cộng dồn ("CLB Guitar có 3 bài mới"), không đẩy thêm. **(tự quyết)**
 - "Tắt" thì không nhận gì từ nhóm đó, kể cả bình luận và cảm xúc dưới bài mình đăng trong nhóm.
 - Trưởng, phó nhóm chọn "Tắt" thì được nhắc: "Bạn sẽ không biết khi có người xin vào hoặc bài chờ duyệt". Vẫn cho chọn.
 - Loại và nhóm khác nhau thì theo mức im lặng hơn. Bình luận và cảm xúc trong nhóm so giữa loại Bình luận hoặc Cảm xúc với mức của nhóm. Loại Hội nhóm đang Tắt mà mở ô chọn của nhóm thì thấy ngay: "Bạn đang tắt thông báo Hội nhóm nên chưa nhận được", kèm nút bật lại.
@@ -92,7 +92,7 @@ Hiện trạng đọc từ mã:
 - Danh sách: tên máy dễ hiểu ("Chrome trên Windows", "Safari trên iPhone"), lần dùng gần nhất, ngày đăng nhập. Máy đang dùng đứng đầu, có nhãn "Máy này".
 - **Đăng xuất** từng máy, và **Đăng xuất mọi máy khác** (hỏi lại trước khi làm). Máy bị đăng xuất mất quyền ngay, kể cả khung chat đang mở.
 - **Thời hạn đăng nhập (làm theo đề xuất).** Đề xuất: còn dùng thì tự gia hạn, 30 ngày không mở mới hết hạn. Nếu giữ cách hiện nay thì cứ 30 ngày mọi điện thoại lại im lặng, không nhắc hạn nộp nữa, vì thông báo đẩy nay gắn với phiên. Cái giá: máy quên đăng xuất mà ngày nào cũng có người mở thì không tự hết hạn; bù lại, chủ tài khoản thấy và đăng xuất được máy đó.
-- Máy bị đăng xuất thì thôi nhận thông báo đẩy ngay. Máy hết hạn thì nhận một lời cuối "Đăng nhập lại để tiếp tục nhận thông báo", không kèm nội dung gì, rồi thôi.
+- Máy bị đăng xuất thì thôi nhận thông báo đẩy ngay. Máy hết hạn thì nhận một lời cuối "Mở UTT Connect để tiếp tục nhận thông báo", không kèm nội dung gì, rồi thôi.
 - Sau khi hết hạn, cùng người đó đăng nhập lại thì tự nhận tiếp. Sau khi bị đăng xuất từ máy khác thì phải bật lại, vì có thể đó là máy lạ. Người khác đăng nhập trên máy đó thì không, trừ khi họ tự bật.
 - Máy đã bật thông báo từ trước khi cập nhật vẫn nhận bình thường; lần mở ứng dụng kế tiếp thì tự gắn vào phiên. Sau 30 ngày không mở thì coi như hết hạn.
 - Không lưu và không hiện địa chỉ mạng hay vị trí: máy trong trường đi chung một địa chỉ nên không giúp phân biệt, mà lại thêm dữ liệu riêng tư phải giữ. **(tự quyết)**

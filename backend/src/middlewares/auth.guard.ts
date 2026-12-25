@@ -5,8 +5,7 @@ import { SessionService, type SessionUser } from '../services/auth/session.servi
 import { SafetyService } from '../services/moderation/safety.service';
 import { AppError, forbidden } from '../utils/errors';
 import { ALLOW_PENDING, IS_PUBLIC } from './decorators';
-
-export const SESSION_COOKIE = 'sid';
+import { SESSION_COOKIE } from './session-cookie';
 
 @Injectable()
 export class AuthGuard implements CanActivate {

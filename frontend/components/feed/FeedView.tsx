@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { LoadState } from '@/components/ui/LoadState';
+import { isDenied, LoadState } from '@/components/ui/LoadState';
 import { PostSkeleton } from '@/components/ui/Skeleton';
 import { apiFetch } from '@/lib/api';
 import { useMe } from '@/lib/chat';
@@ -67,6 +67,7 @@ function FocusedPost() {
           viewerId={me?.id}
           canDelete={!!me && (me.id === q.data.author.id || isStaff(me.role))}
           initialComments
+          denied={isDenied(q.error)}
           onDeleted={() => setGone(true)}
         />
       )}

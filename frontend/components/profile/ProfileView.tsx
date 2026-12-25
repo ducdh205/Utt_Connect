@@ -1,7 +1,7 @@
 'use client';
 
 /* eslint-disable @next/next/no-img-element */
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { isStaff, type ConversationDto, type ProfileDto } from '@utt/shared';
 import { GraduationCap, MessageCircle, Pencil, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
@@ -11,16 +11,19 @@ import { useChatDock } from '@/components/chat/ChatDock';
 import { ComposerBox } from '@/components/feed/ComposerBox';
 import { PostList } from '@/components/feed/PostList';
 import { PostComposer } from '@/components/feed/PostComposer';
+import { BlockedLink } from '@/components/safety/BlockedLink';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ErrorNote } from '@/components/ui/ErrorNote';
-import { loadFailed, LoadState } from '@/components/ui/LoadState';
+import { isDenied, loadFailed, LoadState } from '@/components/ui/LoadState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Tabs } from '@/components/ui/Tabs';
 import { apiFetch, errorMessage } from '@/lib/api';
+import { useIsBlocked } from '@/lib/blocks';
 import { meKey, useMe } from '@/lib/chat';
+import { profileKey, useProfile } from '@/lib/people';
 import { reloadPosts } from '@/lib/post-cache';
 import { ROLE_LABELS } from '@/lib/labels';
 import { ImageButton } from './ImageButton';
@@ -28,23 +31,18 @@ import { EditProfileDialog } from './EditProfileDialog';
 
 type Tab = 'posts' | 'about';
 
-const profileKey = (id: string) => ['profile', id] as const;
-
 export function ProfileView({ id }: { id: string }) {
   const { data: me } = useMe();
   const qc = useQueryClient();
 
   const dock = useChatDock();
   const [tab, setTab] = useState<Tab>('posts');
-  const [blocked, setBlocked] = useState(false);
+  const blocked = useIsBlocked(id);
   const [editing, setEditing] = useState(false);
   const [composing, setComposing] = useState<false | 'text' | 'image'>(false);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const q = useQuery({
-    queryKey: profileKey(id),
-    queryFn: () => apiFetch<ProfileDto>(`/users/${encodeURIComponent(id)}`),
-  });
+  const q = useProfile(id);
   const profile = q.data;
   const isMe = !!me && me.id === id;
 
@@ -78,7 +76,16 @@ export function ProfileView({ id }: { id: string }) {
 
   const head = 'flex flex-col items-center gap-3 px-4 pb-4 lg:flex-row lg:items-end lg:gap-4 lg:px-8';
 
-  if (loadFailed(q)) {
+  if (blocked)
+    return (
+      <div className="mx-auto max-w-[680px] px-4 pt-4">
+        <Card className="p-4">
+          <p role="status">Bạn đã chặn người này.</p>
+          <BlockedLink />
+        </Card>
+      </div>
+    );
+  if (loadFailed(q) || isDenied(q.error)) {
     return (
       <div className="mx-auto max-w-[680px] px-4 pt-4">
         <LoadState
@@ -144,21 +151,18 @@ export function ProfileView({ id }: { id: string }) {
                     Chỉnh sửa trang cá nhân
                   </Button>
                 ) : (
-                  !blocked && (
-                    <>
-                      <Button busy={busy} busyLabel="Đang mở…" onClick={() => void message()}>
-                        <MessageCircle size={18} aria-hidden />
-                        Nhắn tin
-                      </Button>
-                      <SafetyMenu
-                        targetType="USER"
-                        targetId={profile.id}
-                        noun="người dùng"
-                        block={{ userId: profile.id, name: profile.name }}
-                        onBlocked={() => setBlocked(true)}
-                      />
-                    </>
-                  )
+                  <>
+                    <Button busy={busy} busyLabel="Đang mở…" onClick={() => void message()}>
+                      <MessageCircle size={18} aria-hidden />
+                      Nhắn tin
+                    </Button>
+                    <SafetyMenu
+                      targetType="USER"
+                      targetId={profile.id}
+                      noun="người dùng"
+                      block={{ userId: profile.id, name: profile.name }}
+                    />
+                  </>
                 )}
               </div>
             </div>
@@ -192,11 +196,6 @@ export function ProfileView({ id }: { id: string }) {
           <div className="lg:hidden">
             <ErrorNote>{note}</ErrorNote>
           </div>
-        )}
-        {blocked && (
-          <Card role="status" className="p-4">
-            Bạn đã chặn người này.
-          </Card>
         )}
         {profile && (tab === 'about' || tab === 'posts') && (
           <Card
@@ -238,13 +237,11 @@ export function ProfileView({ id }: { id: string }) {
               </div>
             )}
             {isMe && <ComposerBox onOpen={(img) => setComposing(img ? 'image' : 'text')} />}
-            {!blocked && (
-              <PostList
-                queryKey={['user-posts', id]}
-                path={`/users/${encodeURIComponent(id)}/posts`}
-                emptyText="Chưa có bài viết nào."
-              />
-            )}
+            <PostList
+              queryKey={['user-posts', id]}
+              path={`/users/${encodeURIComponent(id)}/posts`}
+              emptyText="Chưa có bài viết nào."
+            />
           </section>
         )}
       </div>

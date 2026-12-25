@@ -8,6 +8,7 @@ import { SessionService } from '../auth/session.service';
 import { ClassesService } from '../classes/classes.service';
 import { ReportsService } from '../moderation/reports.service';
 import { SafetyService } from '../moderation/safety.service';
+import { PushService } from '../notifications/push.service';
 import { UsersService } from './users.service';
 
 @Injectable()
@@ -18,6 +19,7 @@ export class AdminService {
     private readonly reports: ReportsService,
     private readonly safety: SafetyService,
     private readonly sessions: SessionService,
+    private readonly push: PushService,
   ) {}
 
   async stats(): Promise<AdminStatsDto> {
@@ -76,7 +78,7 @@ export class AdminService {
     };
   }
 
-  /** Khóa tài khoản: hủy mọi phiên (kể cả socket đang mở), không đăng nhập lại được cho tới khi mở khóa. */
+  /** Khóa tài khoản: hủy mọi phiên (kể cả socket đang mở) và thông báo đẩy, không đăng nhập lại được cho tới khi mở khóa. */
   async lock(actorId: string, userId: string, reason?: string): Promise<void> {
     if (userId === actorId) throw forbidden('Bạn không thể tự khóa tài khoản của mình.');
     const target = await this.findUser(userId);
@@ -84,6 +86,7 @@ export class AdminService {
     if (target.status === 'LOCKED') return;
     await this.users.setStatus(userId, 'LOCKED');
     await this.sessions.destroyAllFor(userId);
+    await this.push.removeAll(userId);
     await this.safety.audit(actorId, 'user.lock', 'User', userId, {
       from: target.status,
       ...(reason?.trim() && { reason: reason.trim().slice(0, 500) }),

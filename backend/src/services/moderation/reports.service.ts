@@ -57,7 +57,11 @@ export class ReportsService {
       if (open > 0) throw conflict('Bạn đã báo cáo nội dung này và báo cáo đang chờ xử lý.');
       return tx.report.create({ data: { reporterId, targetType, targetId, reason } });
     });
-    return this.toDto(row);
+    const dto = await this.toDto(row);
+    // Bài của trang không lộ người đăng đang chặn nhau với mình, nên câu trả lời cho người báo cáo cũng vậy.
+    if (dto.target.authorId && (await this.safety.isBlocked(reporterId, dto.target.authorId)))
+      return { ...dto, target: { ...dto.target, authorId: null, authorName: null } };
+    return dto;
   }
 
   countOpen(): Promise<number> {

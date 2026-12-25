@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { compareVnName, toSearch, type PersonDto, type ProfileDto, type UpdateProfileInput } from '@utt/shared';
 import { PrismaService } from '../../config/prisma.service';
 import { Prisma, type User } from '../../generated/prisma/client';
+import { notBlockedWith } from '../../models/block.model';
 import { PHOTO_MIMES, UNUSED_ATTACHMENT } from '../../models/chat.model';
 import {
   avatarUrlOf,
@@ -93,12 +94,12 @@ export class ProfilesService {
   }
 
   /**
-   * Tìm người (chỉ ACTIVE, trừ chính mình): tên (không dấu), mã SV đúng, tên khoa, hoặc nằm trong includeIds
-   * (người gọi tra sẵn theo mã lớp). Sắp theo thứ tự tên Việt.
+   * Tìm người (chỉ ACTIVE, trừ chính mình và người chặn nhau với mình): tên (không dấu), mã SV đúng, tên khoa, hoặc
+   * nằm trong includeIds (người gọi tra sẵn theo mã lớp). Sắp theo thứ tự tên Việt.
    */
   async searchPeople(
     q: string,
-    opts: { excludeUserId: string; includeIds?: string[]; limit?: number },
+    opts: { viewerId: string; includeIds?: string[]; limit?: number },
   ): Promise<PersonDto[]> {
     const needle = toSearch(q);
     if (!needle) return [];
@@ -113,7 +114,8 @@ export class ProfilesService {
     const rows = await this.prisma.user.findMany({
       where: {
         status: 'ACTIVE',
-        id: { not: opts.excludeUserId },
+        id: { not: opts.viewerId },
+        ...notBlockedWith(opts.viewerId),
         OR: [
           { id: { in: byNameOrDept.map((r) => r.id) } },
           { studentCode: { equals: q.trim(), mode: 'insensitive' } },

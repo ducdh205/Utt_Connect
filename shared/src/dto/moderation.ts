@@ -38,6 +38,12 @@ export interface RestrictionDto {
   createdAt: string;
 }
 
+/** Hạn chế còn hiệu lực của chính mình (`GET /me/restrictions`), mỗi tính năng một dòng tới ngày hết hạn xa nhất. */
+export interface MyRestrictionDto {
+  feature: RestrictionFeature;
+  until: string;
+}
+
 /** Người dùng trong trang quản trị: đủ thông tin để nhận diện và xử lý (email, trạng thái). */
 export interface AdminUserDto {
   id: string;
@@ -71,6 +77,7 @@ export interface ReportContextDto {
 export interface BlockedUserDto {
   userId: string;
   name: string;
+  avatarUrl: string | null;
   createdAt: string;
 }
 

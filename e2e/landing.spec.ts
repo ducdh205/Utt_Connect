@@ -116,7 +116,7 @@ test('đăng nhập từ trang giới thiệu, bấm Back, đăng xuất: không
 test('phiên hết hạn nhưng còn cookie cũ: / về /login, từ đó mở được trang giới thiệu', async ({ page, baseURL }) => {
   await page.context().addCookies([{ name: 'sid', value: 'phien-da-mat', url: baseURL! }]);
   await page.goto('/');
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?error=ended$/);
   await page.getByRole('link', { name: 'Xem trang giới thiệu' }).click();
   await expect(title(page)).toBeVisible();
   // Không bị đẩy đi sau khi trang chạy xong mã.

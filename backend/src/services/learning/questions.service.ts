@@ -29,9 +29,9 @@ import { ClassesService } from '../classes/classes.service';
 import { SafetyService } from '../moderation/safety.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { UsersService } from '../users/users.service';
+import { CourseAccessService } from './course-access.service';
 
 const QUESTION_MISSING = 'Không tìm thấy câu hỏi này.';
-const VISIBLE_ANSWER = { hiddenAt: null, question: { hiddenAt: null } };
 
 /** Hỏi đáp của môn học. "Xóa" là ẩn mềm: ghi hiddenAt. */
 @Injectable()
@@ -39,6 +39,7 @@ export class QuestionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly classes: ClassesService,
+    private readonly access: CourseAccessService,
     private readonly users: UsersService,
     private readonly safety: SafetyService,
     private readonly notifications: NotificationsService,
@@ -59,19 +60,20 @@ export class QuestionsService {
     await this.safety.assertNotRestricted(userId, 'POST');
     const row = await this.prisma.question.create({
       data: { courseId, authorId: userId, title, body, sourceMessageId },
-      include: questionInclude,
+      include: questionInclude(await this.access.readableAuthors(userId, courseId)),
     });
     return toQuestionDto(row);
   }
 
-  async listQuestions(courseId: string, page: PageOptions = {}): Promise<Page<QuestionDto>> {
+  async listQuestions(viewerId: string, courseId: string, page: PageOptions = {}): Promise<Page<QuestionDto>> {
     await this.classes.getCourse(courseId);
+    const authors = await this.access.readableAuthors(viewerId, courseId);
     const limit = clampLimit(page.limit);
     const rows = await this.prisma.question.findMany({
-      where: { courseId, hiddenAt: null, ...olderThanCursor(page.cursor) },
+      where: { courseId, hiddenAt: null, author: authors, ...olderThanCursor(page.cursor) },
       orderBy: NEWEST_FIRST,
       take: limit + 1,
-      include: questionInclude,
+      include: questionInclude(authors),
     });
     const { items, nextCursor } = cursorPage(rows, limit);
     return { items: items.map(toQuestionDto), nextCursor };
@@ -79,24 +81,25 @@ export class QuestionsService {
 
   /** Câu hỏi kèm các câu trả lời, cũ nhất trước. */
   async getQuestion(userId: string, questionId: string): Promise<QuestionDetailDto> {
-    const question = await this.prisma.question.findFirst({
-      where: { id: questionId, hiddenAt: null },
-      include: {
-        ...questionInclude,
-        answers: { where: { hiddenAt: null }, orderBy: OLDEST_FIRST, include: answerInclude },
-      },
-    });
-    if (!question) throw notFound(QUESTION_MISSING);
+    const { courseId } = await this.requireQuestion(userId, questionId);
+    const authors = await this.access.readableAuthors(userId, courseId);
+    const [question, answers] = await Promise.all([
+      this.prisma.question.findUniqueOrThrow({ where: { id: questionId }, include: questionInclude(authors) }),
+      this.prisma.answer.findMany({
+        where: { questionId, hiddenAt: null, author: authors },
+        orderBy: OLDEST_FIRST,
+        include: answerInclude,
+      }),
+    ]);
     return {
       ...toQuestionDto(question),
-      answers: question.answers.map((a) => toAnswerDto(a, question.acceptedAnswerId)),
+      answers: answers.map((a) => toAnswerDto(a, question.acceptedAnswerId)),
       canAccept: await this.canAccept(userId, question),
     };
   }
 
   async deleteQuestion(actorId: string, id: string): Promise<void> {
-    const question = await this.prisma.question.findFirst({ where: { id, hiddenAt: null } });
-    if (!question) throw notFound(QUESTION_MISSING);
+    const question = await this.requireQuestion(actorId, id);
     const byStaff = await this.users.actsAsStaff(actorId, question.authorId, 'Bạn chỉ xóa được câu hỏi của mình.');
     await this.prisma.question.updateMany({ where: { id, hiddenAt: null }, data: { hiddenAt: this.clock.now() } });
     if (byStaff) await this.safety.audit(actorId, 'question.hide', 'Question', id, { via: 'delete' });
@@ -105,21 +108,27 @@ export class QuestionsService {
   async answer(userId: string, questionId: string, input: unknown): Promise<AnswerDto> {
     const body = learningText(input, 'nội dung câu trả lời', ANSWER_BODY_MAX);
     assertClean(body);
-    const question = await this.prisma.question.findFirst({ where: { id: questionId, hiddenAt: null } });
-    if (!question) throw notFound(QUESTION_MISSING);
+    const question = await this.requireQuestion(userId, questionId);
     await this.safety.assertNotRestricted(userId, 'POST');
     const row = await this.prisma.answer.create({
       data: { questionId, authorId: userId, body },
       include: answerInclude,
     });
     if (question.authorId !== userId) {
+      const byLecturer = await this.classes.isCourseLecturer(userId, question.courseId);
       await this.notifications
-        .notify([question.authorId], 'question.answered', {
-          title: `${row.author.name} đã trả lời câu hỏi của bạn`,
-          body: `${question.title}: ${excerpt(body)}`,
-          url: questionUrl(question),
-          questionId,
-        })
+        .notify(
+          [question.authorId],
+          'question.answered',
+          {
+            title: `${row.author.name} đã trả lời câu hỏi của bạn`,
+            body: `${question.title}: ${excerpt(body)}`,
+            url: questionUrl(question),
+            questionId,
+          },
+          // Thầy cô của môn trả lời là việc học: chặn nhau vẫn báo.
+          { actorId: byLecturer ? undefined : userId },
+        )
         .catch(() => undefined);
     }
     return toAnswerDto(row, null);
@@ -127,7 +136,7 @@ export class QuestionsService {
 
   /** Người hỏi, giảng viên của môn hoặc quản trị chọn câu trả lời; chọn lại thì đổi sang câu mới. */
   async acceptAnswer(actorId: string, answerId: string): Promise<void> {
-    const answer = await this.requireAnswer(answerId);
+    const answer = await this.requireAnswer(actorId, answerId);
     const { question } = answer;
     if (!(await this.canAccept(actorId, question)))
       throw forbidden('Chỉ người hỏi hoặc giảng viên của môn mới chọn được câu trả lời.');
@@ -150,18 +159,28 @@ export class QuestionsService {
   }
 
   async deleteAnswer(actorId: string, id: string): Promise<void> {
-    const answer = await this.requireAnswer(id);
+    const answer = await this.requireAnswer(actorId, id);
     const byStaff = await this.users.actsAsStaff(actorId, answer.authorId, 'Bạn chỉ xóa được câu trả lời của mình.');
     await this.prisma.answer.updateMany({ where: { id, hiddenAt: null }, data: { hiddenAt: this.clock.now() } });
     if (byStaff) await this.safety.audit(actorId, 'answer.hide', 'Answer', id, { via: 'delete' });
   }
 
-  private async requireAnswer(id: string) {
+  private async requireQuestion(viewerId: string, id: string) {
+    const question = await this.prisma.question.findFirst({ where: { id, hiddenAt: null } });
+    if (!question || !(await this.access.canRead(viewerId, question.courseId, [question.authorId])))
+      throw notFound(QUESTION_MISSING);
+    return question;
+  }
+
+  /** Phải đọc được cả câu hỏi chứa nó. */
+  private async requireAnswer(viewerId: string, id: string) {
     const answer = await this.prisma.answer.findFirst({
-      where: { id, ...VISIBLE_ANSWER },
+      where: { id, hiddenAt: null, question: { hiddenAt: null } },
       include: { question: true },
     });
-    if (!answer) throw notFound('Không tìm thấy câu trả lời này.');
+    const authors = answer ? [answer.authorId, answer.question.authorId] : [];
+    if (!answer || !(await this.access.canRead(viewerId, answer.question.courseId, authors)))
+      throw notFound('Không tìm thấy câu trả lời này.');
     return answer;
   }
 

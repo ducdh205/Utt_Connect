@@ -5,6 +5,7 @@ import { commentSchema, toCommentDto } from '../../models/feed.model';
 import { type PageOptions, clampLimit, cursorPage, newerThanCursor, OLDEST_FIRST } from '../../utils/pagination';
 import { assertClean, excerpt } from '../../utils/text';
 import { parseInput } from '../../utils/validation';
+import { GroupAccessService } from '../groups/group-access.service';
 import { SafetyService } from '../moderation/safety.service';
 import { UsersService } from '../users/users.service';
 import { PostsService } from './posts.service';
@@ -17,6 +18,7 @@ export class CommentsService {
     private readonly posts: PostsService,
     private readonly users: UsersService,
     private readonly safety: SafetyService,
+    private readonly access: GroupAccessService,
   ) {}
 
   async comment(userId: string, postId: string, input: unknown): Promise<CommentDto> {
@@ -32,12 +34,12 @@ export class CommentsService {
     return toCommentDto(row, await this.users.mapByIds([userId]));
   }
 
-  /** Bình luận chưa ẩn, cũ nhất trước. */
+  /** Bình luận người này thấy được, cũ nhất trước. */
   async listComments(viewerId: string, postId: string, page: PageOptions = {}): Promise<Page<CommentDto>> {
     await this.posts.requireVisible(viewerId, postId);
     const limit = clampLimit(page.limit);
     const rows = await this.prisma.comment.findMany({
-      where: { postId, hiddenAt: null, AND: newerThanCursor(page.cursor) },
+      where: { postId, AND: [this.access.visibleComments(viewerId), newerThanCursor(page.cursor)] },
       orderBy: OLDEST_FIRST,
       take: limit + 1,
     });

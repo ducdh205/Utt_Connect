@@ -26,6 +26,8 @@ export interface PostContent {
 export interface PostDto {
   id: string;
   author: PostAuthorDto;
+  /** Bài của trang mà người đăng chặn nhau với người xem: `author` chỉ còn mã và tên của trang. */
+  authorHidden: boolean;
   topic: Topic;
   /** Bài đăng thay mặt trang chính thức; null với bài thường. */
   page: PageRefDto | null;

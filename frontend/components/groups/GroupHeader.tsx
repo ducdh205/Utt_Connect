@@ -3,17 +3,18 @@
 /* eslint-disable @next/next/no-img-element */
 import { useQueryClient } from '@tanstack/react-query';
 import { GROUP_VISIBILITY_LABELS, type SocialGroupDto } from '@utt/shared';
-import { EyeOff, Globe, Lock, LogOut, UserPlus, Users } from 'lucide-react';
+import { Bell, EyeOff, Globe, Lock, LogOut, UserPlus, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ImageButton } from '@/components/profile/ImageButton';
 import { SafetyMenu } from '@/components/safety/SafetyMenu';
+import { GroupNotifyDialog } from '@/components/settings/GroupNotify';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorNote } from '@/components/ui/ErrorNote';
 import { apiFetch, errorMessage } from '@/lib/api';
-import { canInvite, forgetGroup, refreshGroup, refreshGroupInfo } from '@/lib/groups';
+import { canInvite, forgetGroup, isManager, refreshGroup, refreshGroupInfo } from '@/lib/groups';
 import { InviteDialog } from './InviteDialog';
 
 const VISIBILITY_ICONS = { PUBLIC: Globe, PRIVATE: Lock, SECRET: EyeOff };
@@ -40,6 +41,9 @@ export function GroupHeader({
   const [error, setError] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  // Không còn trong nhóm thì hộp mất; vào lại thì không tự bật lên.
+  if (choosing && !g.myNotify) setChoosing(false);
   const leader = g.myRole === 'LEADER';
   const waiting = g.pendingMembers + g.pendingPosts;
   const Icon = VISIBILITY_ICONS[g.visibility];
@@ -113,7 +117,14 @@ export function GroupHeader({
             report={!leader}
             actions={
               g.myStatus === 'ACTIVE'
-                ? [{ label: 'Rời nhóm', icon: <LogOut size={18} aria-hidden />, onSelect: () => setLeaving(true) }]
+                ? [
+                    {
+                      label: 'Thông báo của nhóm',
+                      icon: <Bell size={18} aria-hidden />,
+                      onSelect: () => setChoosing(true),
+                    },
+                    { label: 'Rời nhóm', icon: <LogOut size={18} aria-hidden />, onSelect: () => setLeaving(true) },
+                  ]
                 : []
             }
           />
@@ -148,6 +159,12 @@ export function GroupHeader({
         </div>
       </div>
       {children && <div className="mx-4 border-t border-line">{children}</div>}
+      {choosing && g.myNotify && (
+        <GroupNotifyDialog
+          group={{ id: g.id, name: g.name, level: g.myNotify, isManager: isManager(g) }}
+          onClose={() => setChoosing(false)}
+        />
+      )}
       {inviting && (
         <InviteDialog
           group={g}

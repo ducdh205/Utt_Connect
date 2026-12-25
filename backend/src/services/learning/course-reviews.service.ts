@@ -18,6 +18,7 @@ import { ClassesService } from '../classes/classes.service';
 import { SafetyService } from '../moderation/safety.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { UsersService } from '../users/users.service';
+import { CourseAccessService } from './course-access.service';
 
 /** Kinh nghiệm học một môn, chỉ người đã học xong được viết; mỗi người một bài cho mỗi môn. */
 @Injectable()
@@ -25,6 +26,7 @@ export class CourseReviewsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly classes: ClassesService,
+    private readonly access: CourseAccessService,
     private readonly users: UsersService,
     private readonly safety: SafetyService,
     private readonly notifications: NotificationsService,
@@ -56,11 +58,16 @@ export class CourseReviewsService {
     return toReviewDto(row);
   }
 
-  async listReviews(courseId: string, page: PageOptions = {}): Promise<Page<CourseReviewDto>> {
+  async listReviews(viewerId: string, courseId: string, page: PageOptions = {}): Promise<Page<CourseReviewDto>> {
     await this.classes.getCourse(courseId);
     const limit = clampLimit(page.limit);
     const rows = await this.prisma.courseReview.findMany({
-      where: { courseId, hiddenAt: null, ...olderThanCursor(page.cursor) },
+      where: {
+        courseId,
+        hiddenAt: null,
+        user: await this.access.readableAuthors(viewerId, courseId),
+        ...olderThanCursor(page.cursor),
+      },
       orderBy: NEWEST_FIRST,
       take: limit + 1,
       include: reviewInclude,
@@ -81,7 +88,8 @@ export class CourseReviewsService {
   /** Tác giả xóa hẳn bài của mình (để viết lại được); người kiểm duyệt thì ẩn mềm và ghi nhật ký. */
   async deleteReview(actorId: string, id: string): Promise<void> {
     const review = await this.prisma.courseReview.findFirst({ where: { id, hiddenAt: null } });
-    if (!review) throw notFound('Không tìm thấy bài kinh nghiệm này.');
+    if (!review || !(await this.access.canRead(actorId, review.courseId, [review.userId])))
+      throw notFound('Không tìm thấy bài kinh nghiệm này.');
     if (!(await this.users.actsAsStaff(actorId, review.userId, 'Bạn chỉ xóa được bài kinh nghiệm của mình.'))) {
       await this.prisma.courseReview.deleteMany({ where: { id, hiddenAt: null } });
       return;

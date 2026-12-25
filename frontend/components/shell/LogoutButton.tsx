@@ -35,7 +35,7 @@ export function LogoutButton(props: Pick<React.ComponentProps<typeof Button>, 'v
   }
 
   return (
-    <div ref={root} className="flex scroll-mb-24 flex-col gap-2">
+    <div ref={root} className="flex flex-col gap-2">
       {failed && (
         <ErrorNote>Chưa đăng xuất được, bạn vẫn đang đăng nhập. Hãy kiểm tra mạng rồi bấm lại.</ErrorNote>
       )}

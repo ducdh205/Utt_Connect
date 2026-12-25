@@ -102,6 +102,12 @@ enum GroupRole {
   MEMBER
 }
 
+enum GroupNotifyLevel {
+  ALL
+  RELATED
+  OFF
+}
+
 enum GroupMemberStatus {
   ACTIVE
   REQUESTED
@@ -133,6 +139,22 @@ enum PayUnit {
   HOUR
   SHIFT
   MONTH
+}
+
+enum NotifyCategory {
+  CLASS
+  DEADLINE
+  COMMENT
+  REACTION
+  QA
+  GROUP
+  MESSAGE
+}
+
+enum NotifyLevel {
+  PUSH
+  APP
+  OFF
 }
 
 // ---------- users ----------
@@ -203,17 +225,24 @@ model User {
   pollVotes            PollVote[]
   polls                Poll[]
   pushSubscriptions    PushSubscription[]
+  notifySettings       NotifySetting[]
 
   @@unique([provider, providerSubject])
 }
 
 model PushSubscription {
-  id        String   @id @default(uuid())
-  createdAt DateTime @default(now())
-  userId    String
-  endpoint  String   @unique
-  p256dh    String
-  auth      String
+  id          String   @id @default(uuid())
+  createdAt   DateTime @default(now())
+  userId      String
+  endpoint    String   @unique
+  p256dh      String
+  auth        String
+  /// Máy (phiên) đã bật thông báo đẩy; phiên mất thì thôi gửi nội dung.
+  deviceId    String?
+  /// Đã ngưng gửi, chờ đúng người này đăng nhập lại.
+  endedAt     DateTime?
+  /// Chỉ có ở dòng bật từ trước khi có deviceId: nhận như cũ tới lúc này.
+  legacyUntil DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -472,10 +501,23 @@ model Notification {
   type      String
   payload   Json
   readAt    DateTime?
+  /// Chỉ ghi cho bài mới của nhóm: thông báo cộng dồn chỉ đẩy ra màn hình một lần.
+  pushedAt  DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+}
+
+/// Chỉ có dòng khi người dùng chọn khác mặc định.
+model NotifySetting {
+  userId   String
+  category NotifyCategory
+  level    NotifyLevel
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, category])
 }
 
 // ---------- documents ----------
@@ -654,6 +696,7 @@ model SocialGroupMember {
   userId    String
   role      GroupRole         @default(MEMBER)
   status    GroupMemberStatus @default(ACTIVE)
+  notify    GroupNotifyLevel  @default(RELATED)
   joinedAt  DateTime?
 
   group SocialGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
@@ -693,6 +736,7 @@ model Block {
   blocked User @relation("Blocked", fields: [blockedId], references: [id])
 
   @@unique([blockerId, blockedId])
+  @@index([blockedId])
 }
 
 model Restriction {

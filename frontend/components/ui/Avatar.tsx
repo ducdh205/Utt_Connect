@@ -4,7 +4,7 @@
 const BG = ['bg-av1', 'bg-av2', 'bg-av3', 'bg-av4', 'bg-av5', 'bg-av6'];
 
 const SIZES = {
-  xs: 'h-7 w-7 text-[11px]',
+  xs: 'h-7 w-7 text-[0.6875rem]',
   sm: 'h-8 w-8 text-xs',
   md: 'h-10 w-10 text-sm',
   lg: 'h-14 w-14 text-lg',

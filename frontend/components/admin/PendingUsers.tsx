@@ -38,7 +38,7 @@ export function PendingUsers() {
   return (
     <AdminCard title="Tài khoản chờ duyệt">
       {error && (
-        <div ref={intoView} className="scroll-my-24">
+        <div ref={intoView}>
           <ErrorNote>{error}</ErrorNote>
         </div>
       )}

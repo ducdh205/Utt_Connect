@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { BlockedUserDto } from '@utt/shared';
 import { PrismaService } from '../../config/prisma.service';
+import { avatarUrlOf } from '../../models/user.model';
 import { invalid, notFound } from '../../utils/errors';
 import { NEWEST_FIRST } from '../../utils/pagination';
 import { UsersService } from '../users/users.service';
@@ -29,11 +30,15 @@ export class BlocksService {
     const rows = await this.prisma.block.findMany({ where: { blockerId }, orderBy: NEWEST_FIRST });
     const users = await this.users.mapByIds(rows.map((r) => r.blockedId));
     return {
-      items: rows.map((r) => ({
-        userId: r.blockedId,
-        name: users.get(r.blockedId)?.name ?? '',
-        createdAt: r.createdAt.toISOString(),
-      })),
+      items: rows.map((r) => {
+        const user = users.get(r.blockedId);
+        return {
+          userId: r.blockedId,
+          name: user?.name ?? '',
+          avatarUrl: user ? avatarUrlOf(user) : null,
+          createdAt: r.createdAt.toISOString(),
+        };
+      }),
     };
   }
 }

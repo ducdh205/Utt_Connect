@@ -208,7 +208,7 @@ describe('market: chợ sinh viên', () => {
     await expect(listings.createListing(seller.id, base)).resolves.toMatchObject({ title: base.title });
   });
 
-  it('nhắn người bán bỏ qua NOBODY; bị chặn → 403; tự nhắn mình → 422; trả về ConversationDto', async () => {
+  it('nhắn người bán bỏ qua NOBODY; chặn nhau → 404; tự nhắn mình → 422; trả về ConversationDto', async () => {
     const seller = await f.user({ email: 'ban@demo.test' });
     const buyer = await f.user({ email: 'mua@demo.test' });
     const blocked = await f.user();
@@ -223,9 +223,9 @@ describe('market: chợ sinh viên', () => {
 
     await expect(sales.contactSeller(seller.id, l.id)).rejects.toMatchObject({ status: 422 });
     await ctx.prisma.block.create({ data: { blockerId: seller.id, blockedId: blocked.id } });
-    await expect(sales.contactSeller(blocked.id, l.id)).rejects.toMatchObject({ status: 403 });
+    await expect(sales.contactSeller(blocked.id, l.id)).rejects.toMatchObject({ status: 404 });
     await ctx.prisma.block.create({ data: { blockerId: buyer.id, blockedId: seller.id } });
-    await expect(sales.contactSeller(buyer.id, l.id)).rejects.toMatchObject({ status: 403 });
+    await expect(sales.contactSeller(buyer.id, l.id)).rejects.toMatchObject({ status: 404 });
     await expect(sales.contactSeller(buyer.id, NIL)).rejects.toMatchObject({ status: 404 });
 
     const agent = await loginAs(ctx, 'mua@demo.test');

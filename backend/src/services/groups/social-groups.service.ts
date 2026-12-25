@@ -158,6 +158,7 @@ export class SocialGroupsService {
       memberCount: g._count.members,
       myStatus: membership?.status ?? null,
       myRole: isMember ? (membership?.role ?? null) : null,
+      myNotify: isMember ? (membership?.notify ?? null) : null,
       canViewContent,
       pendingMembers: countOf(members, g.id),
       pendingPosts: countOf(posts, g.id),

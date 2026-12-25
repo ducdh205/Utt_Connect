@@ -365,8 +365,8 @@ const LEFT: { name: string; as?: string; path: string; tab?: string; api: RegExp
   { name: 'trang cá nhân', path: '/u/ME', api: /\/api\/users\/[^/]+$/, message: 'Không tải được hồ sơ.', shown: 'cover-input' },
   { name: 'trang chính thức', path: '/pages/p1', api: /\/api\/pages\/p1$/, message: 'Không tải được trang này.', shown: 'page-head', json: { id: 'p1', name: 'Đoàn trường', kind: 'CLUB', isAdmin: false } },
   { name: 'sự kiện của trang', path: '/pages/p1', api: /\/api\/pages\/p1\/events/, message: 'Không tải được sự kiện.', shown: 'event', empty: 'Chưa có sự kiện nào', json: list({ id: 'e', pageId: 'p1', title: 'Ngày hội', place: 'Sân A', startsAt: T, attendeeCount: 0, attending: false }) },
-  { name: 'cài đặt', path: '/settings', api: /\/api\/me$/, message: 'Không tải được cài đặt.', shown: 'settings-form' },
-  { name: 'người đã chặn', path: '/settings', api: /\/api\/blocks$/, message: 'Không tải được danh sách chặn.', shown: 'blocked-user', empty: 'Bạn chưa chặn ai', json: { items: [{ userId: 'u', name: 'Bình', createdAt: T }] } },
+  { name: 'cài đặt', path: '/settings/privacy', api: /\/api\/me$/, message: 'Không tải được cài đặt.', shown: 'setting' },
+  { name: 'người đã chặn', path: '/settings/blocked', api: /\/api\/blocks$/, message: 'Không tải được danh sách chặn.', shown: 'blocked-user', empty: 'Bạn chưa chặn ai', json: { items: [{ userId: 'u', name: 'Bình', createdAt: T }] } },
   { name: 'báo cáo đang chờ', as: 'mod@demo.test', path: '/moderation', api: /reports\?status=OPEN/, message: 'Không tải được hàng đợi báo cáo.', shown: 'report', empty: 'Không có báo cáo nào', json: list(report('r1')) },
   { name: 'báo cáo đã xử lý', as: 'mod@demo.test', path: '/moderation', tab: 'Đã xử lý', api: /reports\?status=RESOLVED/, message: 'Không tải được lịch sử xử lý.', shown: 'report-done', empty: 'Chưa xử lý báo cáo nào', json: list(report('r2', { status: 'RESOLVED', resolvedAt: T })) },
   { name: 'đang hạn chế', as: 'mod@demo.test', path: '/moderation', tab: 'Đang hạn chế', api: /\/restrictions$/, message: 'Không tải được danh sách hạn chế.', shown: 'restriction', empty: 'Không có ai đang bị hạn chế', json: { items: [{ id: 'h', userId: 'u', userName: 'Bình', feature: 'POST', until: T, createdAt: T }] } },
@@ -466,7 +466,7 @@ test('đang có danh sách mà làm mới hỏng: hội nhóm, người đã ch�
   for (const [path, api, shown] of [
     ['/groups', /\/api\/groups\?/, 'group-card'],
     ['/groups?tab=mine', /\/api\/groups\/mine/, 'group-card'],
-    ['/settings', /\/api\/blocks$/, 'blocked-user'],
+    ['/settings/blocked', /\/api\/blocks$/, 'blocked-user'],
   ] as const) {
     await page.goto(path);
     const item = page.getByTestId(shown).first();

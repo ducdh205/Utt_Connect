@@ -520,6 +520,26 @@ test('gửi bình luận bằng nút: gửi được hay hỏng thì tiêu đi�
   expect(await kept()).toMatch(/bình luận/);
 });
 
+test('bài đang mở mà không còn được xem: bình luận cũ mất, chữ đang viết còn; chưa viết gì thì ô cũng mất', async ({ page }) => {
+  await loginDemo(page);
+  const { id } = (await (await page.request.post('/api/posts', { data: { topic: 'LIFE', body: `Bài ${Date.now()}` } })).json()) as PostDto;
+  await page.request.post(`/api/posts/${id}/comments`, { data: { body: 'bình luận cũ' } });
+  await page.goto('/');
+  const card = page.getByTestId('post').first();
+  await card.getByRole('button', { name: 'Bình luận', exact: true }).click();
+  await expect(card.getByTestId('comment')).toHaveCount(1);
+  const box = card.getByLabel('Viết bình luận');
+  await box.fill('đang viết');
+  const missing = { status: 404, json: { code: 'NOT_FOUND', message: 'Không tìm thấy bài viết này.' } };
+  await page.route('**/api/posts/*/comments?*', (r) => r.fulfill(missing));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+  await expect(card.getByText('Không tìm thấy bài viết này.')).toBeVisible();
+  await expect(card.getByTestId('comment')).toHaveCount(0);
+  await expect(box).toHaveValue('đang viết');
+  await box.fill('');
+  await expect(box).toHaveCount(0);
+});
+
 for (const width of [375, 1280])
   test(`ô bình luận ở ${width}px, chữ 200%: ô trống cao một dòng, đủ rộng để đọc; chữ thường thì nút vẫn cùng hàng`, async ({ page }) => {
     await loginDemo(page);
